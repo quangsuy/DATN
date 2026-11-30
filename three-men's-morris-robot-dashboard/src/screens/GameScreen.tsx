@@ -290,6 +290,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
             currentNode: isOnBay ? null : parsedNode !== null ? parsedNode : robot.currentNode,
             targetNode: event.status === 'moving' ? robot.targetNode : null,
             battery: event.battery ?? robot.battery,
+            signalDbm: typeof event.rssi_dbm === 'number' && event.rssi_dbm !== -127 ? event.rssi_dbm : robot.signalDbm,
             speedPwm: event.speed_pwm ?? robot.speedPwm,
           };
         }));

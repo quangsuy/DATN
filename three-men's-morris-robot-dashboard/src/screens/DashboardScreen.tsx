@@ -24,7 +24,38 @@ import {
   ArrowUpRight,
   ArrowDownLeft,
   Trash2,
+  Copy,
+  Check,
 } from 'lucide-react';
+
+async function copyTextToClipboard(text: string): Promise<boolean> {
+  if (!text) return false;
+  if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Fallback sang textarea bên dưới nếu chạy qua HTTP LAN (không phải HTTPS/localhost)
+    }
+  }
+  try {
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.setAttribute('readonly', '');
+    textarea.style.position = 'fixed';
+    textarea.style.top = '-9999px';
+    textarea.style.left = '-9999px';
+    textarea.style.opacity = '0';
+    document.body.appendChild(textarea);
+    textarea.focus();
+    textarea.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(textarea);
+    return ok;
+  } catch {
+    return false;
+  }
+}
 
 interface DashboardScreenProps {
   onBack: () => void;
@@ -37,6 +68,8 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onBack, onPlay
   const [eventLogs, setEventLogs] = useState<GameEventLog[]>([...wsService.eventLogs]);
   const [coordPackets, setCoordPackets] = useState<CoordinatorPacketLog[]>([...wsService.coordinatorPackets]);
   const [coordFilter, setCoordFilter] = useState<'ALL' | 'TX' | 'RX'>('ALL');
+  const [copiedUart, setCopiedUart] = useState(false);
+  const [copiedWs, setCopiedWs] = useState(false);
   const [activeTab, setActiveTab] = useState<'overview' | 'robots' | 'astar' | 'logs'>('overview');
   const [liveTeamColors, setLiveTeamColors] = useState<TeamColors>(
     teamColors || wsService.teamColors || { team1: '#00ffff', team2: '#f97316' },
@@ -131,10 +164,13 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onBack, onPlay
               status: event.status,
               currentNode: event.position === 'BAY' ? null : parsedNode,
               battery: event.battery ?? r.battery,
+              signalDbm: typeof event.rssi_dbm === 'number' && event.rssi_dbm !== -127 ? event.rssi_dbm : r.signalDbm,
               speedPwm: event.speed_pwm ?? r.speedPwm,
             };
           }),
         );
+      } else if (event.type === 'system_info' || event.type === 'hardware_check_result') {
+        setTelemetry({ ...wsService.telemetry });
       }
     });
 
@@ -467,11 +503,43 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onBack, onPlay
                   ))}
                   <button
                     type="button"
+                    onClick={async () => {
+                      const lines = filteredCoordPackets.map((pkt) => {
+                        const msgType = String((pkt.packet as any)?.type || 'json');
+                        return `[${pkt.timestamp}] [${pkt.direction}] [${msgType}] ${pkt.raw}`;
+                      });
+                      const ok = await copyTextToClipboard(lines.join('\n'));
+                      if (ok) {
+                        setCopiedUart(true);
+                        setTimeout(() => setCopiedUart(false), 2000);
+                      }
+                    }}
+                    disabled={filteredCoordPackets.length === 0}
+                    className={`px-2.5 py-1 rounded-xl border text-[11px] flex items-center gap-1 cursor-pointer ml-1 transition-all ${
+                      copiedUart
+                        ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300 font-bold'
+                        : 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-cyan-300 disabled:opacity-40 disabled:cursor-not-allowed'
+                    }`}
+                  >
+                    {copiedUart ? (
+                      <>
+                        <Check className="w-3 h-3" />
+                        ✓ Đã copy
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3 h-3" />
+                        Copy log UART
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => {
                       wsService.coordinatorPackets = [];
                       setCoordPackets([]);
                     }}
-                    className="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] flex items-center gap-1 cursor-pointer ml-1"
+                    className="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] flex items-center gap-1 cursor-pointer"
                   >
                     <Trash2 className="w-3 h-3" />
                     Xóa gói UART
@@ -522,15 +590,50 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onBack, onPlay
                   <Terminal className="w-5 h-5 text-amber-400" />
                   <h3 className="font-bold text-sm text-slate-200">GÓI TIN WEBSOCKET & SỰ KIỆN HỆ THỐNG</h3>
                 </div>
-                <button
-                  onClick={() => {
-                    wsService.eventLogs = [];
-                    setEventLogs([]);
-                  }}
-                  className="text-xs text-slate-400 hover:text-white cursor-pointer"
-                >
-                  Xóa nhật ký
-                </button>
+                <div className="flex items-center gap-2 font-mono">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const lines = eventLogs.map(
+                        (log) => `[${log.timestamp}] [${log.type.toUpperCase()}] ${log.message}`,
+                      );
+                      const ok = await copyTextToClipboard(lines.join('\n'));
+                      if (ok) {
+                        setCopiedWs(true);
+                        setTimeout(() => setCopiedWs(false), 2000);
+                      }
+                    }}
+                    disabled={eventLogs.length === 0}
+                    className={`px-2.5 py-1 rounded-xl border text-[11px] flex items-center gap-1 cursor-pointer transition-all ${
+                      copiedWs
+                        ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300 font-bold'
+                        : 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-amber-300 disabled:opacity-40 disabled:cursor-not-allowed'
+                    }`}
+                  >
+                    {copiedWs ? (
+                      <>
+                        <Check className="w-3 h-3" />
+                        ✓ Đã copy
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3 h-3" />
+                        Copy nhật ký
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      wsService.eventLogs = [];
+                      setEventLogs([]);
+                    }}
+                    className="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] flex items-center gap-1 cursor-pointer"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                    Xóa nhật ký
+                  </button>
+                </div>
               </div>
 
               <div className="bg-slate-950 rounded-2xl p-4 border border-slate-800/80 font-mono text-xs max-h-80 overflow-y-auto space-y-2">

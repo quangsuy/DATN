@@ -1,128 +1,128 @@
 // =============================================================
 // config.h - Cau hinh phan cung + thong so xe (ESP32-WROOM-32D)
 // Chan GPIO lay tu schematic "Sheet2 (1).SchDoc".
-// *** MOI XE CHI DOI ROBOT_ID (1..6) truoc khi nap ***
+// Robot tu nhan dang ID theo MAC trong common/robot_macs.h; khong can doi ID khi nap.
 // =============================================================
 #pragma once
 #include <stdint.h>
+#include "../common/robot_macs.h"
 
 // ----- Nhan dang -----------------------------------------------
-#define ROBOT_ID 1       // <<< DOI THEO TUNG XE: xe N <-> marker ArUco ID N
-#define ESPNOW_CHANNEL 1 // phai trung Coordinator
+extern uint8_t g_robotId;
+#define ESPNOW_CHANNEL  1      // phai trung Coordinator
 
 // MAC Coordinator (ESP32-CAM) - peer duy nhat cua xe
 static const uint8_t COORDINATOR_MAC[6] = {0x38, 0x18, 0x2B, 0xB1, 0xBC, 0xE4};
 
 // ----- Chan GPIO (theo schematic) --------------------------------
-#define PIN_A_IN1 33 // Dong co A (driver kieu DRV8833: PWM tren IN1/IN2)
-#define PIN_A_IN2 25
-#define PIN_B_IN1 26 // Dong co B
-#define PIN_B_IN2 27
-#define PIN_DRV_EEP 15  // nSLEEP/enable driver: HIGH = chay
-#define PIN_ENC_A_A 16  // Encoder dong co A: kenh A (C1A)
-#define PIN_ENC_A_B 18  //                    kenh B (C1B)
-#define PIN_ENC_B_A 17  // Encoder dong co B: kenh A (C2A)
-#define PIN_ENC_B_B 19  //                    kenh B (C2B)
-#define PIN_NEOPIXEL 23 // 5 LED WS2812B
-#define PIN_I2C_SDA 21  // MPU6050
-#define PIN_I2C_SCL 22
-#define NEO_COUNT 5
+#define PIN_A_IN1      33      // Dong co A (driver kieu DRV8833: PWM tren IN1/IN2)
+#define PIN_A_IN2      25
+#define PIN_B_IN1      26      // Dong co B
+#define PIN_B_IN2      27
+#define PIN_DRV_EEP    15      // nSLEEP/enable driver: HIGH = chay
+#define PIN_ENC_A_A    16      // Encoder dong co A: kenh A (C1A)
+#define PIN_ENC_A_B    18      //                    kenh B (C1B)
+#define PIN_ENC_B_A    17      // Encoder dong co B: kenh A (C2A)
+#define PIN_ENC_B_B    19      //                    kenh B (C2B)
+#define PIN_NEOPIXEL   23      // 5 LED WS2812B
+#define PIN_I2C_SDA    21      // MPU6050
+#define PIN_I2C_SCL    22
+#define NEO_COUNT      5
 
 // ----- Hinh hoc / encoder (HIEU CHINH THUC TE) ------------------
-#define WHEEL_RADIUS_MM 30.0f // constants.py cua du an
-#define WHEEL_BASE_MM 100.0f
-#define ENC_TICKS_PER_REV                                                      \
-  1000.0f // <<< so xung (x2 tren kenh A) / 1 vong banh: DO VA SUA
+#define WHEEL_RADIUS_MM    30.0f   // constants.py cua du an
+#define WHEEL_BASE_MM      100.0f
+#define ENC_TICKS_PER_REV  1000.0f // <<< so xung (x2 tren kenh A) / 1 vong banh: DO VA SUA
 // Quy uoc: A = banh TRAI, B = banh PHAI (doi neu lap nguoc)
-#define MOTOR_A_IS_LEFT 1
+#define MOTOR_A_IS_LEFT    1
 // Doi dau neu banh quay "lui" khi lenh tien (motor) / encoder dem am khi tien
-#define MOTOR_A_INVERT 0
-#define MOTOR_B_INVERT 0
-#define ENC_A_INVERT 0
-#define ENC_B_INVERT 0
+#define MOTOR_A_INVERT     0
+#define MOTOR_B_INVERT     0
+#define ENC_A_INVERT       0
+#define ENC_B_INVERT       0
 
 // ----- Huong ban dau khi bat nguon -------------------------------
-// Dat xe trong bai do, DAU XE HUONG VAO BAN CO. Khung ban co: x sang phai, y
-// xuong, goc 0 = +x. Bai trai (xe 1-3) huong +x (0); bai phai (xe 4-6) huong -x
-// (pi).
-#define INITIAL_HEADING_RAD ((ROBOT_ID <= 3) ? 0.0f : 3.14159265f)
+// Dat xe trong bai do, DAU XE HUONG VAO BAN CO. Khung ban co: x sang phai, y xuong,
+// goc 0 = +x. Bai trai (xe 1-3) huong +x (0); bai phai (xe 4-6) huong -x (pi).
+#define INITIAL_HEADING_RAD ((g_robotId <= 3) ? 0.0f : 3.14159265f)
 
 // ----- Dieu khien chuyen dong -----------------------------------
-#define PWM_FREQ_HZ 20000
-#define PWM_MAX 255
-#define MIN_DRIVE_PWM 70 // PWM toi thieu de banh bat dau quay
-#define MIN_TURN_PWM 80
-#define TURN_TOL_RAD 0.06f // ~3.4 do
-#define DRIVE_TOL_MM 4.0f
-#define SLOW_ZONE_MM 35.0f // giam toc khi con < 35mm
-#define KP_TURN 180.0f     // PWM / rad
-#define KP_STEER 120.0f    // PWM / rad (giu huong luc chay thang)
-#define STEER_LIMIT_PWM 45.0f
-#define PHASE_TIMEOUT_MS 12000 // qua han -> bao loi
-#define SETTLE_MS 120
+#define PWM_FREQ_HZ        2000    // 20 kHz khong chay duoc voi driver nay (test: quay tu ~5 kHz tro xuong)
+#define PWM_MAX            255
+#define MIN_DRIVE_PWM      45      // PWM toi thieu de banh bat dau quay (can do lai sau khi doi PWM_FREQ_HZ)
+#define MIN_TURN_PWM       70
+#define MAX_TURN_PWM       130     // gioi han PWM quay tai cho de tranh vot lo qua goc dich
+#define LINE_RUN_BASE_PWM  80      // toc do co so khi di thang (nut IO13)
+#define LINE_RUN_MIN_BASE  52      // toc do co so thap nhat khi vao cua gat (tu dong giam tu 80 -> 52)
+#define TURN_TOL_RAD       0.09f   // ~5.1 do: tranh dao dong qua lai quanh goc dich
+#define DRIVE_TOL_MM       10.0f   // ~10mm: dung muot tai tam nut ban co 450mm
+#define SLOW_ZONE_MM       50.0f   // giam toc khi con < 50mm
+#define KP_TURN            135.0f  // PWM / rad
+#define KP_STEER           105.0f  // PWM / rad (giu huong luc chay thang)
+#define STEER_LIMIT_PWM    45.0f
 
-// ----- Con quay MPU6050 ------------------------------------------
-#define USE_GYRO 1 // 0 = chi dung encoder
-#define GYRO_SIGN                                                              \
-  (-1.0f) // doi dau neu do goc xoay nguoc (truc Z huong len -> CCW duong)
-#define GYRO_WEIGHT 0.85f // ti trong gyro khi ket hop voi encoder (0..1)
+// ----- Che do chay bam line (nut IO13): PID phi tuyen + tu giam toc khi cua ----
+#define LINE_RUN_KP          105.0f  // Luc be lai toi da khi vao cua
+#define LINE_RUN_KI          0.0f    // Tat I de phan hoi cua tuc thi
+#define LINE_RUN_KD          4.5f  // Ham quan tinh thoat cua
+#define LINE_RUN_P_CENTER    0.18f   // Do mem vung tam (0.25..0.45): cang nho di thang cang em
+#define LINE_RUN_STEER_LIMIT 170.0f  // Gioi han |steer| cho phep banh trong quay lui khi cua gat
+// Tuy chon (bo comment neu can):
+// #define LINE_RUN_DIR         -1   // doi chieu lai neu xe be lai NGUOC (chay xa khoi line)
+
+// ----- Cam bien bam line TCRT5000 (5 ADC: 36,39,34,35,32) --------
+#define USE_LINE_FOLLOW    1
+#define PIN_LINE_1         36
+#define PIN_LINE_2         39
+#define PIN_LINE_3         34
+#define PIN_LINE_4         35
+#define PIN_LINE_5         32
+#define LINE_THRESHOLD     1800
+#define LINE_DARK_HIGH     1       // 1: day mang den co gia tri ADC cao; 0: dao nguoc
+#define LINE_PID_KP        28.0f
+#define LINE_PID_KI         1.5f
+#define LINE_PID_KD         18.0f
+#define LINE_PID_I_LIMIT   40.0f
+#define LINE_PID_DEADZONE  0.04f
+
+// PID goc khi quay tai cho
+// Tắt thành phần tích phân (KI = 0) để tránh hiện tượng tích phân dồn (windup) gây giật qua lại
+#define TURN_PID_KP        135.0f
+#define TURN_PID_KI         0.0f
+#define TURN_PID_KD        22.0f
+#define TURN_PID_I_LIMIT   25.0f
+#define PHASE_TIMEOUT_MS   12000   // qua han -> bao loi
+#define SETTLE_MS          80
+
+// ----- Con quay MPU6050 (lap nguoc dau ve duoi xe 180 do = PI rad so voi QR) ---
+#define USE_GYRO                  1            // 0 = chi dung encoder
+#define MPU_MOUNT_YAW_OFFSET_RAD  3.14159265f  // bu goc lap nguoc 180 do (pi rad) ve duoi xe
+#define MPU_GYRO_Z_SIGN           1.0f         // chieu duong truc Z cua chip MPU6050 (CCW tu tren nhin xuong)
+#define MPU_ACCEL_XY_SIGN         (-1.0f)      // dao dau X/Y neu doc gia toc ngang do chip xoay 180 do
+#define GYRO_SIGN                 (-1.0f * MPU_GYRO_Z_SIGN) // khung ban co +Y huong xuong -> CW la duong
+#define GYRO_WEIGHT               0.85f        // ti trong gyro khi ket hop voi encoder (0..1)
+
+// Ma loi firmware: 1 lenh/thu tu sai, 2 timeout pha, 3 encoder dung, 5 gyro mat, 6 chua dong bo, 7 E-stop.
+// Tang WAYPOINT_STALL_TIMEOUT_MS len 2500ms de khong bao nham error_code_3 khi xe giam toc hoac doi chieu quay.
+#ifndef WAYPOINT_STALL_TIMEOUT_MS
+#define WAYPOINT_STALL_TIMEOUT_MS 2500
+#endif
+#ifndef WAYPOINT_TIMEOUT_MS
+#define WAYPOINT_TIMEOUT_MS 14000
+#endif
+#ifndef GYRO_READ_FAILURE_LIMIT
+#define GYRO_READ_FAILURE_LIMIT 20
+#endif
+#ifndef ESPNOW_STATUS_RETRY_LIMIT
+#define ESPNOW_STATUS_RETRY_LIMIT 2
+#endif
+#ifndef ESPNOW_STATUS_RETRY_DELAY_MS
+#define ESPNOW_STATUS_RETRY_DELAY_MS 25
+#endif
+#ifndef ESPNOW_STATUS_ACK_TIMEOUT_MS
+#define ESPNOW_STATUS_ACK_TIMEOUT_MS 100
+#endif
 
 // ----- Khac -----------------------------------------------------
-#define HEARTBEAT_MS 3000
-#define CMD_QUEUE_LEN 8
-
-// ----- 5 cam bien do vach TCRT5000L (theo schematic + PCB) -------
-#define PIN_SENSOR_1 36 // SENSOR_VP (ngoai cung)
-#define PIN_SENSOR_2 39 // SENSOR_VN
-#define PIN_SENSOR_3 34 // giua
-#define PIN_SENSOR_4 35
-#define PIN_SENSOR_5                                                           \
-  32 // ngoai cung doi dien (tat ca la ADC1, chay duoc cung WiFi)
-
-#define SENSOR_PITCH_MM 17.78f // PCB: 700 mil giua 2 cam bien lien tiep
-#define SENSOR1_IS_RIGHT                                                       \
-  1 // cam bien 1 o BEN PHAI xe (nhin tu tren xuong, dau xe ve phia cam bien).
-    // Doi neu nguoc
-#define SENSOR_FORWARD_MM                                                      \
-  40.0f // khoang cach tu TRUC BANH toi mang cam bien (uoc luong tu PCB: DO LAI
-        // bang thuoc!)
-#define LINE_IS_DARK 1 // 1 = vach TOI tren nen SANG; 0 = vach SANG tren nen toi
-#define SENSOR_MIN_CONTRAST                                                    \
-  300 // chenh lech ADC toi thieu giua vach va nen de tin cay
-#define SENSOR_ADAPT_RATE                                                      \
-  0.0002f // toc do tu thich nghi min/max (moi vong ~200Hz)
-#define SENSOR_FIXED_CAL                                                       \
-  0 // 1 = dung nguong co dinh ben duoi thay vi tu thich nghi
-#define SENSOR_FIXED_LO 500
-#define SENSOR_FIXED_HI 2800
-#define SENSOR_DEBUG 0 // 1 = in gia tri cam bien ra Serial (de hieu chinh)
-
-// ----- Hieu chinh vi tri bang vach (ban co thuc te 90x90cm, buoc luoi 450mm,
-// vach 3cm) ---
-#define BOARD_NODE_SPACING_MM                                                  \
-  450.0f // Tam A1 den B1 = 450mm (ban co 900x900mm, duong cheo 636.4mm)
-#define LINE_WIDTH_MM 30.0f // Do rong duong line den = 3cm (30mm)
-#define LINE_NODE_RADIUS_MM                                                    \
-  60.0f // diem xuat phat phai nam trong ban kinh nay cua mot nut moi coi la
-        // "tren vach"
-#define SNAP_RADIUS_MM                                                         \
-  75.0f // giao diem chi duoc chap nhan neu gan nut <= gia tri nay
-#define SNAP_MAX_MM 80.0f // gioi han dich toi da moi lan snap
-#define SNAP_GAIN 0.85f
-#define CROSS_MIN_SENSORS                                                      \
-  3 // so cam bien toi thieu cung thay vach = giao diem (bien ban co chi co vach
-    // 1 phia -> ~3/5, nga tu trung tam -> 5/5)
-#define CROSS_FULL_SENSORS                                                     \
-  5 // ca 5 mat cam bien cung de vach den (nga tu / tam nut co)
-#define CROSS_CAPTURE_RATIO                                                    \
-  0.85f // khi da chay >= 85% quang duong (>380mm canh thang hoac >540mm duong
-        // cheo) -> bat nga tu de phanh dung tam nut
-#define CROSS_MAX_LEN_MM                                                       \
-  65.0f // be rong vach toi da khi quet qua (vach 30mm + dung sai goc cheo)
-#define LINE_POS_BLEND 0.03f      // keo vi tri ngang ve vach moi chu ky
-#define LINE_HEADING_GAIN 0.0001f // rad / mm sai lech ngang moi chu ky
-#define LINE_DEADBAND_MM                                                       \
-  4.0f // bo qua sai lech nho hon (do phan giai mang cam bien ~ pitch)
-#define LINE_MAX_CORR_MM 3.0f // gioi han buoc chinh moi chu ky
-#define LINE_NODE_GUARD_MM                                                     \
-  45.0f // khong giu vach khi tam mang cach nut < gia tri nay
+#define HEARTBEAT_MS       3000
+#define CMD_QUEUE_LEN      8

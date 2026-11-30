@@ -70,6 +70,7 @@ class RobotRuntime:
     status: str = "idle"
     current_node: Optional[int] = None
     battery: Optional[int] = None
+    rssi_dbm: Optional[int] = None
     speed_pwm: Optional[int] = None
     position: str = "BAY"
     x_mm: float = 0.0
@@ -162,7 +163,11 @@ class MorrisBackend:
                 robot = self.robots[rid]
                 robot.status = str(async_event.get("status", robot.status))
                 robot.battery = async_event.get("battery", robot.battery)
+                if "rssi_dbm" in async_event and async_event["rssi_dbm"] is not None:
+                    robot.rssi_dbm = int(async_event["rssi_dbm"])
                 self._emit_robot_status(robot)
+        elif ev_type == "system_info":
+            self._emit("system_info", **{k: v for k, v in async_event.items() if k != "type"})
         elif ev_type == "fault":
             self._emit("fault", **{k: v for k, v in async_event.items() if k != "type"})
 
@@ -478,6 +483,7 @@ class MorrisBackend:
             status=robot.status,
             position=robot.position,
             battery=robot.battery,
+            rssi_dbm=robot.rssi_dbm,
             speed_pwm=robot.speed_pwm,
             x_mm=round(robot.x_mm, 1),
             y_mm=round(robot.y_mm, 1),

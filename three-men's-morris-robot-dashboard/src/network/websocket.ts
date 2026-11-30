@@ -988,6 +988,29 @@ class WebSocketService {
             if (data.robot_poses) {
               this.cameraRobotPoses = { ...data.robot_poses };
             }
+            if (data.type === 'hardware_check_result') {
+              if (typeof data.active_peers === 'number') this.telemetry.activePeers = data.active_peers;
+              if (Array.isArray(data.online_ids)) this.telemetry.onlineIds = [...data.online_ids];
+              if (Array.isArray(data.missing_ids)) this.telemetry.missingIds = [...data.missing_ids];
+            }
+            if (data.type === 'system_telemetry') {
+              if (typeof data.camera_fps === 'number' && data.camera_fps > 0) this.telemetry.cameraFps = data.camera_fps;
+              if (typeof data.espnow_active_peers === 'number') this.telemetry.activePeers = data.espnow_active_peers;
+            }
+          }
+          if (data.type === 'system_info') {
+            if (typeof data.free_heap === 'number' && data.free_heap > 0) {
+              this.telemetry.freeHeapKb = Math.round(data.free_heap / 1024);
+            }
+            if (typeof data.active_peers === 'number') {
+              this.telemetry.activePeers = data.active_peers;
+            }
+            if (Array.isArray(data.online_ids)) {
+              this.telemetry.onlineIds = [...data.online_ids];
+            }
+            if (Array.isArray(data.missing_ids)) {
+              this.telemetry.missingIds = [...data.missing_ids];
+            }
           }
           if (data.type === 'team_color_applied') {
             const hex =

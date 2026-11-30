@@ -117,6 +117,9 @@ export interface SystemTelemetry {
   cpu0Usage: number; // Core 0: Wi-Fi, WebSocket, ESP-NOW
   cpu1Usage: number; // Core 1: Image Proc, Minimax, A*
   simulationMode: boolean;
+  activePeers?: number;
+  onlineIds?: number[];
+  missingIds?: number[];
 }
 
 /** Payload structured thay cho `any`. */

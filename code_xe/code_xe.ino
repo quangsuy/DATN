@@ -1,17 +1,32 @@
 // =============================================================
-// code_xe.ino - Firmware xe tu hanh Three Men's Morris (ESP32-WROOM-32D)
+// code_xe.ino - Firmware xe tự hành Three Men's Morris (ESP32-WROOM-32D)
 //
-// Luong: Pi -> Coordinator (ESP32-CAM) -> ESP-NOW -> XE
-//   ROBOT_CMD_WAYPOINT : di toi diem (x_mm,y_mm) trong khung ban co
-//   ROBOT_CMD_SET_LED  : doi mau 5 LED
+// Luồng: Pi -> Coordinator (ESP32-CAM) -> ESP-NOW -> XE
+//   ROBOT_CMD_WAYPOINT : đi tới điểm (x_mm,y_mm) trong khung bàn cờ
+//   ROBOT_CMD_SET_LED  : đổi màu 5 LED
 //   ROBOT_CMD_EMERGENCY_STOP / ROBOT_CMD_PING
-// Xe -> Coordinator: RobotStatusPacket (REACHED/ARRIVED moi waypoint, IDLE/MOVING heartbeat)
+// Xe -> Coordinator: RobotStatusPacket (REACHED/ARRIVED mỗi waypoint, IDLE/MOVING heartbeat)
 //
-// Dinh vi: encoder+gyro (dead-reckoning) duoc hieu chinh boi 5 cam bien TCRT5000L:
-//   bat giao diem (snap ve nut gan nhat) + giu vach khi chay doc canh ban co (xem localize.cpp).
-// Chuyen dong: quay tai cho huong ve diem dich -> chay thang (giu huong bang gyro+encoder)
-// -> dung. Waypoint index 0 chi cap nhat vi tri (x,y) bat dau, khong chay.
-// Thu vien can: "Adafruit NeoPixel". Board: ESP32 Dev Module.
+// Chuyển động: quay tại chỗ hướng về điểm đích (PID góc, dùng gyro)
+//              -> chạy thẳng (PID bám line nếu thấy line, ngược lại P theo heading)
+//              -> dừng. Waypoint index 0 chỉ cập nhật vị trí (x,y) bắt đầu, không chạy.
+// Thư viện cần: "Adafruit NeoPixel". Board: ESP32 Dev Module.
+// Học line, đọc cảm biến và PID nằm trong PID.cpp / PID.h.
+//
+// [THÊM HỌC LINE] Học line (line đen, nền trắng) bằng NÚT NHẤN GPIO4 (IO14 không dùng):
+//   Nút IO4: nhấn 1 lần = bắt đầu học, nhấn lần nữa = kết thúc (xe phải đang đứng yên).
+//   Báo trạng thái bằng LED xanh IO2 (KHÔNG đụng dải WS2812B nên giữ nguyên màu phe/lệnh từ Pi):
+//   IO2 nháy nhanh = đang học, sáng 1.5s = học xong; học lỗi = dải LED nháy đỏ (led_flash_error, tự khôi phục màu).
+// [THÊM CHẠY BÁM LINE] Nút IO13: nhấn 1 lần = xe chạy bám line đen (độc lập waypoint/gyro), nhấn lần nữa = dừng.
+//   Tự dừng khi mất line, hết 15s, có lệnh waypoint, nhấn IO4, hoặc EMERGENCY_STOP.
+//   LED IO2 sáng liên tục khi đang chạy. Serial: 'R' = chạy/dừng, 'M' = thử động cơ chạy tiến 0.5s.
+//   Vẫn giữ lệnh Serial 115200 để gỡ lỗi:
+//   'L' : bắt đầu học -> dùng TAY đẩy xe lướt ngang qua line đen sao cho CẢ 5 mắt
+//         đều đi qua nền trắng và line đen -> gõ 'L' lần nữa (hoặc chờ hết thời gian) để kết thúc.
+//   'P' : in giá trị thô / đã chuẩn hoá / sai số line để kiểm tra.
+//   'X' : xoá dữ liệu học, quay về ngưỡng cố định LINE_THRESHOLD.
+// Dữ liệu học lưu vào NVS (Preferences) và tự nạp lại khi bật nguồn.
+// Không thêm/đổi chân GPIO nào; các phần khác giữ nguyên.
 // =============================================================
 #include <Arduino.h>
 #include <math.h>
@@ -20,177 +35,390 @@
 #include "drive.h"
 #include "led.h"
 #include "comms.h"
-#include "line.h"
-#include "localize.h"
+#include "PID.h"
 
-enum NavState { NAV_IDLE, NAV_TURN, NAV_DRIVE };
-
-static NavState s_nav = NAV_IDLE;
-static float    s_goalX = 0, s_goalY = 0;
-static float    s_segTotalDist = 0, s_segStartPath = 0;
-static uint8_t  s_moveId = 0, s_wpIndex = 0, s_wpCount = 1, s_speed = 120;
-static uint32_t s_phaseStart = 0, s_lastHeartbeat = 0, s_settleUntil = 0;
-static bool     s_settling = false;
+enum NavState { NAV_IDLE, NAV_TURN, NAV_DRIVE, NAV_FINAL_TURN };
 
 static float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
+// ---------------- Trạng thái điều hướng ----------------
+static NavState s_nav = NAV_IDLE;
+static float    s_goalX = 0, s_goalY = 0;                 // toạ độ đích (mm)
+static uint8_t  s_moveId = 0, s_wpIndex = 0, s_wpCount = 1, s_speed = 120;
+static uint32_t s_phaseStart = 0, s_waypointStart = 0, s_lastHeartbeat = 0, s_settleUntil = 0;
+static bool     s_settling = false;
+static bool     s_positionSynced = false;
+static bool     s_identityValid = false;
+static bool     s_commsReady = false;
+static bool     s_piControlActive = false, s_estopActive = false;
+static float    s_goalHeading = 0.0f;
+static bool     s_haveLastAck = false;
+static uint8_t  s_lastAckMove = 0, s_lastAckWp = 0, s_lastAckCount = 0, s_lastAckStatus = ROBOT_STATUS_IDLE;
+static bool     s_expectTickA = false, s_expectTickB = false;
+static int32_t  s_lastTicksA = 0, s_lastTicksB = 0;
+static uint32_t s_lastProgressA = 0, s_lastProgressB = 0;
+
+
+// =============================================================
+
+static void nav_drive_set(float left, float right) {
+    drive_set(left, right);
+    int32_t ticksA, ticksB;
+    drive_encoder_get_ticks(&ticksA, &ticksB);
+    const bool activeA = fabsf(MOTOR_A_IS_LEFT ? left : right) > 0.5f;
+    const bool activeB = fabsf(MOTOR_A_IS_LEFT ? right : left) > 0.5f;
+    const uint32_t now = millis();
+    if (activeA && (!s_expectTickA || ticksA != s_lastTicksA)) s_lastProgressA = now;
+    if (activeB && (!s_expectTickB || ticksB != s_lastTicksB)) s_lastProgressB = now;
+    s_expectTickA = activeA;
+    s_expectTickB = activeB;
+    s_lastTicksA = ticksA;
+    s_lastTicksB = ticksB;
+}
+
+static void nav_drive_stop(void) {
+    nav_drive_set(0, 0);
+}
+
+static bool nav_wheels_moving(void) {
+    int32_t ticksA, ticksB;
+    drive_encoder_get_ticks(&ticksA, &ticksB);
+    const uint32_t now = millis();
+    if (s_expectTickA && ticksA != s_lastTicksA) s_lastProgressA = now;
+    if (s_expectTickB && ticksB != s_lastTicksB) s_lastProgressB = now;
+    s_lastTicksA = ticksA;
+    s_lastTicksB = ticksB;
+    if (s_expectTickA && now - s_lastProgressA >= WAYPOINT_STALL_TIMEOUT_MS) return false;
+    if (s_expectTickB && now - s_lastProgressB >= WAYPOINT_STALL_TIMEOUT_MS) return false;
+    return true;
+}
+
+static void reject_waypoint(const RobotCmdPacket *p, uint8_t code, const char *reason) {
+    Serial.printf("[CMD] tu choi waypoint move=%u wp=%u: %s (loi %u)\n",
+                  p->move_id, p->wp_index, reason, code);
+    comms_send_status(ROBOT_STATUS_ERROR, p->move_id, p->wp_index, code);
+}
+
+// -------------------------------------------------------------
+// finish_waypoint: kết thúc waypoint hiện tại, dừng xe và báo về Coordinator.
+// -------------------------------------------------------------
 static void finish_waypoint(void) {
-    drive_stop();
-    loc_end_segment();
+    nav_drive_stop();
     s_nav = NAV_IDLE;
-    bool last = (s_wpIndex + 1 >= s_wpCount);
-    comms_send_status(last ? ROBOT_STATUS_ARRIVED : ROBOT_STATUS_REACHED, s_moveId, s_wpIndex, 0);
+    s_settling = false;
+    const bool last = (s_wpIndex + 1 >= s_wpCount);
+    const uint8_t status = last ? ROBOT_STATUS_ARRIVED : ROBOT_STATUS_REACHED;
+    s_haveLastAck = true;
+    s_lastAckMove = s_moveId;
+    s_lastAckWp = s_wpIndex;
+    s_lastAckCount = s_wpCount;
+    s_lastAckStatus = status;
+    if (last) s_piControlActive = false;
+    comms_send_status(status, s_moveId, s_wpIndex, drive_gyro_ok() ? 0 : 5);
     Serial.printf("[NAV] %s wp=%u/%u pose=(%.0f,%.0f,%.1fdeg)\n", last ? "ARRIVED" : "REACHED",
                   s_wpIndex + 1, s_wpCount, g_pose.x_mm, g_pose.y_mm, g_pose.theta * 57.2958f);
 }
 
 static void fail(uint8_t code) {
-    drive_stop();
-    loc_end_segment();
+    nav_drive_stop();
     s_nav = NAV_IDLE;
+    s_settling = false;
+    s_positionSynced = false;
+    s_haveLastAck = false;
+    s_piControlActive = true;
     comms_send_status(ROBOT_STATUS_ERROR, s_moveId, s_wpIndex, code);
     Serial.printf("[NAV] LOI code=%u\n", code);
     led_flash_error();
 }
 
-static void start_phase(NavState st) { s_nav = st; s_phaseStart = millis(); }
+static void start_phase(NavState st) {
+    nav_drive_stop();
+    s_nav = st;
+    s_phaseStart = millis();
+    s_settling = false;
+    s_expectTickA = false;
+    s_expectTickB = false;
+    pid_reset_navigation();
+}
 
+// -------------------------------------------------------------
+// handle_waypoint: wp 0 dong bo pose; cac waypoint sau phai theo dung thu tu.
+// -------------------------------------------------------------
 static void handle_waypoint(const RobotCmdPacket *p) {
-    s_moveId  = p->move_id;
-    s_wpIndex = p->wp_index;
-    s_wpCount = p->wp_count ? p->wp_count : 1;
-    s_speed   = p->speed;
-    s_goalX   = p->x_mm;
-    s_goalY   = p->y_mm;
-    Serial.printf("[CMD] WP move=%u %u/%u -> (%.0f,%.0f) speed=%u\n", s_moveId, s_wpIndex + 1, s_wpCount,
-                  s_goalX, s_goalY, s_speed);
-    if (s_wpIndex == 0) {                // diem xuat phat: dong bo vi tri, khong chay
+    if (p->wp_count == 0 || p->wp_index >= p->wp_count || p->speed == 0) {
+        reject_waypoint(p, 1, "tham so khong hop le");
+        return;
+    }
+
+    if (s_haveLastAck && p->move_id == s_lastAckMove && p->wp_index == s_lastAckWp) {
+        if (p->wp_count != s_lastAckCount) {
+            reject_waypoint(p, 1, "wp_count khong khop goi da nhan");
+        } else if (s_nav == NAV_IDLE) {
+            comms_send_status(s_lastAckStatus, s_lastAckMove, s_lastAckWp, drive_gyro_ok() ? 0 : 5);
+            Serial.printf("[CMD] waypoint trung lap, gui lai ACK move=%u wp=%u\n", p->move_id, p->wp_index);
+        } else {
+            Serial.printf("[CMD] bo qua waypoint cu bi gui lai khi dang chay move=%u wp=%u\n",
+                          p->move_id, p->wp_index);
+        }
+        return;
+    }
+    if (s_nav != NAV_IDLE) {
+        if (p->move_id == s_moveId && p->wp_index == s_wpIndex) {
+            Serial.printf("[CMD] bo qua ban sao waypoint dang chay move=%u wp=%u\n", p->move_id, p->wp_index);
+        } else {
+            reject_waypoint(p, 1, "xe dang thuc hien waypoint khac");
+        }
+        return;
+    }
+
+    if (p->wp_index == 0) {
+        pid_cancel_learning();
+        pid_stop_line_run();
+        s_moveId = p->move_id;
+        s_wpIndex = p->wp_index;
+        s_wpCount = p->wp_count;
+        s_speed = p->speed;
+        s_goalX = p->x_mm;
+        s_goalY = p->y_mm;
+        s_piControlActive = true;
+        s_estopActive = false;
         drive_set_position(s_goalX, s_goalY);
+        drive_sync_heading_from_aruco(p->heading_mrad);
+        s_positionSynced = true;
+        Serial.printf("[CMD] dong bo wp0 move=%u -> (%.0f,%.0f,%.1fdeg)\n",
+                      s_moveId, s_goalX, s_goalY, get_robot_heading_rad() * 57.2958f);
         finish_waypoint();
         return;
     }
-    float dx = s_goalX - g_pose.x_mm, dy = s_goalY - g_pose.y_mm;
-    s_segTotalDist = sqrtf(dx * dx + dy * dy);
-    s_segStartPath = g_path_mm;
-    if (s_segTotalDist < DRIVE_TOL_MM) { finish_waypoint(); return; }
-    loc_begin_segment(s_goalX, s_goalY);   // xac dinh doan co chay doc vach khong
+
+    if (!s_positionSynced) {
+        reject_waypoint(p, 6, "chua dong bo vi tri bang wp 0");
+        return;
+    }
+    if (!s_haveLastAck || s_lastAckStatus != ROBOT_STATUS_REACHED ||
+        p->move_id != s_lastAckMove || p->wp_index != (uint8_t)(s_lastAckWp + 1) ||
+        p->wp_count != s_lastAckCount) {
+        reject_waypoint(p, 1, "wp sai thu tu hoac move_id");
+        return;
+    }
+
+    pid_cancel_learning();
+    pid_stop_line_run();
+    s_moveId = p->move_id;
+    s_wpIndex = p->wp_index;
+    s_wpCount = p->wp_count;
+    s_speed = p->speed;
+    s_goalX = p->x_mm;
+    s_goalY = p->y_mm;
+    s_goalHeading = wrap_angle_rad(p->heading_mrad / 1000.0f);
+    s_piControlActive = true;
+    s_waypointStart = millis();
+    Serial.printf("[CMD] WP move=%u %u/%u -> (%.0f,%.0f) heading=%.1fdeg speed=%u\n",
+                  s_moveId, s_wpIndex + 1, s_wpCount, s_goalX, s_goalY,
+                  s_goalHeading * 57.2958f, s_speed);
+
+    const float dx = s_goalX - g_pose.x_mm;
+    const float dy = s_goalY - g_pose.y_mm;
+    const float dist = sqrtf(dx * dx + dy * dy);
+    const float curHeading = get_robot_heading_rad();
+    if (dist <= DRIVE_TOL_MM) {
+        if (fabsf(wrap_angle_rad(s_goalHeading - curHeading)) > TURN_TOL_RAD) start_phase(NAV_FINAL_TURN);
+        else finish_waypoint();
+        return;
+    }
     start_phase(NAV_TURN);
 }
 
+// -------------------------------------------------------------
+// handle_frame: phan loai cac lenh ESP-NOW da qua loc MAC, ID va do dai.
+// -------------------------------------------------------------
 static void handle_frame(const RxFrame *f) {
+    Serial.printf("[RX] ESP-NOW cmd=0x%02X robot=%u\n", f->raw[0], f->raw[1]);
     switch (f->raw[0]) {
         case ROBOT_CMD_WAYPOINT: {
-            RobotCmdPacket p; memcpy(&p, f->raw, sizeof(p));
+            RobotCmdPacket p;
+            memcpy(&p, f->raw, sizeof(p));
             handle_waypoint(&p);
             break;
         }
         case ROBOT_CMD_SET_LED: {
-            RobotLedPacket p; memcpy(&p, f->raw, sizeof(p));
+            RobotLedPacket p;
+            memcpy(&p, f->raw, sizeof(p));
             led_set(p.r, p.g, p.b, p.brightness);
             Serial.printf("[CMD] LED (%u,%u,%u) br=%u\n", p.r, p.g, p.b, p.brightness);
             break;
         }
+        case ROBOT_CMD_LINE_RUN: {
+            RobotCmdPacket p;
+            memcpy(&p, f->raw, sizeof(p));
+            pid_set_line_run(p.speed != 0);
+            Serial.printf("[CMD] LINE_RUN %s\n", p.speed ? "BAT" : "TAT");
+            break;
+        }
+        case ROBOT_CMD_STATUS_LED: {
+            RobotCmdPacket p;
+            memcpy(&p, f->raw, sizeof(p));
+            pid_set_status_led(p.speed != 0);
+            Serial.printf("[CMD] LED GPIO2 %s\n", p.speed ? "BAT" : "TAT");
+            break;
+        }
         case ROBOT_CMD_EMERGENCY_STOP:
-            drive_stop();
+            pid_cancel_learning();
+            pid_stop_line_run();
+            nav_drive_stop();
             comms_flush();
-            loc_end_segment();
             s_nav = NAV_IDLE;
-            comms_send_status(ROBOT_STATUS_IDLE, s_moveId, s_wpIndex, 0);
-            Serial.println("[CMD] EMERGENCY STOP");
+            s_settling = false;
+            s_positionSynced = false;
+            s_haveLastAck = false;
+            s_piControlActive = false;
+            s_estopActive = true;
+            comms_send_status(ROBOT_STATUS_IDLE, s_moveId, s_wpIndex, 7);
+            Serial.println("[CMD] EMERGENCY STOP; can dong bo lai bang wp0");
             break;
-        case ROBOT_CMD_PING:
-            comms_send_status(ROBOT_STATUS_PONG, s_moveId, s_wpIndex, 0);
+        case ROBOT_CMD_PING: {
+            RobotCmdPacket p;
+            memcpy(&p, f->raw, sizeof(p));
+            comms_send_status(ROBOT_STATUS_PONG, p.move_id, p.wp_index, drive_gyro_ok() ? 0 : 5);
             break;
+        }
         default:
+            Serial.printf("[ESPNOW] bo qua lenh khong ho tro 0x%02X\n", f->raw[0]);
             break;
     }
 }
 
+// -------------------------------------------------------------
+// run_nav: dieu khien waypoint theo pha quay, chay thang va can huong cuoi.
+//
+// NAV_TURN  : PID góc từ gyro, quay tại chỗ, xong -> dừng chờ SETTLE_MS -> NAV_DRIVE.
+// NAV_DRIVE : base = speed (giảm dần trong SLOW_ZONE_MM); steer = PID theo lineErr nếu thấy line,
+//             mất line -> P theo heading. Trái = base+steer, phải = base-steer.
+// Quá PHASE_TIMEOUT_MS -> fail(2).
+// -------------------------------------------------------------
 static void run_nav(void) {
     if (s_nav == NAV_IDLE) return;
-    if (millis() - s_phaseStart > PHASE_TIMEOUT_MS) { fail(2); return; }   // 2 = timeout
+    if (millis() - s_phaseStart > PHASE_TIMEOUT_MS ||
+        millis() - s_waypointStart > WAYPOINT_TIMEOUT_MS) { fail(2); return; }
+    if (!nav_wheels_moving()) { fail(3); return; }
 
-    float dx = s_goalX - g_pose.x_mm, dy = s_goalY - g_pose.y_mm;
-    float dist = sqrtf(dx * dx + dy * dy);
-    float bearing = atan2f(dy, dx);
-    float err = drive_wrap_pi(bearing - g_pose.theta);
+    const float dx = s_goalX - g_pose.x_mm;
+    const float dy = s_goalY - g_pose.y_mm;
+    const float dist = sqrtf(dx * dx + dy * dy);
+    const float bearing = atan2f(dy, dx);
+    const float curHeading = get_robot_heading_rad();
+    const float targetHeading = s_nav == NAV_FINAL_TURN ? s_goalHeading : bearing;
+    const float err = wrap_angle_rad(targetHeading - curHeading);
 
-    if (s_nav == NAV_TURN) {
+    if (s_nav == NAV_TURN || s_nav == NAV_FINAL_TURN) {
         if (fabsf(err) < TURN_TOL_RAD) {
-            drive_stop();
+            nav_drive_stop();
             if (!s_settling) { s_settling = true; s_settleUntil = millis() + SETTLE_MS; return; }
             if (millis() < s_settleUntil) return;
-            s_settling = false;
-            s_segStartPath = g_path_mm;
-            start_phase(NAV_DRIVE);
+            if (s_nav == NAV_FINAL_TURN) finish_waypoint();
+            else start_phase(NAV_DRIVE);
             return;
         }
         s_settling = false;
-        float pwm = clampf(KP_TURN * fabsf(err), MIN_TURN_PWM, fmaxf((float)MIN_TURN_PWM, s_speed * 0.8f));
-        float dir = err > 0 ? 1.0f : -1.0f;       // err>0: quay cung chieu kim dong ho = trai tien, phai lui
-        drive_set(dir * pwm, -dir * pwm);
+        const float pid = pid_turn_output(err);
+        const float maxTurnPwm = fminf((float)MAX_TURN_PWM, fmaxf((float)MIN_TURN_PWM, s_speed * 0.8f));
+        const float pwm = clampf(fabsf(pid), MIN_TURN_PWM, maxTurnPwm);
+        const float dir = pid > 0 ? 1.0f : -1.0f;
+        nav_drive_set(dir * pwm, -dir * pwm);
         return;
     }
 
-    // NAV_DRIVE
-    float along = dx * cosf(g_pose.theta) + dy * sinf(g_pose.theta);
-    float travelled = g_path_mm - s_segStartPath;
-    // Uu tien bat nga tu bang cum 5 mat TCRT5000L khi da chay >= 85% quang duong
-    // (>380mm voi canh thang 450mm hoac >540mm voi duong cheo 636mm) de triet tieu sai so truot banh encoder
-    bool near_target_zone = (s_segTotalDist >= 120.0f) &&
-                            (travelled >= s_segTotalDist * CROSS_CAPTURE_RATIO || dist <= SNAP_RADIUS_MM);
-    bool cross_detected = g_line.contrast_ok &&
-                          (g_line.count_on >= CROSS_FULL_SENSORS ||
-                           (g_line.count_on >= CROSS_MIN_SENSORS && dist <= SLOW_ZONE_MM * 1.5f));
-    if (near_target_zone && cross_detected) {
-        drive_set_position(s_goalX, s_goalY);
-        dist = 0.0f;
-    }
-    if (dist < DRIVE_TOL_MM || (along < 0 && dist < 20.0f)) {
-        drive_stop();
+    const float along = dx * cosf(curHeading) + dy * sinf(curHeading);
+    if (dist <= DRIVE_TOL_MM || along <= 0.0f) {
+        nav_drive_stop();
         if (!s_settling) { s_settling = true; s_settleUntil = millis() + SETTLE_MS; return; }
         if (millis() < s_settleUntil) return;
-        s_settling = false;
-        finish_waypoint();
+        const bool isLastWp = (s_wpIndex + 1 >= s_wpCount);
+        if (isLastWp && fabsf(wrap_angle_rad(s_goalHeading - curHeading)) > TURN_TOL_RAD * 1.5f) {
+            start_phase(NAV_FINAL_TURN);
+        } else {
+            finish_waypoint();
+        }
         return;
     }
     s_settling = false;
+
     float base = (float)s_speed;
     if (dist < SLOW_ZONE_MM) base = fmaxf((float)MIN_DRIVE_PWM, base * dist / SLOW_ZONE_MM);
     base = clampf(base, MIN_DRIVE_PWM, PWM_MAX);
-    float steer = clampf(KP_STEER * err, -STEER_LIMIT_PWM, STEER_LIMIT_PWM);
-    // err>0 (can xoay cung chieu kim dong ho): tang banh trai, giam banh phai
-    drive_set(base + steer, base - steer);
+
+    float steer;
+    float lineErr;
+    uint16_t lineSum = 0;
+    if (pid_line_read_error(&lineErr, &lineSum)) {
+        steer = pid_line_output(lineErr);
+    } else {
+        steer = KP_STEER * err;
+        pid_reset_line_tracking();
+    }
+    steer = clampf(steer, -STEER_LIMIT_PWM, STEER_LIMIT_PWM);
+    nav_drive_set(base + steer, base - steer);
 }
 
+// -------------------------------------------------------------
+// setup: khởi tạo LED, cảm biến line, [THÊM] nạp dữ liệu học line, drive (gồm hiệu chỉnh gyro
+//        - giữ xe đứng yên!), ESP-NOW; rồi báo IDLE về Coordinator.
+// -------------------------------------------------------------
 void setup() {
     Serial.begin(115200);
     delay(200);
-    Serial.printf("\n=== XE %d khoi dong ===\n", ROBOT_ID);
+    s_identityValid = comms_resolve_robot_id();
     led_init();
-    line_init();
-    drive_init();          // gom ca hieu chinh gyro (giu xe dung yen luc bat nguon!)
-    comms_init();
-    Serial.printf("[INIT] huong ban dau=%.0f deg, gyro=%s\n", INITIAL_HEADING_RAD * 57.2958f,
+    pid_init();
+    if (!s_identityValid) {
+        pinMode(PIN_DRV_EEP, OUTPUT);
+        digitalWrite(PIN_DRV_EEP, LOW);
+        led_set(255, 0, 0, 200);
+        Serial.println("[INIT] MAC chua co trong common/robot_macs.h; driver bi khoa, van cho phep hoc line.");
+        while (true) {
+            pid_update(true);
+            led_update();
+            delay(5);
+        }
+    }
+    Serial.printf("\n=== XE %u khoi dong ===\n", g_robotId);
+    drive_init();          // gồm cả hiệu chỉnh gyro (giữ xe đứng yên lúc bật nguồn!)
+    s_commsReady = comms_init();
+    Serial.printf("[INIT] xe=%u huong ban dau=%.0f deg, gyro=%s\n", g_robotId, INITIAL_HEADING_RAD * 57.2958f,
                   drive_gyro_ok() ? "OK" : "KHONG");
-    comms_send_status(ROBOT_STATUS_IDLE, 0, 0, 0);
+    if (!s_commsReady) {
+        digitalWrite(PIN_DRV_EEP, LOW);
+        Serial.println("[INIT] ESP-NOW khong san sang; driver khoa, kiem tra log va reset xe.");
+    } else {
+        comms_send_status(ROBOT_STATUS_IDLE, 0, 0, 0);
+    }
 }
 
+// -------------------------------------------------------------
+// loop (~200Hz): cap nhat pose, xu ly lenh, dieu khien, heartbeat va service ESP-NOW.
+// -------------------------------------------------------------
 void loop() {
-    drive_update();
-    line_update();
+    drive_update();                       // cập nhật g_pose từ encoder + gyro
+    if (!s_commsReady) {
+        drive_stop();
+        led_update();
+        delay(100);
+        return;
+    }
 
     RxFrame f;
     while (comms_poll(&f)) {
-        // Dang chay ma co waypoint moi -> thay the muc tieu hien tai
-        handle_frame(&f);
+        handle_frame(&f);                 // waypoint moi khi dang chay se bi tu choi
     }
+    pid_update(s_nav == NAV_IDLE && !s_piControlActive && !s_estopActive);
     run_nav();
-    loc_update(s_nav == NAV_DRIVE && !s_settling);   // snap giao diem + giu vach
 
     if (millis() - s_lastHeartbeat > HEARTBEAT_MS) {
         s_lastHeartbeat = millis();
-        comms_send_status(s_nav == NAV_IDLE ? ROBOT_STATUS_IDLE : ROBOT_STATUS_MOVING, s_moveId, s_wpIndex, 0);
+        comms_send_status(s_nav == NAV_IDLE ? ROBOT_STATUS_IDLE : ROBOT_STATUS_MOVING,
+                          s_moveId, s_wpIndex, drive_gyro_ok() ? 0 : 5);
     }
+    led_update();
+    comms_service();
     delay(5);   // ~200Hz
 }

@@ -63,6 +63,7 @@ export type WSServerEvent =
       status: RobotStatusType;
       position: string;
       battery?: number;
+      rssi_dbm?: number;
       speed_pwm?: number;
       x_mm?: number;
       y_mm?: number;
@@ -179,6 +180,14 @@ export type WSServerEvent =
       core1_load: number;
       camera_board?: (number | null)[];
       robot_poses?: Record<string, CameraRobotPose>;
+    }
+  | {
+      type: 'system_info';
+      free_heap?: number;
+      active_peers?: number;
+      total_robots?: number;
+      online_ids?: number[];
+      missing_ids?: number[];
     }
   | {
       type: 'camera_frame_metadata';

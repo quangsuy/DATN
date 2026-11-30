@@ -74,36 +74,58 @@ export const SystemStatusPanel: React.FC<SystemStatusPanelProps> = ({
             <span>WebSocket</span>
             <Activity className="w-3.5 h-3.5 text-violet-400" />
           </div>
-          <p className="text-xs font-mono font-bold text-emerald-400 flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            CONNECTED
+          <p
+            className={`text-xs font-mono font-bold flex items-center gap-1.5 ${
+              telemetry.webSocketStatus === 'connected'
+                ? 'text-emerald-400'
+                : telemetry.webSocketStatus === 'connecting'
+                ? 'text-amber-400'
+                : 'text-slate-400'
+            }`}
+          >
+            <span
+              className={`w-2 h-2 rounded-full ${
+                telemetry.webSocketStatus === 'connected'
+                  ? 'bg-emerald-400 animate-pulse'
+                  : telemetry.webSocketStatus === 'connecting'
+                  ? 'bg-amber-400 animate-pulse'
+                  : 'bg-slate-500'
+              }`}
+            />
+            {telemetry.webSocketStatus === 'connected'
+              ? 'CONNECTED'
+              : telemetry.webSocketStatus === 'connecting'
+              ? 'CONNECTING'
+              : telemetry.simulationMode
+              ? 'LOCAL DEMO'
+              : 'DISCONNECTED'}
           </p>
-          <span className="text-[10px] text-slate-500 font-mono">Port 81 (Binary/JSON)</span>
+          <span className="text-[10px] text-slate-500 font-mono">Port 8765 (JSON-Lines)</span>
         </div>
 
         {/* Camera */}
         <div className="bg-slate-950/60 p-3 rounded-2xl border border-slate-800/80">
           <div className="flex items-center justify-between text-xs text-slate-400 mb-1">
-            <span>Camera OV2640</span>
+            <span>Camera ArUco</span>
             <Camera className="w-3.5 h-3.5 text-pink-400" />
           </div>
           <p className="text-xs font-mono font-bold text-emerald-400 flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-emerald-400" />
             {telemetry.cameraFps} FPS
           </p>
-          <span className="text-[10px] text-slate-500 font-mono">ArUco / Color ROI</span>
+          <span className="text-[10px] text-slate-500 font-mono">ArUco / ROI 900×900mm</span>
         </div>
 
         {/* ESP-NOW */}
         <div className="bg-slate-950/60 p-3 rounded-2xl border border-slate-800/80">
           <div className="flex items-center justify-between text-xs text-slate-400 mb-1">
-            <span>ESP-NOW MESH</span>
+            <span>ESP-NOW STAR</span>
             <Radio className="w-3.5 h-3.5 text-teal-400" />
           </div>
           <p className="text-xs font-mono font-bold text-teal-400">
-            6 NÚT KẾT NỐI
+            {telemetry.simulationMode ? '6/6 NÚT (DEMO)' : `${telemetry.activePeers ?? 6}/6 NÚT KẾT NỐI`}
           </p>
-          <span className="text-[10px] text-slate-500 font-mono">Độ trễ &lt; 5ms</span>
+          <span className="text-[10px] text-slate-500 font-mono">CH340 UART0 • 115200</span>
         </div>
 
         {/* FreeRTOS */}

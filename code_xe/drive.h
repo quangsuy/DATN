@@ -10,7 +10,7 @@ typedef struct {
 } Pose;
 
 extern Pose g_pose;
-extern float g_path_mm;   // quang duong tien tich luy (mm, co dau) - dung do be rong vach
+extern float g_yaw_offset;
 
 void drive_init(void);
 // left/right: -255..255 (am = lui). Ap dung dao chieu theo config.
@@ -18,7 +18,11 @@ void drive_set(float left, float right);
 void drive_stop(void);
 // Goi thuong xuyen (>=100Hz): doc encoder + gyro, cap nhat g_pose.
 void drive_update(void);
+void drive_encoder_get_ticks(int32_t *ticksA, int32_t *ticksB);
 void drive_set_position(float x_mm, float y_mm);
 void drive_set_heading(float theta);
+void drive_sync_heading_from_aruco(int16_t heading_mrad);
 bool drive_gyro_ok(void);
+float wrap_angle_rad(float angle);
 float drive_wrap_pi(float a);
+float get_robot_heading_rad(void);

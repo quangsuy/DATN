@@ -1,0 +1,16 @@
+{
+	"folders": [
+		{
+			"path": ".."
+		},
+		{
+			"name": "code_xe",
+			"path": "."
+		},
+		{
+			"name": "coordinator_esp32",
+			"path": "../coordinator_esp32"
+		}
+	],
+	"settings": {}
+}

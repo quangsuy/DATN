@@ -83,6 +83,24 @@ class RobotHeadingTests(unittest.TestCase):
         roi = svc.board_roi_snapshot()
         self.assertEqual(roi["camera_board"][4], 2)
 
+    def test_wrap_angle_rad_and_wp0_heading_mrad_sync(self):
+        """Camera wrap_angle_rad normalizes into [-pi, pi] and wp_index == 0 carries the synchronized ArUco heading_mrad."""
+        self.assertAlmostEqual(CameraService.wrap_angle_rad(0.0), 0.0, places=6)
+        self.assertAlmostEqual(CameraService.wrap_angle_rad(3.0 * math.pi), math.pi, places=6)
+        self.assertAlmostEqual(CameraService.wrap_angle_rad(-3.0 * math.pi), -math.pi, places=6)
+        self.assertAlmostEqual(CameraService.wrap_angle_rad(math.pi + 0.5), -math.pi + 0.5, places=6)
+
+        backend = MorrisBackend()
+        events = []
+        backend.subscribe(events.append)
+        backend.join_game("pvp", player_team=1, first_player=2)
+        # Team 2 Robot 6 starts at bay_6 with heading = pi (3142 mrad)
+        backend.request_move(2, None, 8, robot_id=6)
+        move_starts = [e for e in events if e.get("type") == "move_start" and e.get("robot_id") == 6]
+        self.assertEqual(len(move_starts), 1)
+        wp0 = move_starts[0]["waypoints"][0]
+        self.assertEqual(wp0["heading_mrad"], 3142)
+
 
 if __name__ == "__main__":
     unittest.main()

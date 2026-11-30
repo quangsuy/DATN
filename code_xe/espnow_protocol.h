@@ -5,12 +5,17 @@
 #pragma once
 #include <stdint.h>
 
+#define ROBOT_BATTERY_UNAVAILABLE 0xFF
+#define ROBOT_RSSI_UNAVAILABLE    (-127)
+
 // ----- Command types (Coordinator -> Robot) -------------------
 typedef enum : uint8_t {
     ROBOT_CMD_WAYPOINT       = 0x01,
     ROBOT_CMD_EMERGENCY_STOP = 0x02,
     ROBOT_CMD_PING           = 0x03,
     ROBOT_CMD_SET_LED        = 0x04,  // Đặt màu 5 LED RGB trên thân xe
+    ROBOT_CMD_LINE_RUN       = 0x05,  // speed: 1 = bat, 0 = tat che do bam line
+    ROBOT_CMD_STATUS_LED    = 0x06,  // speed: 1 = bat, 0 = tat LED trang thai GPIO2
 } RobotCmdType;
 
 // ----- Status codes (Robot -> Coordinator) -------------------
@@ -27,8 +32,8 @@ typedef enum : uint8_t {
 typedef struct __attribute__((packed)) {
     uint8_t  cmd_type;      // RobotCmdType
     uint8_t  robot_id;      // 1-6 (robot validates its own ID)
-    uint8_t  move_id;       // logical move ID (low byte, wraps 0-255)
-    uint8_t  wp_index;      // waypoint index (0-based)
+    uint8_t  move_id;       // move ID; PING uses high ping-token byte
+    uint8_t  wp_index;      // waypoint index; PING uses low ping-token byte
     uint8_t  wp_count;      // total waypoints
     int16_t  x_mm;          // target X (mm)
     int16_t  y_mm;          // target Y (mm)
@@ -50,18 +55,23 @@ typedef struct __attribute__((packed)) {
     uint8_t  reserved[12];  // padding -> tong 18 byte
 } RobotLedPacket;           // sizeof = 18
 
-// ----- Robot -> Coordinator status packet (8 bytes) -----------
+// ----- Robot -> Coordinator status packet (28 bytes) ----------
 typedef struct __attribute__((packed)) {
     uint8_t  robot_id;      // 1-6
     uint8_t  status;        // RobotStatusCode
-    uint8_t  move_id;       // echoes move_id from last command
-    uint8_t  wp_index;      // echoes wp_index reached/failed
-    uint8_t  battery_pct;   // 0-100 % (giữ cho tương thích giao thức, có thể = 0)
-    int8_t   rssi_dbm;      // self-reported RSSI to coordinator
+    uint8_t  move_id;       // echoes move_id; PONG echoes ping-token high byte
+    uint8_t  wp_index;      // echoes waypoint; PONG echoes ping-token low byte
+    uint8_t  battery_pct;   // 0-100 %, 0xFF = chua co mach do
+    int8_t   rssi_dbm;      // RSSI Coordinator gan nhat xe do duoc, -127 = unavailable
     uint8_t  error_code;    // 0 = no error
     uint8_t  reserved;
-} RobotStatusPacket;        // sizeof = 8
+    float    x_mm;          // odometry X (mm)
+    float    y_mm;          // odometry Y (mm)
+    float    yaw_rad;       // odometry heading (rad)
+    int32_t  encoder_ticks_a; // raw cumulative ticks
+    int32_t  encoder_ticks_b;
+} RobotStatusPacket;        // sizeof = 28
 
 static_assert(sizeof(RobotCmdPacket)    == 18, "RobotCmdPacket size mismatch");
 static_assert(sizeof(RobotLedPacket)    == 18, "RobotLedPacket size mismatch");
-static_assert(sizeof(RobotStatusPacket) == 8,  "RobotStatusPacket size mismatch");
+static_assert(sizeof(RobotStatusPacket) == 28, "RobotStatusPacket size mismatch");

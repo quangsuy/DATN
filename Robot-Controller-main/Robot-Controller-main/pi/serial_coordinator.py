@@ -264,9 +264,17 @@ class SerialCoordinatorTransport:
 
 
 def open_serial_transport(device: str, baudrate: int = 115200, timeout_s: float = 0.05) -> SerialCoordinatorTransport:
-    """Open a pyserial device only when hardware mode is requested."""
+    """Open a pyserial device only when hardware mode is requested.
+
+    Disables RTS/DTR so the CH340 USB-UART bridge does not hold ESP32-CAM / ESP32 Coordinator in reset.
+    """
     try:
         import serial
     except ImportError as error:
         raise RuntimeError("install the optional 'pyserial' package for hardware mode") from error
-    return SerialCoordinatorTransport(serial.Serial(device, baudrate=baudrate, timeout=timeout_s))
+    ser = serial.Serial(device, baudrate=baudrate, timeout=timeout_s, dsrdtr=False, rtscts=False)
+    ser.rts = False
+    ser.dtr = False
+    time.sleep(2.5)
+    ser.reset_input_buffer()
+    return SerialCoordinatorTransport(ser)

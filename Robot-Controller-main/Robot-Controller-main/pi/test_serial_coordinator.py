@@ -131,6 +131,41 @@ class SerialCoordinatorTests(unittest.TestCase):
         self.assertEqual(transport.robot_states[1]["status"], "idle")
         self.assertEqual(events[0]["type"], "robot_status")
 
+    def test_open_serial_transport_disables_rts_dtr_and_resets_buffer(self):
+        """open_serial_transport disables dsrdtr/rtscts, sets rts=False and dtr=False, sleeps 2.5s, and flushes input."""
+        import sys
+        import types
+        from unittest.mock import patch
+        from .serial_coordinator import open_serial_transport
+
+        created = {}
+
+        class DummySerialInstance:
+            def __init__(self, device, baudrate=115200, timeout=0.05, dsrdtr=True, rtscts=True):
+                created["device"] = device
+                created["baudrate"] = baudrate
+                created["timeout"] = timeout
+                created["dsrdtr"] = dsrdtr
+                created["rtscts"] = rtscts
+                self.rts = True
+                self.dtr = True
+                self.buffer_reset = False
+
+            def reset_input_buffer(self):
+                self.buffer_reset = True
+
+        fake_serial_module = types.SimpleNamespace(Serial=DummySerialInstance)
+        with patch.dict(sys.modules, {"serial": fake_serial_module}), patch("time.sleep") as mock_sleep:
+            transport = open_serial_transport("/dev/ttyUSB0", baudrate=115200, timeout_s=0.05)
+
+        self.assertEqual(created["device"], "/dev/ttyUSB0")
+        self.assertFalse(created["dsrdtr"])
+        self.assertFalse(created["rtscts"])
+        self.assertFalse(transport.serial_port.rts)
+        self.assertFalse(transport.serial_port.dtr)
+        self.assertTrue(transport.serial_port.buffer_reset)
+        mock_sleep.assert_called_once_with(2.5)
+
 
 if __name__ == "__main__":
     unittest.main()

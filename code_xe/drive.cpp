@@ -5,7 +5,10 @@
 #include <math.h>
 
 Pose g_pose = {0, 0, 0};
-float g_path_mm = 0.0f;
+float g_yaw_offset = 0.0f;
+
+// Goc yaw tich luy tho (rad) trong khung ban co (+Y xuong) truoc khi cong MPU_MOUNT_YAW_OFFSET_RAD va g_yaw_offset
+static float s_mpuRawYaw = 0.0f;
 
 // ---------- PWM (khac nhau giua core 2.x va 3.x) ----------
 #if defined(ESP_ARDUINO_VERSION_MAJOR) && ESP_ARDUINO_VERSION_MAJOR >= 3
@@ -32,6 +35,7 @@ static void IRAM_ATTR isr_enc_b() {
 #define MPU_ADDR 0x68
 static bool s_gyroOk = false;
 static float s_gyroBias = 0.0f;   // deg/s
+static uint8_t s_gyroReadFailures = 0;
 bool drive_gyro_ok(void) { return s_gyroOk; }
 
 static bool mpu_read_gz(float *dps) {
@@ -40,7 +44,20 @@ static bool mpu_read_gz(float *dps) {
     if (Wire.endTransmission(false) != 0) return false;
     if (Wire.requestFrom((uint8_t)MPU_ADDR, (size_t)2) != 2) return false;
     int16_t raw = (int16_t)((Wire.read() << 8) | Wire.read());
-    *dps = raw / 65.5f;                     // +-500 dps
+    *dps = (raw / 65.5f) * MPU_GYRO_Z_SIGN; // +-500 dps
+    return true;
+}
+
+// Doc gia toc ngang X/Y (da nhan MPU_ACCEL_XY_SIGN = -1.0f do MPU6050 lap nguoc 180 do ve duoi xe)
+bool mpu_read_accel_xy(float *ax_g, float *ay_g) {
+    Wire.beginTransmission(MPU_ADDR);
+    Wire.write(0x3B);                       // ACCEL_XOUT_H
+    if (Wire.endTransmission(false) != 0) return false;
+    if (Wire.requestFrom((uint8_t)MPU_ADDR, (size_t)4) != 4) return false;
+    int16_t rawX = (int16_t)((Wire.read() << 8) | Wire.read());
+    int16_t rawY = (int16_t)((Wire.read() << 8) | Wire.read());
+    if (ax_g) *ax_g = (rawX / 16384.0f) * MPU_ACCEL_XY_SIGN;
+    if (ay_g) *ay_g = (rawY / 16384.0f) * MPU_ACCEL_XY_SIGN;
     return true;
 }
 
@@ -59,8 +76,22 @@ static void gyro_init(void) {
     if (n < 100) { Serial.println("[IMU] doc loi -> dung encoder"); return; }
     s_gyroBias = sum / n;
     s_gyroOk = true;
-    Serial.printf("[IMU] OK, bias=%.3f dps\n", s_gyroBias);
+    Serial.printf("[IMU] OK, bias=%.3f dps (mount_offset=%.2f rad)\n", s_gyroBias, (double)MPU_MOUNT_YAW_OFFSET_RAD);
 #endif
+}
+
+float wrap_angle_rad(float angle) {
+    while (angle > (float)M_PI)  angle -= 2.0f * (float)M_PI;
+    while (angle < -(float)M_PI) angle += 2.0f * (float)M_PI;
+    return angle;
+}
+
+float drive_wrap_pi(float a) {
+    return wrap_angle_rad(a);
+}
+
+float get_robot_heading_rad(void) {
+    return wrap_angle_rad(s_mpuRawYaw + (float)MPU_MOUNT_YAW_OFFSET_RAD + g_yaw_offset);
 }
 
 // ---------- API ----------
@@ -77,7 +108,9 @@ void drive_init(void) {
     attachInterrupt(digitalPinToInterrupt(PIN_ENC_B_A), isr_enc_b, CHANGE);
 
     gyro_init();
-    g_pose.theta = INITIAL_HEADING_RAD;
+    s_mpuRawYaw = 0.0f;
+    g_yaw_offset = wrap_angle_rad((float)INITIAL_HEADING_RAD - (float)MPU_MOUNT_YAW_OFFSET_RAD);
+    g_pose.theta = get_robot_heading_rad();
 }
 
 static void motor_write(int pin1, int ch1, int pin2, int ch2, float cmd, bool invert) {
@@ -97,14 +130,18 @@ void drive_set(float left, float right) {
 
 void drive_stop(void) { drive_set(0, 0); }
 
-float drive_wrap_pi(float a) {
-    while (a > (float)M_PI)  a -= 2.0f * (float)M_PI;
-    while (a < -(float)M_PI) a += 2.0f * (float)M_PI;
-    return a;
+void drive_set_position(float x_mm, float y_mm) { g_pose.x_mm = x_mm; g_pose.y_mm = y_mm; }
+
+void drive_set_heading(float theta) {
+    g_yaw_offset = wrap_angle_rad(theta - (s_mpuRawYaw + (float)MPU_MOUNT_YAW_OFFSET_RAD));
+    g_pose.theta = get_robot_heading_rad();
 }
 
-void drive_set_position(float x_mm, float y_mm) { g_pose.x_mm = x_mm; g_pose.y_mm = y_mm; }
-void drive_set_heading(float theta) { g_pose.theta = drive_wrap_pi(theta); }
+void drive_sync_heading_from_aruco(int16_t heading_mrad) {
+    float qr_heading_rad = (float)heading_mrad / 1000.0f;
+    g_yaw_offset = wrap_angle_rad(qr_heading_rad - (s_mpuRawYaw + (float)MPU_MOUNT_YAW_OFFSET_RAD));
+    g_pose.theta = get_robot_heading_rad();
+}
 
 void drive_update(void) {
     static int32_t lastA = 0, lastB = 0;
@@ -130,15 +167,28 @@ void drive_update(void) {
     if (s_gyroOk && dt > 0.0f && dt < 0.1f) {
         float gz;
         if (mpu_read_gz(&gz)) {
+            s_gyroReadFailures = 0;
             // gz>0 = nguoc chieu kim dong ho (truc Z len); khung y xuong -> doi dau qua GYRO_SIGN
             float dth_gyro = GYRO_SIGN * (gz - s_gyroBias) * (float)M_PI / 180.0f * dt;
             dth = GYRO_WEIGHT * dth_gyro + (1.0f - GYRO_WEIGHT) * dth_enc;
+        } else if (++s_gyroReadFailures >= GYRO_READ_FAILURE_LIMIT) {
+            s_gyroOk = false;
+            Serial.println("[IMU] mat ket noi MPU6050, tiep tuc bang encoder");
         }
     }
 #endif
-    g_path_mm += ds;
-    float mid = g_pose.theta + 0.5f * dth;
+    float prevHeading = get_robot_heading_rad();
+    s_mpuRawYaw = wrap_angle_rad(s_mpuRawYaw + dth);
+    float newHeading = get_robot_heading_rad();
+    float mid = wrap_angle_rad(prevHeading + 0.5f * dth);
     g_pose.x_mm += ds * cosf(mid);
     g_pose.y_mm += ds * sinf(mid);
-    g_pose.theta = drive_wrap_pi(g_pose.theta + dth);
+    g_pose.theta = newHeading;
+}
+
+void drive_encoder_get_ticks(int32_t *ticksA, int32_t *ticksB) {
+    noInterrupts();
+    if (ticksA) *ticksA = s_ticksA;
+    if (ticksB) *ticksB = s_ticksB;
+    interrupts();
 }

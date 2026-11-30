@@ -432,9 +432,18 @@ class CameraService:
         return float(np.degrees(np.arctan2(dx, -dy)) % 360.0)
 
     @staticmethod
+    def wrap_angle_rad(angle: float) -> float:
+        """Chuan hoa goc ve khoang [-pi, pi] khop voi code_xe/drive.cpp."""
+        while angle > math.pi:
+            angle -= 2.0 * math.pi
+        while angle < -math.pi:
+            angle += 2.0 * math.pi
+        return float(angle)
+
+    @staticmethod
     def _board_heading_rad(dx: float, dy: float) -> float:
         """Goc huong trong he toa do ban co (x sang phai, y xuong duoi): 0 rad = +x, pi rad = -x (khop code_xe/config.h)."""
-        return float(math.atan2(dy, dx))
+        return CameraService.wrap_angle_rad(float(math.atan2(dy, dx)))
 
     @staticmethod
     def _smooth_angle(old_deg: float, new_deg: float, alpha: float = EMA_ALPHA) -> float:
@@ -484,6 +493,7 @@ class CameraService:
                 pose["board_y"] = true_by
                 pose["heading_deg"] = b_heading
                 pose["heading_rad"] = round(b_heading_rad, 4)
+                pose["heading_mrad"] = int(round(b_heading_rad * 1000.0))
                 pose["zone"] = zone
                 pose["mm_x"] = mm_x
                 pose["mm_y"] = mm_y
@@ -511,6 +521,7 @@ class CameraService:
                 pose["board_y"] = true_by
                 pose["heading_deg"] = b_heading
                 pose["heading_rad"] = round(b_heading_rad, 4)
+                pose["heading_mrad"] = int(round(b_heading_rad * 1000.0))
                 pose["zone"] = zone
                 pose["mm_x"] = mm_x
                 pose["mm_y"] = mm_y
@@ -569,7 +580,7 @@ class CameraService:
                     raw_by = EMA_ALPHA * float(pose.get("raw_board_y", pose["board_y"])) + (1.0 - EMA_ALPHA) * float(prev.get("raw_board_y", prev["board_y"]))
                     bh = self._smooth_angle(float(prev["heading_deg"]), float(pose["heading_deg"]))
                     # Convert clock heading (0=up/-y, 90=right/+x) to board atan2(dy,dx) rad: rad = (bh - 90) deg
-                    bh_rad = math.atan2(math.sin(math.radians(bh - 90.0)), math.cos(math.radians(bh - 90.0)))
+                    bh_rad = self.wrap_angle_rad(math.atan2(math.sin(math.radians(bh - 90.0)), math.cos(math.radians(bh - 90.0))))
                     raw_mm_x, raw_mm_y = warped_px_to_raw_board_mm(raw_bx, raw_by)
                     zone, mm_x, mm_y, node_idx, node_name = _classify_board_zone(raw_bx, raw_by)
                     true_bx, true_by = board_mm_to_warped_px(mm_x, mm_y)
@@ -582,6 +593,7 @@ class CameraService:
                     pose["board_y"] = true_by
                     pose["heading_deg"] = bh
                     pose["heading_rad"] = round(bh_rad, 4)
+                    pose["heading_mrad"] = int(round(bh_rad * 1000.0))
                     pose["zone"] = zone
                     pose["mm_x"] = mm_x
                     pose["mm_y"] = mm_y
@@ -978,6 +990,7 @@ class CameraService:
                 "tag90_y_mm": float(pose["tag90_y_mm"]) if pose.get("tag90_y_mm") is not None else None,
                 "heading_deg": round(float(heading_deg), 1) if heading_deg is not None else None,
                 "heading_rad": float(heading_rad) if heading_rad is not None else None,
+                "heading_mrad": int(round(float(heading_rad) * 1000.0)) if heading_rad is not None else None,
                 "node_index": int(node_idx) if isinstance(node_idx, int) else None,
                 "node_name": str(node_name) if node_name is not None else None,
                 "zone": str(pose.get("zone", "--")),
