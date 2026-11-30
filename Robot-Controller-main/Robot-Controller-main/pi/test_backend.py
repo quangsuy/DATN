@@ -58,7 +58,7 @@ class BackendTests(unittest.TestCase):
         path = backend._path_for_move(backend.robots[1], Move(1, None, 2, 1))
 
         self.assertNotIn(3, path.node_ids[1:-1])
-        self.assertEqual(path.waypoints[0][:2], (-150.0, 0.0))
+        self.assertEqual(path.waypoints[0][:2], (-140.0, 0.0))
 
     def test_drop_evasion_temporarily_clears_blocked_bay_entrance(self):
         backend = MorrisBackend()

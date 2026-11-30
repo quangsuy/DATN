@@ -21,6 +21,7 @@ Cải tiến so với script thử nghiệm:
 import argparse
 import json
 import logging
+import math
 import os
 import threading
 import time
@@ -34,13 +35,64 @@ log = logging.getLogger(__name__)
 
 CORNER_IDS: Tuple[int, ...] = (90, 91, 92, 93)  # TL, TR, BR, BL
 BOARD_SIZE = 800
-CORNER_PAD = 80          # Chừa lề 80px quanh 4 tâm mã góc để thấy trọn 6 xe ở bãi đỗ ngoài bàn cờ
+CORNER_PAD = 40          # Chừa lề 40px quanh 4 tâm mã góc 90..93 để thấy trọn cả 4 thẻ góc ArUco
 CALIB_SAMPLES = 8        # Số mẫu trung vị cho mỗi góc (gom độc lập từng góc chống chập chờn)
 ROBOT_IDS = range(1, 7)  # marker gan tren 6 xe
 ARROW_SCALE = 3.0        # keo dai mui ten = 3 lan tu tam toi canh tren
 HOLD_TTL_S = 1.5         # Giữ dấu vị trí xe 1.5 giây nếu 1-2 frame bị lóa/mờ tạm thời
 EMA_ALPHA = 0.60         # Hệ số làm mượt tọa độ & góc quay
+
+# ─── Thông số hình học thực tế của sa bàn (đơn vị: mm) ────────────────────────
+# Chiều dài (từ tâm mã 90 -> 91): 1362 mm
+# Chiều rộng (từ tâm mã 91 -> 92): 1022 mm
+# Kích thước bàn cờ (A1->C1, A1->A3): 90x90 cm (900x900 mm), bước lưới A1->B1 = 450 mm
+# Độ rộng đường line đen: 3 cm (30 mm)
+# Trong hệ quy chiếu gốc tại mã góc 90 (trục +X sang phải 90->91, trục -Y đi xuống 90->93):
+#   - Nút A1 tại (230, -50) mm
+#   - Tâm hình vuông đặt xe ban đầu (bay_1) tại (90, -58) mm (cách A1 140 mm về bên trái)
+ARENA_LENGTH_MM = 1362.0        # Khoảng cách tâm mã 90 -> 91 (mm)
+ARENA_WIDTH_MM = 1022.0         # Khoảng cách tâm mã 91 -> 92 (mm)
+BOARD_GRID_STEP_MM = 450.0      # Tâm A1 đến B1 = 450 mm (bàn cờ 900x900 mm)
+BOARD_SPAN_MM = 900.0           # Tâm A1 đến C1 = A1 đến A3 = 900 mm (90 cm)
+LINE_WIDTH_MM = 30.0            # Độ rộng đường line = 3 cm (30 mm)
+A1_FROM_TAG90_X_MM = 230.0      # Hoành độ A1 so với mã góc 90 (mm)
+A1_FROM_TAG90_Y_MM = -50.0      # Tung độ A1 so với mã góc 90 (mm, dấu âm là đi xuống từ cạnh 90-91)
+BAY1_FROM_TAG90_X_MM = 90.0     # Hoành độ tâm ô đặt xe ban đầu (bay_1) so với mã 90 (mm)
+BAY1_FROM_TAG90_Y_MM = -58.0    # Tung độ tâm ô đặt xe ban đầu (bay_1) so với mã 90 (mm)
+BAY_OFFSET_FROM_BOARD_X_MM = A1_FROM_TAG90_X_MM - BAY1_FROM_TAG90_X_MM  # 230 - 90 = 140 mm
+
+# ─── Thông số bù trừ sai số thị sai chiều cao thẻ xe (3D -> 2D Parallax) ─────
+# Độ cao từ mặt đất đến mã QR trên nóc xe = 6 cm (60 mm)
+ROBOT_TAG_HEIGHT_MM = float(os.environ.get("MORRIS_ROBOT_TAG_HEIGHT_MM", "60.0"))
+CAMERA_HEIGHT_MM = float(os.environ.get("MORRIS_CAMERA_HEIGHT_MM", "1050.0"))
+# Tọa độ hình chiếu thẳng đứng của ống kính xuống mặt bàn cờ (mặc định tại tâm B2 = (450, 450) mm trong hệ gốc A1)
+CAMERA_NADIR_X_MM = float(os.environ.get("MORRIS_CAMERA_NADIR_X_MM", "450.0"))
+CAMERA_NADIR_Y_MM = float(os.environ.get("MORRIS_CAMERA_NADIR_Y_MM", "450.0"))
+
+NODE_CAPTURE_RADIUS_MM = 95.0   # Bán kính Euclidean (mm) nhận diện xe tại nút trên lưới 450 mm
 DEFAULT_CALIB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "camera_calibration.json")
+
+BOARD_NODE_NAMES: Tuple[str, ...] = ("A1", "B1", "C1", "A2", "B2", "C2", "A3", "B3", "C3")
+# Hệ tọa độ điều khiển bàn cờ (gốc A1 = (0, 0) mm, +X sang phải, +Y xuống dưới):
+BOARD_NODES_MM: Dict[int, Tuple[float, float]] = {
+    0: (0.0, 0.0),                                      # A1: (230, -50) từ G90
+    1: (BOARD_GRID_STEP_MM, 0.0),                       # B1: (680, -50) từ G90
+    2: (BOARD_SPAN_MM, 0.0),                            # C1: (1130, -50) từ G90
+    3: (0.0, BOARD_GRID_STEP_MM),                       # A2: (230, -500) từ G90
+    4: (BOARD_GRID_STEP_MM, BOARD_GRID_STEP_MM),        # B2: (680, -500) từ G90
+    5: (BOARD_SPAN_MM, BOARD_GRID_STEP_MM),             # C2: (1130, -500) từ G90
+    6: (0.0, BOARD_SPAN_MM),                            # A3: (230, -950) từ G90
+    7: (BOARD_GRID_STEP_MM, BOARD_SPAN_MM),             # B3: (680, -950) từ G90
+    8: (BOARD_SPAN_MM, BOARD_SPAN_MM),                  # C3: (1130, -950) từ G90
+}
+BAY_NODES_MM: Dict[str, Tuple[float, float]] = {
+    "bay_1": (-BAY_OFFSET_FROM_BOARD_X_MM, 8.0),                         # (90, -58) từ G90
+    "bay_2": (-BAY_OFFSET_FROM_BOARD_X_MM, BOARD_GRID_STEP_MM),          # (90, -500) từ G90
+    "bay_3": (-BAY_OFFSET_FROM_BOARD_X_MM, BOARD_SPAN_MM),               # (90, -950) từ G90
+    "bay_4": (BOARD_SPAN_MM + BAY_OFFSET_FROM_BOARD_X_MM, 8.0),          # (1270, -58) từ G90
+    "bay_5": (BOARD_SPAN_MM + BAY_OFFSET_FROM_BOARD_X_MM, BOARD_GRID_STEP_MM),
+    "bay_6": (BOARD_SPAN_MM + BAY_OFFSET_FROM_BOARD_X_MM, BOARD_SPAN_MM),
+}
 
 FrameSource = Callable[[], Optional[np.ndarray]]
 
@@ -68,28 +120,130 @@ def _build_aruco_detector() -> cv2.aruco.ArucoDetector:
     return cv2.aruco.ArucoDetector(dictionary, params)
 
 
-def _classify_board_zone(board_x: float, board_y: float) -> Tuple[str, float, float]:
-    """Quy đổi tọa độ trên bản đồ cắt phẳng (0..800) sang tọa độ (mm_x, mm_y) và tên Ô/Bãi đỗ.
+def compensate_robot_height(
+    x_raw_mm: float,
+    y_raw_mm: float,
+    camera_height_mm: float = CAMERA_HEIGHT_MM,
+    robot_tag_height_mm: float = ROBOT_TAG_HEIGHT_MM,
+    nadir_x_mm: float = CAMERA_NADIR_X_MM,
+    nadir_y_mm: float = CAMERA_NADIR_Y_MM,
+) -> Tuple[float, float]:
+    """Kéo tọa độ thẻ trên nóc xe (cao 6cm = 60mm) về đúng hình chiếu tâm xe trên mặt sàn Z = 0.
 
-    Khung bàn cờ 3x3 (A1..C3) nằm trong vùng trung tâm của 4 thẻ góc 90..93:
-      - A1=(0,0)mm, B1=(100,0)mm, C1=(200,0)mm
-      - A2=(0,100)mm, B2=(100,100)mm, C2=(200,100)mm
-      - A3=(0,200)mm, B3=(100,200)mm, C3=(200,200)mm
-      - Bãi đỗ trái (BAY-1..3): x < 0 mm; Bãi đỗ phải (BAY-4..6): x > 200 mm
+    Công thức tam giác đồng dạng 3D -> 2D:
+        scale = 1.0 - (ROBOT_TAG_HEIGHT_MM / CAMERA_HEIGHT_MM)
+        x_true = CAMERA_NADIR_X_MM + (x_raw_mm - CAMERA_NADIR_X_MM) * scale
+        y_true = CAMERA_NADIR_Y_MM + (y_raw_mm - CAMERA_NADIR_Y_MM) * scale
     """
-    # Tâm bàn cờ B2 tại (400, 400); khoảng cách từ tâm B2 tới các trục A/C là ~210px, hàng 1/3 là ~250px
-    mm_x = 100.0 + ((board_x - 400.0) / 210.0) * 100.0
-    mm_y = 100.0 + ((board_y - 400.0) / 250.0) * 100.0
+    if camera_height_mm <= robot_tag_height_mm or robot_tag_height_mm <= 0.0:
+        return float(x_raw_mm), float(y_raw_mm)
+    scale = 1.0 - (float(robot_tag_height_mm) / float(camera_height_mm))
+    x_true = float(nadir_x_mm) + (float(x_raw_mm) - float(nadir_x_mm)) * scale
+    y_true = float(nadir_y_mm) + (float(y_raw_mm) - float(nadir_y_mm)) * scale
+    return x_true, y_true
 
-    row_idx = 1 if mm_y < 50.0 else (2 if mm_y <= 150.0 else 3)
-    if mm_x < -22.0:
-        zone = f"BAY-{row_idx}"
-    elif mm_x > 222.0:
-        zone = f"BAY-{row_idx + 3}"
+
+def estimate_camera_nadir_from_b2_sample(
+    x_b2_raw_mm: float,
+    y_b2_raw_mm: float,
+    camera_height_mm: float = CAMERA_HEIGHT_MM,
+    robot_tag_height_mm: float = ROBOT_TAG_HEIGHT_MM,
+    b2_true_x_mm: float = 450.0,
+    b2_true_y_mm: float = 450.0,
+) -> Tuple[float, float]:
+    """Tính nhanh tọa độ chân đường vuông góc (CAMERA_NADIR_X_MM, CAMERA_NADIR_Y_MM)
+    khi đặt xe (cao 60mm) tại đúng tâm B2 và đọc tọa độ thô (x_b2_raw_mm, y_b2_raw_mm).
+    """
+    if robot_tag_height_mm <= 0.0 or camera_height_mm <= robot_tag_height_mm:
+        return b2_true_x_mm, b2_true_y_mm
+    ratio = (camera_height_mm - robot_tag_height_mm) / robot_tag_height_mm
+    dx_raw = x_b2_raw_mm - b2_true_x_mm
+    dy_raw = y_b2_raw_mm - b2_true_y_mm
+    return b2_true_x_mm - dx_raw * ratio, b2_true_y_mm - dy_raw * ratio
+
+
+def board_mm_to_tag90_mm(mm_x: float, mm_y: float) -> Tuple[float, float]:
+    """Chuyển tọa độ từ hệ bàn cờ (gốc A1 = (0,0), +Y xuống dưới) sang hệ gốc mã góc 90
+    (gốc G90 = (0,0), A1 = (230, -50) mm, bay_1 = (90, -58) mm).
+    """
+    tag90_x = A1_FROM_TAG90_X_MM + float(mm_x)
+    tag90_y = A1_FROM_TAG90_Y_MM - float(mm_y)
+    return round(tag90_x, 1), round(tag90_y, 1)
+
+
+def board_mm_to_warped_px(mm_x: float, mm_y: float, board_size: int = BOARD_SIZE, corner_pad: int = CORNER_PAD) -> Tuple[float, float]:
+    """Ánh xạ tọa độ mặt sàn (mm_x, mm_y) trong hệ gốc A1(0,0) sang tọa độ pixel trên ảnh cắt phẳng."""
+    span_px = float(board_size - 2 * corner_pad)
+    x_from_90 = A1_FROM_TAG90_X_MM + float(mm_x)
+    y_down_from_90 = float(mm_y) - A1_FROM_TAG90_Y_MM  # A1_FROM_TAG90_Y_MM = -50 -> +50mm xuống từ cạnh 90-91
+    bx = float(corner_pad) + (x_from_90 / ARENA_LENGTH_MM) * span_px
+    by = float(corner_pad) + (y_down_from_90 / ARENA_WIDTH_MM) * span_px
+    return bx, by
+
+
+def warped_px_to_raw_board_mm(board_x: float, board_y: float, board_size: int = BOARD_SIZE, corner_pad: int = CORNER_PAD) -> Tuple[float, float]:
+    """Quy đổi tọa độ pixel trên bản đồ cắt phẳng (CORNER_PAD..BOARD_SIZE-CORNER_PAD)
+    sang tọa độ milimét thô (x_raw_mm, y_raw_mm) trên mặt phẳng Z = 0 (chưa bù chiều cao xe):
+      - G90 -> G91 = 1362 mm
+      - G91 -> G92 = 1022 mm
+      - A1 cách G90 (230, -50) mm -> gốc A1 = (0, 0) mm
+    """
+    span_px = float(board_size - 2 * corner_pad)
+    frac_x = (float(board_x) - float(corner_pad)) / span_px
+    frac_y = (float(board_y) - float(corner_pad)) / span_px
+    x_from_90 = frac_x * ARENA_LENGTH_MM
+    y_down_from_90 = frac_y * ARENA_WIDTH_MM
+    x_raw_mm = x_from_90 - A1_FROM_TAG90_X_MM
+    y_raw_mm = y_down_from_90 + A1_FROM_TAG90_Y_MM  # vì A1_FROM_TAG90_Y_MM = -50.0
+    return x_raw_mm, y_raw_mm
+
+
+def _classify_board_zone(
+    board_x: float,
+    board_y: float,
+    apply_parallax_compensation: bool = True,
+) -> Tuple[str, float, float, Optional[int], Optional[str]]:
+    """Quy đổi tọa độ trên bản đồ cắt phẳng (0..800) sang tọa độ (mm_x, mm_y) đã bù chiều cao thẻ 6cm
+    và khớp Euclidean vào 9 nút bàn cờ (A1..C3, bước lưới 450mm) hoặc 6 bãi đỗ (bay_1..bay_6).
+    """
+    raw_mm_x, raw_mm_y = warped_px_to_raw_board_mm(board_x, board_y)
+    if apply_parallax_compensation:
+        mm_x, mm_y = compensate_robot_height(raw_mm_x, raw_mm_y)
     else:
-        col_char = "A" if mm_x < 50.0 else ("B" if mm_x <= 150.0 else "C")
-        zone = f"{col_char}{row_idx}"
-    return zone, round(mm_x, 1), round(mm_y, 1)
+        mm_x, mm_y = raw_mm_x, raw_mm_y
+
+    # 1. Tìm nút bàn cờ gần nhất (0..8) theo khoảng cách Euclidean trên lưới 450 mm
+    best_node_idx: Optional[int] = None
+    best_node_dist = math.inf
+    for idx, (nx, ny) in BOARD_NODES_MM.items():
+        dist = math.hypot(mm_x - nx, mm_y - ny)
+        if dist < best_node_dist:
+            best_node_dist = dist
+            best_node_idx = idx
+
+    if best_node_idx is not None and best_node_dist <= NODE_CAPTURE_RADIUS_MM:
+        node_label = BOARD_NODE_NAMES[best_node_idx]
+        return node_label, round(mm_x, 1), round(mm_y, 1), best_node_idx, node_label
+
+    # 2. Kiểm tra 6 ô bãi đỗ (bay_1..bay_6) theo khoảng cách Euclidean hoặc dải biên ngoài bàn cờ
+    best_bay_name: Optional[str] = None
+    best_bay_dist = math.inf
+    for bay_key, (bx, by) in BAY_NODES_MM.items():
+        dist = math.hypot(mm_x - bx, mm_y - by)
+        if dist < best_bay_dist:
+            best_bay_dist = dist
+            best_bay_name = bay_key
+
+    if best_bay_name is not None and (
+        best_bay_dist <= NODE_CAPTURE_RADIUS_MM * 1.25
+        or mm_x < -65.0
+        or mm_x > BOARD_SPAN_MM + 65.0
+    ):
+        bay_num = best_bay_name.split("_")[1]
+        return f"BAY-{bay_num}", round(mm_x, 1), round(mm_y, 1), None, best_bay_name
+
+    # Đang di chuyển trên vạch giữa các nút (ngoài bán kính NODE_CAPTURE_RADIUS_MM)
+    return "MOVING", round(mm_x, 1), round(mm_y, 1), None, None
 
 
 def parse_device_arg(value: Optional[object]) -> Optional[Union[int, str]]:
@@ -278,6 +432,11 @@ class CameraService:
         return float(np.degrees(np.arctan2(dx, -dy)) % 360.0)
 
     @staticmethod
+    def _board_heading_rad(dx: float, dy: float) -> float:
+        """Goc huong trong he toa do ban co (x sang phai, y xuong duoi): 0 rad = +x, pi rad = -x (khop code_xe/config.h)."""
+        return float(math.atan2(dy, dx))
+
+    @staticmethod
     def _smooth_angle(old_deg: float, new_deg: float, alpha: float = EMA_ALPHA) -> float:
         old_rad = np.radians(old_deg)
         new_rad = np.radians(new_deg)
@@ -298,7 +457,9 @@ class CameraService:
             pts = quad[0]
             center = pts.mean(axis=0)
             top = (pts[0] + pts[1]) / 2.0
-            img_heading = self._heading_deg(top[0] - center[0], top[1] - center[1])
+            dx_img = float(top[0] - center[0])
+            dy_img = float(top[1] - center[1])
+            img_heading = self._heading_deg(dx_img, dy_img)
             pose: Dict[str, object] = {
                 "id": marker_id,
                 "team": 1 if marker_id <= 3 else 2,
@@ -308,27 +469,55 @@ class CameraService:
                 "stale": False,
             }
             if already_warped:
-                bx, by = float(center[0]), float(center[1])
+                raw_bx, raw_by = float(center[0]), float(center[1])
                 b_heading = float(img_heading)
-                zone, mm_x, mm_y = _classify_board_zone(bx, by)
-                pose["board_x"] = bx
-                pose["board_y"] = by
+                b_heading_rad = self._board_heading_rad(dx_img, dy_img)
+                raw_mm_x, raw_mm_y = warped_px_to_raw_board_mm(raw_bx, raw_by)
+                zone, mm_x, mm_y, node_idx, node_name = _classify_board_zone(raw_bx, raw_by)
+                true_bx, true_by = board_mm_to_warped_px(mm_x, mm_y)
+                tag90_x, tag90_y = board_mm_to_tag90_mm(mm_x, mm_y)
+                pose["raw_board_x"] = raw_bx
+                pose["raw_board_y"] = raw_by
+                pose["raw_mm_x"] = round(raw_mm_x, 1)
+                pose["raw_mm_y"] = round(raw_mm_y, 1)
+                pose["board_x"] = true_bx
+                pose["board_y"] = true_by
                 pose["heading_deg"] = b_heading
+                pose["heading_rad"] = round(b_heading_rad, 4)
                 pose["zone"] = zone
                 pose["mm_x"] = mm_x
                 pose["mm_y"] = mm_y
+                pose["tag90_x_mm"] = tag90_x
+                pose["tag90_y_mm"] = tag90_y
+                pose["node_index"] = node_idx
+                pose["node_name"] = node_name
             elif matrix is not None:
                 warped = cv2.perspectiveTransform(np.float32([[center, top]]), matrix)[0]
-                bx = float(warped[0][0])
-                by = float(warped[0][1])
-                b_heading = self._heading_deg(warped[1][0] - warped[0][0], warped[1][1] - warped[0][1])
-                zone, mm_x, mm_y = _classify_board_zone(bx, by)
-                pose["board_x"] = bx
-                pose["board_y"] = by
+                raw_bx = float(warped[0][0])
+                raw_by = float(warped[0][1])
+                wdx = float(warped[1][0] - warped[0][0])
+                wdy = float(warped[1][1] - warped[0][1])
+                b_heading = self._heading_deg(wdx, wdy)
+                b_heading_rad = self._board_heading_rad(wdx, wdy)
+                raw_mm_x, raw_mm_y = warped_px_to_raw_board_mm(raw_bx, raw_by)
+                zone, mm_x, mm_y, node_idx, node_name = _classify_board_zone(raw_bx, raw_by)
+                true_bx, true_by = board_mm_to_warped_px(mm_x, mm_y)
+                tag90_x, tag90_y = board_mm_to_tag90_mm(mm_x, mm_y)
+                pose["raw_board_x"] = raw_bx
+                pose["raw_board_y"] = raw_by
+                pose["raw_mm_x"] = round(raw_mm_x, 1)
+                pose["raw_mm_y"] = round(raw_mm_y, 1)
+                pose["board_x"] = true_bx
+                pose["board_y"] = true_by
                 pose["heading_deg"] = b_heading
+                pose["heading_rad"] = round(b_heading_rad, 4)
                 pose["zone"] = zone
                 pose["mm_x"] = mm_x
                 pose["mm_y"] = mm_y
+                pose["tag90_x_mm"] = tag90_x
+                pose["tag90_y_mm"] = tag90_y
+                pose["node_index"] = node_idx
+                pose["node_name"] = node_name
             poses[marker_id] = pose
         return poses
 
@@ -376,16 +565,30 @@ class CameraService:
                 pose["py"] = EMA_ALPHA * float(pose["py"]) + (1.0 - EMA_ALPHA) * float(prev["py"])
                 pose["image_heading_deg"] = self._smooth_angle(float(prev["image_heading_deg"]), float(pose["image_heading_deg"]))
                 if "board_x" in pose and "board_x" in prev:
-                    bx = EMA_ALPHA * float(pose["board_x"]) + (1.0 - EMA_ALPHA) * float(prev["board_x"])
-                    by = EMA_ALPHA * float(pose["board_y"]) + (1.0 - EMA_ALPHA) * float(prev["board_y"])
+                    raw_bx = EMA_ALPHA * float(pose.get("raw_board_x", pose["board_x"])) + (1.0 - EMA_ALPHA) * float(prev.get("raw_board_x", prev["board_x"]))
+                    raw_by = EMA_ALPHA * float(pose.get("raw_board_y", pose["board_y"])) + (1.0 - EMA_ALPHA) * float(prev.get("raw_board_y", prev["board_y"]))
                     bh = self._smooth_angle(float(prev["heading_deg"]), float(pose["heading_deg"]))
-                    zone, mm_x, mm_y = _classify_board_zone(bx, by)
-                    pose["board_x"] = bx
-                    pose["board_y"] = by
+                    # Convert clock heading (0=up/-y, 90=right/+x) to board atan2(dy,dx) rad: rad = (bh - 90) deg
+                    bh_rad = math.atan2(math.sin(math.radians(bh - 90.0)), math.cos(math.radians(bh - 90.0)))
+                    raw_mm_x, raw_mm_y = warped_px_to_raw_board_mm(raw_bx, raw_by)
+                    zone, mm_x, mm_y, node_idx, node_name = _classify_board_zone(raw_bx, raw_by)
+                    true_bx, true_by = board_mm_to_warped_px(mm_x, mm_y)
+                    tag90_x, tag90_y = board_mm_to_tag90_mm(mm_x, mm_y)
+                    pose["raw_board_x"] = raw_bx
+                    pose["raw_board_y"] = raw_by
+                    pose["raw_mm_x"] = round(raw_mm_x, 1)
+                    pose["raw_mm_y"] = round(raw_mm_y, 1)
+                    pose["board_x"] = true_bx
+                    pose["board_y"] = true_by
                     pose["heading_deg"] = bh
+                    pose["heading_rad"] = round(bh_rad, 4)
                     pose["zone"] = zone
                     pose["mm_x"] = mm_x
                     pose["mm_y"] = mm_y
+                    pose["tag90_x_mm"] = tag90_x
+                    pose["tag90_y_mm"] = tag90_y
+                    pose["node_index"] = node_idx
+                    pose["node_name"] = node_name
             self._tracked_robots[rid] = {**pose, "last_seen": now, "stale": False}
 
         if use_hold:
@@ -524,7 +727,7 @@ class CameraService:
             cv2.line(canvas, (cx, cy - 11), (cx, cy + 11), c_color, 1)
             cv2.putText(canvas, f"G{cid}", (tx, ty), cv2.FONT_HERSHEY_SIMPLEX, 0.48, c_color, 2)
 
-        # Khung viền vùng bàn cờ giữa 4 mã góc
+        # Khung viền vùng sa bàn 1362x1022mm giữa 4 mã góc 90..93
         cv2.rectangle(
             canvas,
             (CORNER_PAD, CORNER_PAD),
@@ -532,6 +735,38 @@ class CameraService:
             (0, 180, 120),
             1,
         )
+
+        # 1b. Vẽ lưới bàn cờ 900x900mm (tâm A1..C3 cách nhau 450mm, A1 tại (230,-50)mm từ G90)
+        # và 6 ô đặt xe ban đầu (bay_1 tại (90,-58)mm từ G90...)
+        node_px_map: Dict[int, Tuple[int, int]] = {}
+        for idx, (nx, ny) in BOARD_NODES_MM.items():
+            px_f, py_f = board_mm_to_warped_px(nx, ny, w, CORNER_PAD)
+            node_px_map[idx] = (int(round(px_f)), int(round(py_f)))
+
+        board_edges = (
+            (0, 1), (1, 2), (3, 4), (4, 5), (6, 7), (7, 8),
+            (0, 3), (3, 6), (1, 4), (4, 7), (2, 5), (5, 8),
+            (0, 4), (4, 8), (2, 4), (4, 6),
+        )
+        for u, v in board_edges:
+            cv2.line(canvas, node_px_map[u], node_px_map[v], (90, 200, 120), 1, cv2.LINE_AA)
+
+        for idx, (npx, npy) in node_px_map.items():
+            cv2.circle(canvas, (npx, npy), 10, (0, 220, 140), 1)
+            cv2.putText(
+                canvas,
+                BOARD_NODE_NAMES[idx],
+                (npx - 10, npy - 13),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.40,
+                (160, 255, 190),
+                1,
+            )
+
+        for bay_key, (bmx, bmy) in BAY_NODES_MM.items():
+            bpx_f, bpy_f = board_mm_to_warped_px(bmx, bmy, w, CORNER_PAD)
+            bpx, bpy = int(round(bpx_f)), int(round(bpy_f))
+            cv2.rectangle(canvas, (bpx - 14, bpy - 14), (bpx + 14, bpy + 14), (180, 180, 100), 1)
 
         # 2. Vẽ từng xe AGV (ID 1..6) cùng vector mũi tên hướng và bảng thông số QR không chồng lấn
         placed_boxes: List[Tuple[int, int, int, int]] = []
@@ -566,10 +801,12 @@ class CameraService:
             tip_y = int(round(by - np.cos(rad) * arrow_len))
             cv2.arrowedLine(canvas, (bx, by), (tip_x, tip_y), (0, 0, 255), 3, tipLength=0.28)
 
-            # Nhãn thông tin QR 2 dòng: Dòng 1 (#ID [Vị trí] Góc), Dòng 2 (Tọa độ mm)
+            # Nhãn thông tin QR 2 dòng: Dòng 1 (#ID [Vị trí] Góc), Dòng 2 (Tọa độ bàn cờ & tọa độ G90 đã bù cao 6cm)
+            t90_x = int(round(float(pose.get("tag90_x_mm", A1_FROM_TAG90_X_MM + mm_x))))
+            t90_y = int(round(float(pose.get("tag90_y_mm", A1_FROM_TAG90_Y_MM - mm_y))))
             line1 = f"#{rid} [{zone}] {int(round(heading))}d"
-            line2 = f"({mm_x},{mm_y})mm"
-            box_w, box_h = 148, 38
+            line2 = f"({mm_x},{mm_y}) | G90:({t90_x},{t90_y})"
+            box_w, box_h = 186, 38
             # Đặt nhãn lệch vào trong bàn cờ để không bị cắt mất ở mép trái/phải
             lx = bx + 28 if bx < w // 2 else bx - 28 - box_w
             ly = by - 18
@@ -705,9 +942,57 @@ class CameraService:
                 return self._frame_seq, self._warped_jpeg
             return self._frame_seq, self._frame_jpeg
 
+    def board_roi_snapshot(self) -> Dict[str, object]:
+        """Trích xuất trạng thái 9 ô bàn cờ thực tế (camera_board: mảng 9 phần tử None hoặc robot_id)
+        và danh sách pose thực tế của từng xe được camera nhận diện (xóa bỏ hoàn toàn dữ liệu giả/cứng).
+        """
+        camera_board: List[Optional[int]] = [None] * 9
+        # Nếu 2 xe cùng gần 1 ô, chọn xe có khoảng cách Euclidean tới tâm ô nhỏ hơn
+        best_dist_per_node: Dict[int, float] = {}
+        robot_poses: Dict[str, Dict[str, object]] = {}
+
+        for rid in sorted(self.robots.keys()):
+            pose = self.robots[rid]
+            mm_x = pose.get("mm_x")
+            mm_y = pose.get("mm_y")
+            node_idx = pose.get("node_index")
+            node_name = pose.get("node_name")
+            heading_deg = pose.get("heading_deg", pose.get("image_heading_deg"))
+            heading_rad = pose.get("heading_rad")
+
+            if isinstance(node_idx, int) and 0 <= node_idx < 9 and mm_x is not None and mm_y is not None:
+                nx, ny = BOARD_NODES_MM[node_idx]
+                dist = math.hypot(float(mm_x) - nx, float(mm_y) - ny)
+                if dist <= NODE_CAPTURE_RADIUS_MM and dist < best_dist_per_node.get(node_idx, math.inf):
+                    best_dist_per_node[node_idx] = dist
+                    camera_board[node_idx] = int(rid)
+
+            robot_poses[str(rid)] = {
+                "robot_id": int(rid),
+                "team": 1 if int(rid) <= 3 else 2,
+                "x_mm": float(mm_x) if mm_x is not None else None,
+                "y_mm": float(mm_y) if mm_y is not None else None,
+                "raw_x_mm": float(pose["raw_mm_x"]) if pose.get("raw_mm_x") is not None else None,
+                "raw_y_mm": float(pose["raw_mm_y"]) if pose.get("raw_mm_y") is not None else None,
+                "tag90_x_mm": float(pose["tag90_x_mm"]) if pose.get("tag90_x_mm") is not None else None,
+                "tag90_y_mm": float(pose["tag90_y_mm"]) if pose.get("tag90_y_mm") is not None else None,
+                "heading_deg": round(float(heading_deg), 1) if heading_deg is not None else None,
+                "heading_rad": float(heading_rad) if heading_rad is not None else None,
+                "node_index": int(node_idx) if isinstance(node_idx, int) else None,
+                "node_name": str(node_name) if node_name is not None else None,
+                "zone": str(pose.get("zone", "--")),
+                "stale": bool(pose.get("stale", False)),
+            }
+
+        return {
+            "camera_board": camera_board,
+            "robot_poses": robot_poses,
+        }
+
     def status(self) -> Dict[str, object]:
         per_corner_min = min((len(self._corner_samples.get(cid, [])) for cid in CORNER_IDS), default=0)
         prog = max(len(self._samples), per_corner_min)
+        roi = self.board_roi_snapshot()
         return {
             "online": self.online,
             "device": self.device,
@@ -717,10 +1002,24 @@ class CameraService:
             "calibrating": self.calibrating,
             "estimated_fourth_corner": self._using_three_corner_est,
             "calibration_progress": prog,
+            "arena_geometry_mm": {
+                "length_90_91_mm": ARENA_LENGTH_MM,
+                "width_91_92_mm": ARENA_WIDTH_MM,
+                "grid_step_mm": BOARD_GRID_STEP_MM,
+                "board_span_mm": BOARD_SPAN_MM,
+                "line_width_mm": LINE_WIDTH_MM,
+                "a1_from_tag90_mm": [A1_FROM_TAG90_X_MM, A1_FROM_TAG90_Y_MM],
+                "bay1_from_tag90_mm": [BAY1_FROM_TAG90_X_MM, BAY1_FROM_TAG90_Y_MM],
+                "robot_tag_height_mm": ROBOT_TAG_HEIGHT_MM,
+                "camera_height_mm": CAMERA_HEIGHT_MM,
+                "camera_nadir_mm": [CAMERA_NADIR_X_MM, CAMERA_NADIR_Y_MM],
+            },
             "corner_samples": {str(cid): len(self._corner_samples.get(cid, [])) for cid in CORNER_IDS},
             "corners": {str(k): v for k, v in self.corners_info.items()},
             "markers_seen": self.markers_seen,
             "robots": {str(k): v for k, v in self.robots.items()},
+            "camera_board": roi["camera_board"],
+            "robot_poses": roi["robot_poses"],
             "missing_markers": [
                 c
                 for c in CORNER_IDS

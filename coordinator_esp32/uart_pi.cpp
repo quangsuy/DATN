@@ -10,12 +10,16 @@
 // Declared in main sketch, shared across modules
 extern QueueHandle_t xTxQueue;
 
-static HardwareSerial PiSerial(UART_PI_PORT);
+// Su dung truc tiep Serial (UART0 - chip CH340 tren board ESP32 DevKit)
+static HardwareSerial &PiSerial = Serial;
 
 // ─── Init ──────────────────────────────────────────────────────
 void uart_pi_init(void) {
     PiSerial.setRxBufferSize(PROTO_MAX_BYTES * 4);   // phai goi TRUOC begin() tren core 3.x
-    PiSerial.begin(UART_PI_BAUD, SERIAL_8N1, UART_PI_RX_PIN, UART_PI_TX_PIN);
+    PiSerial.begin(UART_PI_BAUD);
+#if COORD_ENABLE_DEBUG_LOG
+    Serial2.begin(115200);
+#endif
 }
 
 // ─── Read one JSON-Lines line ──────────────────────────────────
@@ -25,6 +29,7 @@ uint16_t uart_pi_readline(char *buf, uint16_t max_len, uint32_t timeout_ms) {
     while (millis() - start < timeout_ms) {
         while (PiSerial.available()) {
             char c = (char)PiSerial.read();
+            if (c == '\r') continue;
             if (c == '\n') {
                 buf[idx] = '\0';
                 return idx;
@@ -46,9 +51,12 @@ uint16_t uart_pi_readline(char *buf, uint16_t max_len, uint32_t timeout_ms) {
 bool uart_pi_parse(const char *buf, uint16_t len, PiCommand *out_cmd) {
     if (len == 0 || len >= PROTO_MAX_BYTES) return false;
 
-    StaticJsonDocument<PROTO_MAX_BYTES> doc;
+    StaticJsonDocument<UART_JSON_DOC_SIZE> doc;
     DeserializationError err = deserializeJson(doc, buf, len);
-    if (err) return false;
+    if (err) {
+        COORD_DEBUG_LOG("[UART_PI] JSON parse err: %s\n", err.c_str());
+        return false;
+    }
 
     // Validate envelope
     if (!doc.containsKey("version") || (int)doc["version"] != PROTO_VERSION) return false;
@@ -133,7 +141,7 @@ bool uart_pi_enqueue_response(const PiResponse *resp) {
 }
 
 // ─── Helper: build compact JSON and enqueue ──────────────────
-static void _enqueue_json(StaticJsonDocument<PROTO_MAX_BYTES> &doc) {
+static void _enqueue_json(StaticJsonDocument<UART_JSON_DOC_SIZE> &doc) {
     PiResponse resp;
     size_t n = serializeJson(doc, resp.buf, sizeof(resp.buf) - 1);
     resp.buf[n] = '\n';
@@ -143,7 +151,7 @@ static void _enqueue_json(StaticJsonDocument<PROTO_MAX_BYTES> &doc) {
 
 // ─── ACK ─────────────────────────────────────────────────────
 void uart_pi_send_ack(uint16_t seq, const char *status_str) {
-    StaticJsonDocument<PROTO_MAX_BYTES> doc;
+    StaticJsonDocument<UART_JSON_DOC_SIZE> doc;
     doc["version"] = PROTO_VERSION;
     doc["seq"]     = seq;
     doc["type"]    = MSG_ACK;
@@ -155,7 +163,7 @@ void uart_pi_send_ack(uint16_t seq, const char *status_str) {
 // ─── PING / Roster ACK (includes online_ids & missing_ids) ───
 void uart_pi_send_ping_ack(uint16_t seq, const char *status_str,
                            uint8_t target_robot_id, const RosterSummary *roster) {
-    StaticJsonDocument<PROTO_MAX_BYTES> doc;
+    StaticJsonDocument<UART_JSON_DOC_SIZE> doc;
     doc["version"] = PROTO_VERSION;
     doc["seq"]     = seq;
     doc["type"]    = MSG_ACK;
@@ -181,7 +189,7 @@ void uart_pi_send_ping_ack(uint16_t seq, const char *status_str,
 void uart_pi_send_robot_status(uint8_t robot_id, const char *status_str,
                                const char *position, uint8_t battery, int8_t rssi_dbm) {
     static uint16_t s_seq = 0x8000; // use high range to differ from Pi seq
-    StaticJsonDocument<PROTO_MAX_BYTES> doc;
+    StaticJsonDocument<UART_JSON_DOC_SIZE> doc;
     doc["version"] = PROTO_VERSION;
     doc["seq"]     = s_seq++;
     doc["type"]    = MSG_ROBOT_STATUS;
@@ -197,7 +205,7 @@ void uart_pi_send_robot_status(uint8_t robot_id, const char *status_str,
 // ─── Fault ───────────────────────────────────────────────────
 void uart_pi_send_fault(const char *message, int robot_id) {
     static uint16_t s_seq = 0xC000;
-    StaticJsonDocument<PROTO_MAX_BYTES> doc;
+    StaticJsonDocument<UART_JSON_DOC_SIZE> doc;
     doc["version"] = PROTO_VERSION;
     doc["seq"]     = s_seq++;
     doc["type"]    = MSG_FAULT;
@@ -210,7 +218,7 @@ void uart_pi_send_fault(const char *message, int robot_id) {
 // ─── System info / telemetry (with online_ids & missing_ids) ─
 void uart_pi_send_system_info(const RosterSummary *roster, uint32_t free_heap) {
     static uint16_t s_seq = 0xE000;
-    StaticJsonDocument<PROTO_MAX_BYTES> doc;
+    StaticJsonDocument<UART_JSON_DOC_SIZE> doc;
     doc["version"] = PROTO_VERSION;
     doc["seq"]     = s_seq++;
     doc["type"]    = MSG_SYSTEM_INFO;

@@ -12,6 +12,7 @@ import logging
 from typing import Any, Dict, Optional, Set
 
 from .backend import MorrisBackend, SimulationTransport
+from .coordinator_protocol import hex_to_rgb
 from .morris_game import IllegalMove
 
 log = logging.getLogger(__name__)
@@ -26,6 +27,8 @@ class MorrisWebSocketServer:
     ) -> None:
         self.backend = backend or MorrisBackend()
         self.camera = camera
+        if camera is not None:
+            self.backend.camera = camera
         self.serial_device = serial_device
         self.clients: Set[asyncio.Queue[Dict[str, Any]]] = set()
         self.backend.subscribe(self._publish)
@@ -36,6 +39,20 @@ class MorrisWebSocketServer:
 
     async def _send_error(self, queue: asyncio.Queue[Dict[str, Any]], message: str) -> None:
         await queue.put({"type": "fault", "message": message})
+
+    def _ensure_hardware_transport_if_available(self) -> None:
+        if not isinstance(self.backend.transport, SimulationTransport):
+            return
+        if getattr(self.backend, "_saved_hardware_transport", None) is not None:
+            return
+        try:
+            from .serial_coordinator import open_serial_transport
+
+            hw = open_serial_transport(self.serial_device)
+            self.backend._saved_hardware_transport = hw
+            self.backend._bind_transport_callbacks(hw)
+        except Exception:
+            pass
 
     def _handle_action(self, action: Dict[str, Any]) -> None:
         action_type = action.get("type")
@@ -76,6 +93,10 @@ class MorrisWebSocketServer:
                 self.backend.camera_online = bool(self.camera.online)
             self.backend._emit("camera_state", status="calibrating")
             return
+        if action_type in ("get_camera_roi", "sync_camera_roi"):
+            resync_board = bool(action.get("sync_board", False))
+            self.backend.sync_poses_from_camera(self.camera, sync_board_occupancy=resync_board)
+            return
         if action_type == "ping":
             self.backend._emit("pong")
             return
@@ -99,33 +120,58 @@ class MorrisWebSocketServer:
                 serial_device=str(action.get("serial_device", self.serial_device)),
             )
             return
-        if action_type == "set_team_color":
-            # Lấy màu từ gói tin WebSocket và gửi lệnh LED tới các xe theo phe
-            team = int(action.get("team", 1))
-            r = int(action.get("r", 0))
-            g = int(action.get("g", 0))
-            b = int(action.get("b", 0))
+        if action_type == "set_led":
+            self._ensure_hardware_transport_if_available()
+            rid = int(action["robot_id"])
+            if "hex" in action and action["hex"]:
+                r, g, b = hex_to_rgb(str(action["hex"]))
+            else:
+                r = int(action.get("r", 0))
+                g = int(action.get("g", 0))
+                b = int(action.get("b", 0))
             brightness = int(action.get("brightness", 200))
-            # Danh sách robot theo phe
-            robot_ids = [1, 2, 3] if team == 1 else [4, 5, 6]
-            applied = []
-            for robot_id in robot_ids:
-                try:
-                    self.backend.set_robot_led(robot_id, r, g, b, brightness)
-                    applied.append(robot_id)
-                except Exception as exc:
-                    log.warning("set_led robot %d failed: %s", robot_id, exc)
+            self.backend.set_robot_led(rid, r, g, b, brightness)
             self.backend._emit(
-                "team_color_applied",
-                team=team,
+                "led_applied",
+                robot_id=rid,
                 r=r,
                 g=g,
                 b=b,
                 brightness=brightness,
-                applied_robots=applied,
             )
             return
+        if action_type in ("set_team_color", "set_team_colors"):
+            self._ensure_hardware_transport_if_available()
+            brightness = int(action.get("brightness", 200))
+            if action_type == "set_team_colors" or ("team1" in action or "team2" in action):
+                if "team1" in action and action["team1"]:
+                    r1, g1, b1 = hex_to_rgb(str(action["team1"]))
+                    self.backend.set_team_color(1, r1, g1, b1, brightness)
+                if "team2" in action and action["team2"]:
+                    r2, g2, b2 = hex_to_rgb(str(action["team2"]))
+                    self.backend.set_team_color(2, r2, g2, b2, brightness)
+                return
+
+            team = int(action.get("team", 1))
+            if "hex" in action and action["hex"]:
+                r, g, b = hex_to_rgb(str(action["hex"]))
+            else:
+                r = int(action.get("r", 0))
+                g = int(action.get("g", 0))
+                b = int(action.get("b", 0))
+            self.backend.set_team_color(team, r, g, b, brightness)
+            return
         raise ValueError("unsupported action type: %s" % action_type)
+
+    async def _camera_roi_Loop(self) -> None:
+        """Định kỳ đồng bộ và đẩy trạng thái ROI bàn cờ từ camera thực tế xuống Web Dashboard."""
+        while True:
+            await asyncio.sleep(0.5)
+            if self.camera is not None and self.clients:
+                try:
+                    self.backend.sync_poses_from_camera(self.camera, sync_board_occupancy=False)
+                except Exception as exc:
+                    log.debug("Camera ROI sync error: %s", exc)
 
     async def handler(self, websocket: Any) -> None:
         queue: asyncio.Queue[Dict[str, Any]] = asyncio.Queue()
@@ -134,6 +180,8 @@ class MorrisWebSocketServer:
         log.info("Client connected: %s  (total: %d)", peer, len(self.clients))
         try:
             await queue.put({"type": "hello_ack", "mode": self.backend.mode})
+            if self.camera is not None:
+                self.backend.sync_poses_from_camera(self.camera, sync_board_occupancy=False)
             self.backend.snapshot()
             sender = asyncio.create_task(self._sender(websocket, queue))
             try:
@@ -163,8 +211,12 @@ class MorrisWebSocketServer:
         except ImportError as error:
             raise RuntimeError("install the optional 'websockets' package to run the server") from error
 
-        async with websockets.serve(self.handler, host, port):
-            await asyncio.Future()
+        roi_task = asyncio.create_task(self._camera_roi_Loop())
+        try:
+            async with websockets.serve(self.handler, host, port):
+                await asyncio.Future()
+        finally:
+            roi_task.cancel()
 
 
 def build_backend(transport_mode: str = "simulation", serial_device: str = "/dev/ttyUSB0") -> MorrisBackend:

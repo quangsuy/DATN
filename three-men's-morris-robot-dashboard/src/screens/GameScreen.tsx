@@ -229,10 +229,11 @@ export const GameScreen: React.FC<GameScreenProps> = ({
       if (event.type === 'move_start') {
         const robot = robotsRef.current.find((item) => item.id === event.robot_id);
         if (!robot) return;
+        const boardSpanMm = event.waypoints.some((p) => Math.abs(p.x) > 260 || Math.abs(p.y) > 260) ? 900 : 200;
         const waypoints = event.waypoints.map((point, index) => ({
           id: `server-wp-${index}`,
-          x: 18 + (point.x / 200) * 64,
-          y: 18 + (point.y / 200) * 64,
+          x: 18 + (point.x / boardSpanMm) * 64,
+          y: 18 + (point.y / boardSpanMm) * 64,
           label: point.label,
         }));
         const moveStep: MoveStep = {

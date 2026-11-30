@@ -1,5 +1,6 @@
 #include "espnow_robot.h"
 #include "robot_registry.h"
+#include "uart_pi.h"
 #include <Arduino.h>
 #include <WiFi.h>
 #include <esp_now.h>
@@ -16,23 +17,23 @@ extern QueueHandle_t xRobotRxQueue;
 static void handle_rx(const uint8_t *mac_addr, const uint8_t *data, int data_len) {
     if (!mac_addr || !data) return;
     if (data_len != (int)sizeof(RobotStatusPacket)) {
-        Serial.printf("[ESPNOW_RX] Unexpected packet len=%d expected=%u\n",
-                      data_len, (unsigned)sizeof(RobotStatusPacket));
+        COORD_DEBUG_LOG("[ESPNOW_RX] Unexpected packet len=%d expected=%u\n",
+                        data_len, (unsigned)sizeof(RobotStatusPacket));
         return;
     }
     RobotStatusPacket pkt;
     memcpy(&pkt, data, sizeof(pkt));
     if (pkt.robot_id < 1 || pkt.robot_id > MAX_ROBOTS) {
-        Serial.printf("[ESPNOW_RX] Invalid robot_id=%u\n", pkt.robot_id);
+        COORD_DEBUG_LOG("[ESPNOW_RX] Invalid robot_id=%u\n", pkt.robot_id);
         return;
     }
     // Doi chieu MAC nguon voi bang ROBOT_MACS de loai bo goi tin nhieu hoac sai ID
     const uint8_t *expected_mac = ROBOT_MACS[pkt.robot_id - 1];
     if (memcmp(mac_addr, expected_mac, 6) != 0) {
-        Serial.printf("[ESPNOW_RX] MAC mismatch for robot %u: got %02X:%02X:%02X:%02X:%02X:%02X\n",
-                      pkt.robot_id,
-                      mac_addr[0], mac_addr[1], mac_addr[2],
-                      mac_addr[3], mac_addr[4], mac_addr[5]);
+        COORD_DEBUG_LOG("[ESPNOW_RX] MAC mismatch for robot %u: got %02X:%02X:%02X:%02X:%02X:%02X\n",
+                        pkt.robot_id,
+                        mac_addr[0], mac_addr[1], mac_addr[2],
+                        mac_addr[3], mac_addr[4], mac_addr[5]);
         return;
     }
     // Callback chay trong WiFi task (khong phai ISR) -> dung xQueueSend khong block
@@ -41,7 +42,7 @@ static void handle_rx(const uint8_t *mac_addr, const uint8_t *data, int data_len
 
 static void handle_send_status(esp_now_send_status_t status) {
     if (status != ESP_NOW_SEND_SUCCESS) {
-        Serial.println("[ESPNOW_TX] Radio delivery FAILED (kiem tra nguon xe / kenh Wi-Fi / MAC)");
+        COORD_DEBUG_LOG("[ESPNOW_TX] Radio delivery FAILED (kiem tra nguon xe / kenh Wi-Fi / MAC)\n");
     }
 }
 
@@ -68,7 +69,7 @@ static void on_espnow_sent(const uint8_t *mac_addr, esp_now_send_status_t status
 void espnow_robot_init(void) {
     // WiFi must be STA mode for ESP-NOW to work on the standard channel
     if (!WiFi.mode(WIFI_STA)) {
-        Serial.println("[ESPNOW] ERROR: could not enable Wi-Fi STA mode");
+        COORD_DEBUG_LOG("[ESPNOW] ERROR: could not enable Wi-Fi STA mode\n");
         return;
     }
     WiFi.disconnect();
@@ -77,15 +78,15 @@ void espnow_robot_init(void) {
     // de ca 6 xe (da dang ky COORDINATOR_MAC lam peer duy nhat) gui RobotStatusPacket ve dung dich!
     esp_err_t mac_err = esp_wifi_set_mac(WIFI_IF_STA, COORDINATOR_MAC);
     if (mac_err != ESP_OK) {
-        Serial.printf("[ESPNOW] ERROR: esp_wifi_set_mac failed: %s\n", esp_err_to_name(mac_err));
+        COORD_DEBUG_LOG("[ESPNOW] ERROR: esp_wifi_set_mac failed: %s\n", esp_err_to_name(mac_err));
     }
 
     uint8_t sta_mac[6] = {0};
     esp_wifi_get_mac(WIFI_IF_STA, sta_mac);
     bool mac_ok = (memcmp(sta_mac, COORDINATOR_MAC, 6) == 0);
-    Serial.printf("[ESPNOW] Coordinator STA MAC: %02X:%02X:%02X:%02X:%02X:%02X (%s), channel %d\n",
-                  sta_mac[0], sta_mac[1], sta_mac[2], sta_mac[3], sta_mac[4], sta_mac[5],
-                  mac_ok ? "MATCHED" : "MISMATCH!", ESPNOW_CHANNEL);
+    COORD_DEBUG_LOG("[ESPNOW] Coordinator STA MAC: %02X:%02X:%02X:%02X:%02X:%02X (%s), channel %d\n",
+                    sta_mac[0], sta_mac[1], sta_mac[2], sta_mac[3], sta_mac[4], sta_mac[5],
+                    mac_ok ? "MATCHED" : "MISMATCH!", ESPNOW_CHANNEL);
 
     // Khoa cung kenh ESP-NOW (khong ket noi router) de khop voi 6 xe
     esp_wifi_set_promiscuous(true);
@@ -93,7 +94,7 @@ void espnow_robot_init(void) {
     esp_wifi_set_promiscuous(false);
 
     if (esp_now_init() != ESP_OK) {
-        Serial.println("[ESPNOW] Init FAILED");
+        COORD_DEBUG_LOG("[ESPNOW] Init FAILED\n");
         return;
     }
 
@@ -108,10 +109,10 @@ void espnow_robot_init(void) {
         memcpy(peer.peer_addr, ROBOT_MACS[i], 6);
         esp_err_t ret = esp_now_add_peer(&peer);
         if (ret != ESP_OK && ret != ESP_ERR_ESPNOW_EXIST) {
-            Serial.printf("[ESPNOW] Failed to add peer robot %d (err %d)\n", i+1, ret);
+            COORD_DEBUG_LOG("[ESPNOW] Failed to add peer robot %d (err %d)\n", i+1, ret);
         }
     }
-    Serial.println("[ESPNOW] Initialised, 6 peers registered");
+    COORD_DEBUG_LOG("[ESPNOW] Initialised, 6 peers registered\n");
 }
 
 // ─── Send waypoint to one robot ───────────────────────────────

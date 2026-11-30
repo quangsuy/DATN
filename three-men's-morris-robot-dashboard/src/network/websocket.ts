@@ -1,6 +1,15 @@
 // WebSocket Manager with Authoritative Pi Backend + Offline Demo Simulation Fallback
 import { WSServerEvent, WSClientAction } from './protocol';
-import { GameEventLog, SystemTelemetry, EventPayload, GameMode, GamePhase } from '../types';
+import {
+  CameraRobotPose,
+  CoordinatorPacketLog,
+  GameEventLog,
+  SystemTelemetry,
+  EventPayload,
+  GameMode,
+  GamePhase,
+  TeamColors,
+} from '../types';
 import { BOARD_NODES } from '../game/gameRules';
 
 type EventListener = (event: WSServerEvent) => void;
@@ -861,11 +870,39 @@ class WebSocketService {
   };
 
   public eventLogs: GameEventLog[] = [];
+  public coordinatorPackets: CoordinatorPacketLog[] = [];
+  public cameraBoard: (number | null)[] = Array(9).fill(null);
+  public cameraRobotPoses: Record<string, CameraRobotPose> = {};
+  public teamColors: TeamColors = { team1: '#00ffff', team2: '#f97316' };
+  private simCoordSeq: number = 1;
 
   constructor() {
     this.localSim = new LocalSimulationEngine((ev) => this.broadcast(ev));
-    this.addLog('info', 'Khởi tạo hệ thống điều khiển Three Men\'s Morris (Raspberry Pi 3 & ESP32 Coordinator)');
+    this.addLog('info', "Khởi tạo hệ thống điều khiển Three Men's Morris (Raspberry Pi 3 & ESP32 Coordinator)");
     this.startTelemetryHeartbeat();
+  }
+
+  public addCoordinatorPacket(
+    direction: 'TX' | 'RX',
+    raw: string,
+    packet: Record<string, unknown>,
+    timestamp?: string,
+  ) {
+    const ts =
+      timestamp ||
+      new Date().toLocaleTimeString('vi-VN', { hour12: false, fractionalSecondDigits: 2 } as any);
+    const entry: CoordinatorPacketLog = {
+      id: Math.random().toString(36).substring(2, 9),
+      direction,
+      timestamp: ts,
+      raw,
+      packet,
+    };
+    this.coordinatorPackets.unshift(entry);
+    if (this.coordinatorPackets.length > 120) {
+      this.coordinatorPackets.pop();
+    }
+    this.addLog('espnow', `[UART0 ${direction}] ${raw}`, packet as EventPayload);
   }
 
   public addLog(type: GameEventLog['type'], message: string, payload?: EventPayload) {
@@ -877,7 +914,7 @@ class WebSocketService {
       payload,
     };
     this.eventLogs.unshift(log);
-    if (this.eventLogs.length > 80) {
+    if (this.eventLogs.length > 100) {
       this.eventLogs.pop();
     }
   }
@@ -929,9 +966,47 @@ class WebSocketService {
       this.socket.onmessage = (event) => {
         try {
           const data: WSServerEvent = JSON.parse(event.data);
+          if (data.type === 'coordinator_packet') {
+            this.addCoordinatorPacket(data.direction, data.raw, data.packet, data.timestamp);
+            this.broadcast(data);
+            return;
+          }
+          if (data.type === 'camera_roi_state') {
+            if (Array.isArray(data.camera_board) && data.camera_board.length === 9) {
+              this.cameraBoard = [...data.camera_board];
+            }
+            if (data.robot_poses) {
+              this.cameraRobotPoses = { ...data.robot_poses };
+            }
+            this.broadcast(data);
+            return;
+          }
+          if (data.type === 'game_state' || data.type === 'hardware_check_result' || data.type === 'system_telemetry') {
+            if (Array.isArray(data.camera_board) && data.camera_board.length === 9) {
+              this.cameraBoard = [...data.camera_board];
+            }
+            if (data.robot_poses) {
+              this.cameraRobotPoses = { ...data.robot_poses };
+            }
+          }
+          if (data.type === 'team_color_applied') {
+            const hex =
+              data.hex ||
+              `#${data.r.toString(16).padStart(2, '0')}${data.g.toString(16).padStart(2, '0')}${data.b
+                .toString(16)
+                .padStart(2, '0')}`;
+            if (data.team === 1) this.teamColors.team1 = hex;
+            else if (data.team === 2) this.teamColors.team2 = hex;
+          }
           // Khi đang ở chế độ Mô phỏng Demo, bỏ qua các sự kiện bàn cờ từ backend thực
-          // để tránh xung đột với LocalSimulationEngine (trừ kết quả hardware_check).
-          if (this.isSimulated && data.type !== 'hardware_check_result' && data.type !== 'pong') {
+          // để tránh xung đột với LocalSimulationEngine (trừ kết quả hardware_check, team_color_applied, pong).
+          if (
+            this.isSimulated &&
+            data.type !== 'hardware_check_result' &&
+            data.type !== 'team_color_applied' &&
+            data.type !== 'led_applied' &&
+            data.type !== 'pong'
+          ) {
             return;
           }
           this.broadcast(data);
@@ -987,6 +1062,28 @@ class WebSocketService {
     } else if (action.type === 'select_move') {
       this.localSim.executeMove(action.player, action.robot_id, action.from_node, action.to_node);
     } else if (action.type === 'set_team_color') {
+      const hex =
+        action.hex ||
+        `#${action.r.toString(16).padStart(2, '0')}${action.g.toString(16).padStart(2, '0')}${action.b
+          .toString(16)
+          .padStart(2, '0')}`;
+      if (action.team === 1) this.teamColors.team1 = hex;
+      else this.teamColors.team2 = hex;
+      const robotIds = action.team === 1 ? [1, 2, 3] : [4, 5, 6];
+      if (!this.isConnected) {
+        robotIds.forEach((rid) => {
+          const seq = this.simCoordSeq++;
+          const txPkt = {
+            payload: { robot_id: rid, r: action.r, g: action.g, b: action.b, brightness: action.brightness },
+            seq,
+            type: 'set_led',
+            version: 1,
+          };
+          const rxPkt = { payload: { status: 'completed' }, seq, type: 'ack', version: 1 };
+          this.addCoordinatorPacket('TX', JSON.stringify(txPkt), txPkt);
+          this.addCoordinatorPacket('RX', JSON.stringify(rxPkt), rxPkt);
+        });
+      }
       this.broadcast({
         type: 'team_color_applied',
         team: action.team,
@@ -994,6 +1091,8 @@ class WebSocketService {
         g: action.g,
         b: action.b,
         brightness: action.brightness,
+        hex,
+        applied_robots: robotIds,
       });
     } else if (action.type === 'ping') {
       this.broadcast({ type: 'pong' });
@@ -1003,10 +1102,34 @@ class WebSocketService {
   public send(action: WSClientAction) {
     this.addLog('info', `WS SEND: [${action.type}]`, action as unknown as EventPayload);
 
+    // Luôn cập nhật màu LED đội tức thì và bắn lệnh xuống Pi 3 (nếu có kết nối hoặc mở kết nối)
+    // để đổi màu LED thật trên 3 xe của đội ngay khi người dùng bấm chọn màu trên Web!
+    if (action.type === 'set_team_color' || action.type === 'set_team_colors' || action.type === 'set_led') {
+      if (action.type === 'set_team_color') {
+        const hex =
+          action.hex ||
+          `#${action.r.toString(16).padStart(2, '0')}${action.g.toString(16).padStart(2, '0')}${action.b
+            .toString(16)
+            .padStart(2, '0')}`;
+        if (action.team === 1) this.teamColors.team1 = hex;
+        else this.teamColors.team2 = hex;
+      }
+      if (!this.socket || this.socket.readyState === WebSocket.CLOSED) {
+        this.connect();
+      }
+      if (this.socket && this.socket.readyState === WebSocket.OPEN) {
+        this.socket.send(JSON.stringify(action));
+      } else if (this.socket && this.socket.readyState === WebSocket.CONNECTING) {
+        this.pendingActions.push(action);
+      }
+      if (this.isSimulated) {
+        this.handleLocalSimulatedAction(action);
+      }
+      return;
+    }
+
     // Chế độ MÔ PHỎNG DEMO: chạy hoàn toàn độc lập trên LocalSimulationEngine
-    // để dù không có Camera, không hiệu chuẩn bàn cờ, không có Coordinator hay 6 xe
-    // thì giao diện Web và AI Minimax + thuật toán Né đường vẫn chơi được 100%.
-    if (this.isSimulated && action.type !== 'hardware_check') {
+    if (this.isSimulated && action.type !== 'hardware_check' && action.type !== 'get_camera_roi') {
       this.handleLocalSimulatedAction(action);
       return;
     }

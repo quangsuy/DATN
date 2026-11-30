@@ -1,8 +1,12 @@
+import math
 import unittest
 
 import cv2
 import numpy as np
 
+from .backend import MorrisBackend
+from .board_model import initial_heading_mrad, initial_heading_rad
+from .board_planner import segment_heading_mrad
 from .camera_service import CORNER_IDS, CameraService
 from .test_camera_service import synthetic_board
 
@@ -28,6 +32,30 @@ class RobotHeadingTests(unittest.TestCase):
         diff = abs((actual - expected + 180) % 360 - 180)
         self.assertLess(diff, tol, "%s != %s" % (actual, expected))
 
+    def test_initial_heading_team1_zero_and_team2_pi(self):
+        """Team 1 (robots 1..3) start at 0.0 rad (0 mrad); Team 2 (robots 4..6) start at pi rad (3142 mrad)."""
+        backend = MorrisBackend()
+        for rid in (1, 2, 3):
+            self.assertAlmostEqual(initial_heading_rad(rid), 0.0, places=6)
+            self.assertEqual(initial_heading_mrad(rid), 0)
+            self.assertAlmostEqual(backend.robots[rid].heading_rad, 0.0, places=6)
+        for rid in (4, 5, 6):
+            self.assertAlmostEqual(initial_heading_rad(rid), math.pi, places=6)
+            self.assertEqual(initial_heading_mrad(rid), 3142)
+            self.assertAlmostEqual(backend.robots[rid].heading_rad, math.pi, places=6)
+
+    def test_heading_persists_across_turns_and_is_not_reset_to_zero(self):
+        """After a robot moves along a vertical or diagonal segment, its ending heading is preserved
+        for the start of the next turn rather than being reset to 0.
+        """
+        backend = MorrisBackend()
+        backend.join_game("pvp", player_team=1, first_player=2)
+        # Team 2 Robot 4 starts in bay_4 (350, 0) with heading = pi and drops to node 5 (200, 100) via node 2 (200, 0)
+        backend.request_move(2, None, 5, robot_id=4)
+        # Final segment was node 2 (200, 0) -> node 5 (200, 100), so dy=+100, dx=0 -> heading = +pi/2 (1571 mrad)
+        self.assertAlmostEqual(backend.robots[4].heading_rad, math.pi / 2, places=4)
+        self.assertEqual(segment_heading_mrad((200.0, 0.0), (200.0, 100.0)), 1571)
+
     def test_image_heading_follows_marker_rotation(self):
         self.assertAngle(heading_of(board_with_robot(3))["image_heading_deg"], 0)
         self.assertAngle(heading_of(board_with_robot(3, cv2.ROTATE_90_CLOCKWISE))["image_heading_deg"], 90)
@@ -51,8 +79,9 @@ class RobotHeadingTests(unittest.TestCase):
         self.assertAngle(pose["heading_deg"], 90)
         self.assertTrue(0 < pose["board_x"] < 800 and 0 < pose["board_y"] < 800)
         self.assertIn("2", svc.status()["robots"])
-        import os
-        os.path.exists("nonexistent.json") or None
+        # Centered marker maps to B2 (node index 4) in camera_board
+        roi = svc.board_roi_snapshot()
+        self.assertEqual(roi["camera_board"][4], 2)
 
 
 if __name__ == "__main__":

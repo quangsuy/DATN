@@ -1,16 +1,37 @@
-from collections import deque
 """Authoritative Three Men's Morris backend for the Raspberry Pi.
 
 The backend owns game state and emits frontend-facing events. Hardware transport
 is injected so simulation can be tested without a camera, serial port, or robot.
 """
 
+from collections import deque
 from dataclasses import dataclass, field
+import math
 from time import monotonic
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Set, Tuple, Union
 
-from .board_planner import MotionPath, direct_move_trajectory, plan_node_route, pose_to_node_trajectory, route_to_trajectory
-from .board_model import BOARD_NEIGHBORS, Board, PointMm
+from .board_model import (
+    BAY_ENTRY_NODES,
+    BOARD_NEIGHBORS,
+    Board,
+    GraphNode,
+    NODE_LABELS,
+    PointMm,
+    initial_heading_rad,
+)
+from .board_planner import (
+    CooperativeMovePlan,
+    MotionPath,
+    bay_node_name,
+    direct_move_trajectory,
+    graph_route_to_trajectory,
+    parse_bay_id,
+    plan_cooperative_line_move,
+    plan_node_route,
+    pose_to_node_trajectory,
+    resolve_graph_node_mm,
+    route_to_trajectory,
+)
 from .minimax import DEFAULT_EXPERIENCE, ExperienceMemory, MinimaxDecision, choose_move
 from .morris_game import GameState, IllegalMove, Move, apply_move, new_game
 
@@ -20,27 +41,26 @@ EventSink = Callable[[Event], None]
 
 DEFAULT_BOARD_NODES_MM: Dict[int, PointMm] = {
     0: (0.0, 0.0),
-    1: (100.0, 0.0),
-    2: (200.0, 0.0),
-    3: (0.0, 100.0),
-    4: (100.0, 100.0),
-    5: (200.0, 100.0),
-    6: (0.0, 200.0),
-    7: (100.0, 200.0),
-    8: (200.0, 200.0),
+    1: (450.0, 0.0),
+    2: (900.0, 0.0),
+    3: (0.0, 450.0),
+    4: (450.0, 450.0),
+    5: (900.0, 450.0),
+    6: (0.0, 900.0),
+    7: (450.0, 900.0),
+    8: (900.0, 900.0),
 }
 
 DEFAULT_BAYS_MM: Dict[int, PointMm] = {
-    1: (-150.0, 0.0),
-    2: (-150.0, 100.0),
-    3: (-150.0, 200.0),
-    4: (350.0, 0.0),
-    5: (350.0, 100.0),
-    6: (350.0, 200.0),
+    1: (-140.0, 0.0),
+    2: (-140.0, 450.0),
+    3: (-140.0, 900.0),
+    4: (1040.0, 0.0),
+    5: (1040.0, 450.0),
+    6: (1040.0, 900.0),
 }
 
-BAY_ENTRY_NODES = {1: 0, 2: 3, 3: 6, 4: 2, 5: 5, 6: 8}
-MOTION_SPEED_MM_S = 40.0
+MOTION_SPEED_MM_S = 150.0
 
 
 @dataclass
@@ -52,6 +72,17 @@ class RobotRuntime:
     battery: Optional[int] = None
     speed_pwm: Optional[int] = None
     position: str = "BAY"
+    x_mm: float = 0.0
+    y_mm: float = 0.0
+    heading_rad: float = 0.0
+    led_color: Optional[str] = None
+
+    def __post_init__(self) -> None:
+        if self.x_mm == 0.0 and self.y_mm == 0.0 and self.current_node is None:
+            bay = DEFAULT_BAYS_MM.get(self.robot_id, (0.0, 0.0))
+            self.x_mm = float(bay[0])
+            self.y_mm = float(bay[1])
+            self.heading_rad = initial_heading_rad(self.robot_id)
 
 
 class SimulationTransport:
@@ -67,7 +98,9 @@ class SimulationTransport:
 @dataclass
 class MorrisBackend:
     board_nodes_mm: Dict[int, PointMm] = field(default_factory=lambda: dict(DEFAULT_BOARD_NODES_MM))
+    bays_mm: Dict[int, PointMm] = field(default_factory=lambda: dict(DEFAULT_BAYS_MM))
     transport: Any = field(default_factory=SimulationTransport)
+    camera: Any = None
     event_sinks: List[EventSink] = field(default_factory=list)
     mode: str = "pva"
     player_team: int = 1
@@ -81,6 +114,9 @@ class MorrisBackend:
     camera_fps: float = 0.0
     board_detected: bool = False
     camera_confidence: float = 0.0
+    camera_board: List[Optional[int]] = field(default_factory=lambda: [None] * 9)
+    camera_robot_poses: Dict[str, Dict[str, Any]] = field(default_factory=dict)
+    team_colors: Dict[int, str] = field(default_factory=lambda: {1: "#00ffff", 2: "#f97316"})
     last_error: Optional[str] = None
     physical_position_valid: bool = True
     experience: ExperienceMemory = field(default_factory=lambda: DEFAULT_EXPERIENCE)
@@ -89,9 +125,46 @@ class MorrisBackend:
     def __post_init__(self) -> None:
         if not self.robots:
             self.robots = {
-                robot_id: RobotRuntime(robot_id, 1 if robot_id <= 3 else 2)
+                robot_id: RobotRuntime(
+                    robot_id=robot_id,
+                    team=1 if robot_id <= 3 else 2,
+                    x_mm=self.bays_mm[robot_id][0],
+                    y_mm=self.bays_mm[robot_id][1],
+                    heading_rad=initial_heading_rad(robot_id),
+                    led_color="#00ffff" if robot_id <= 3 else "#f97316",
+                )
                 for robot_id in range(1, 7)
             }
+        self._bind_transport_callbacks(self.transport)
+
+    def _bind_transport_callbacks(self, transport_obj: Any) -> None:
+        if transport_obj is None or isinstance(transport_obj, SimulationTransport):
+            return
+        if hasattr(transport_obj, "on_packet"):
+            transport_obj.on_packet = self._on_coordinator_packet
+        if hasattr(transport_obj, "on_event") and getattr(transport_obj, "on_event", None) is None:
+            transport_obj.on_event = self._on_coordinator_async_event
+
+    def _on_coordinator_packet(self, pkt_event: Dict[str, Any]) -> None:
+        self._emit(
+            "coordinator_packet",
+            direction=pkt_event.get("direction", "TX"),
+            timestamp=pkt_event.get("timestamp", ""),
+            raw=pkt_event.get("raw", ""),
+            packet=pkt_event.get("packet", {}),
+        )
+
+    def _on_coordinator_async_event(self, async_event: Dict[str, Any]) -> None:
+        ev_type = async_event.get("type")
+        if ev_type == "robot_status":
+            rid = int(async_event.get("robot_id", 0))
+            if rid in self.robots:
+                robot = self.robots[rid]
+                robot.status = str(async_event.get("status", robot.status))
+                robot.battery = async_event.get("battery", robot.battery)
+                self._emit_robot_status(robot)
+        elif ev_type == "fault":
+            self._emit("fault", **{k: v for k, v in async_event.items() if k != "type"})
 
     def subscribe(self, sink: EventSink) -> None:
         self.event_sinks.append(sink)
@@ -114,6 +187,8 @@ class MorrisBackend:
             winning_line=list(self.state.winning_line) if self.state.winning_line else None,
             is_draw=self.state.is_draw,
             draw_reason=self.state.draw_reason,
+            camera_board=list(self.camera_board),
+            robot_poses=dict(self.camera_robot_poses),
         )
 
     def reset(
@@ -135,7 +210,7 @@ class MorrisBackend:
                 raise ValueError("first_player must be 1 or 2")
             self.first_player = first_player
         self.state = new_game(self.first_player)
-        self.physical_position_valid = isinstance(self.transport, SimulationTransport)
+        self.physical_position_valid = isinstance(self.transport, SimulationTransport) or self.physical_position_valid
         self.move_id = 0
         self.moving_robot_id = None
         self.last_error = None
@@ -144,6 +219,12 @@ class MorrisBackend:
             robot.status = "idle"
             robot.current_node = None
             robot.position = "BAY" if self.physical_position_valid else "UNKNOWN"
+            bay = self.bays_mm[robot.robot_id]
+            robot.x_mm = float(bay[0])
+            robot.y_mm = float(bay[1])
+            robot.heading_rad = initial_heading_rad(robot.robot_id)
+        if self.camera is not None:
+            self.sync_poses_from_camera(self.camera, sync_board_occupancy=False)
         self._emit("reset_game")
         self.snapshot()
 
@@ -155,6 +236,63 @@ class MorrisBackend:
             player_team=self.player_team,
             first_player=self.first_player,
         )
+
+    def sync_poses_from_camera(self, camera: Any = None, sync_board_occupancy: bool = False) -> Dict[str, Any]:
+        """Đồng bộ pose thực tế (x_mm, y_mm, heading_rad) và trạng thái 9 ô bàn cờ từ Camera ArUco.
+
+        Chỉ các ô thực sự có thẻ xe nằm trong bán kính NODE_CAPTURE_RADIUS_MM mới ghi nhận robot_id;
+        các ô không phát hiện thẻ xe sẽ là None (TRỐNG).
+        """
+        cam = camera or self.camera
+        if cam is None or not hasattr(cam, "status"):
+            return {"camera_board": list(self.camera_board), "robot_poses": dict(self.camera_robot_poses)}
+
+        st = dict(cam.status())
+        self.camera_online = bool(st.get("online", False))
+        self.camera_fps = float(st.get("fps", 0.0))
+        self.board_detected = bool(st.get("calibrated", False))
+
+        raw_cam_board = st.get("camera_board")
+        if isinstance(raw_cam_board, list) and len(raw_cam_board) == 9:
+            self.camera_board = [int(x) if x is not None else None for x in raw_cam_board]
+        else:
+            self.camera_board = [None] * 9
+
+        raw_poses = st.get("robot_poses") or {}
+        updated_poses: Dict[str, Dict[str, Any]] = {}
+        for rid in range(1, 7):
+            p = raw_poses.get(str(rid)) or raw_poses.get(rid)
+            if isinstance(p, dict):
+                updated_poses[str(rid)] = dict(p)
+                robot = self.robots.get(rid)
+                if robot is not None and not bool(p.get("stale", False)):
+                    if p.get("x_mm") is not None and p.get("y_mm") is not None:
+                        robot.x_mm = float(p["x_mm"])
+                        robot.y_mm = float(p["y_mm"])
+                    if p.get("heading_rad") is not None:
+                        robot.heading_rad = float(p["heading_rad"])
+                    elif p.get("heading_deg") is not None:
+                        # Convert clock heading_deg (0=up/-y, 90=right/+x) to board atan2(dy,dx) rad
+                        deg = float(p["heading_deg"])
+                        robot.heading_rad = math.atan2(math.sin(math.radians(deg - 90.0)), math.cos(math.radians(deg - 90.0)))
+                    if sync_board_occupancy and isinstance(p.get("node_index"), int):
+                        node_idx = int(p["node_index"])
+                        if 0 <= node_idx < 9:
+                            robot.current_node = node_idx
+                            robot.position = str(node_idx)
+
+        self.camera_robot_poses = updated_poses
+        self._emit(
+            "camera_roi_state",
+            camera_online=self.camera_online,
+            calibrated=self.board_detected,
+            camera_board=list(self.camera_board),
+            robot_poses=dict(self.camera_robot_poses),
+        )
+        return {
+            "camera_board": list(self.camera_board),
+            "robot_poses": dict(self.camera_robot_poses),
+        }
 
     def robot_for_move(self, move: Move) -> RobotRuntime:
         if not self.physical_position_valid:
@@ -181,53 +319,73 @@ class MorrisBackend:
         return candidates[0]
 
     def _occupied_nodes(self, robot_id: int) -> List[int]:
-        return [robot.current_node for robot in self.robots.values() if robot.robot_id != robot_id and robot.current_node is not None]
+        return [
+            robot.current_node
+            for robot in self.robots.values()
+            if robot.robot_id != robot_id and robot.current_node is not None
+        ]
+
+    def _robot_graph_positions(self) -> Dict[int, GraphNode]:
+        positions: Dict[int, GraphNode] = {}
+        for rid, r in self.robots.items():
+            positions[rid] = r.current_node if r.current_node is not None else bay_node_name(rid)
+        return positions
+
+    def _robot_headings_map(self) -> Dict[int, float]:
+        return {rid: r.heading_rad for rid, r in self.robots.items()}
+
+    def _plan_cooperative_move(self, robot: RobotRuntime, move: Move) -> CooperativeMovePlan:
+        start_graph_node: GraphNode = move.source_node if move.source_node is not None else bay_node_name(robot.robot_id)
+        in_game_set: Set[int] = {
+            r.robot_id for r in self.robots.values() if r.robot_id != robot.robot_id and r.current_node is not None
+        }
+        return plan_cooperative_line_move(
+            robot_id=robot.robot_id,
+            start_node=start_graph_node,
+            target_node=move.target_node,
+            robot_positions=self._robot_graph_positions(),
+            robot_headings=self._robot_headings_map(),
+            board_nodes_mm=self.board_nodes_mm,
+            bays_mm=self.bays_mm,
+            speed_mm_s=MOTION_SPEED_MM_S,
+            in_game_robots=in_game_set,
+        )
 
     def _path_for_move(self, robot: RobotRuntime, move: Move) -> MotionPath:
+        """Compute the primary robot trajectory along physical black lines preserving actual robot heading."""
         start_node = move.source_node
         if start_node is None:
-            bay = DEFAULT_BAYS_MM[robot.robot_id]
+            bay = self.bays_mm[robot.robot_id]
             entry_node = BAY_ENTRY_NODES[robot.robot_id]
             occupied = self._occupied_nodes(robot.robot_id)
+            start_pose = (bay[0], bay[1], robot.heading_rad)
 
-            # Direct bay -> target when target IS the entry node and it is free.
             if entry_node == move.target_node and entry_node not in occupied:
                 return pose_to_node_trajectory(
-                    (bay[0], bay[1], 0.0),
+                    start_pose,
                     move.target_node,
                     self.board_nodes_mm,
                     speed_mm_s=MOTION_SPEED_MM_S,
+                    entry_node=entry_node,
+                    occupied_nodes=occupied,
                 )
 
-            # Entry node occupied: evasion is handled in execute_move before
-            # this call; build a direct bay->target trajectory so the planner
-            # does not raise here (the displaced blocker has already been moved).
-            if entry_node in occupied:
-                return pose_to_node_trajectory(
-                    (bay[0], bay[1], 0.0),
-                    move.target_node,
-                    self.board_nodes_mm,
-                    speed_mm_s=MOTION_SPEED_MM_S,
-                )
-
-            # Normal drop: A* from entry node to target through the board graph.
-            # When intermediate nodes are all blocked (board nearly full) fall
-            # back to a direct physical trajectory bay->target.  This is safe
-            # because no rover occupies the target cell at this point.
             try:
-                route = plan_node_route(entry_node, move.target_node, occupied)
+                route = plan_node_route(entry_node, move.target_node, occupied, board_nodes_mm=self.board_nodes_mm)
                 return route_to_trajectory(
                     route,
                     self.board_nodes_mm,
-                    start_pose=(bay[0], bay[1], 0.0),
+                    start_pose=start_pose,
                     speed_mm_s=MOTION_SPEED_MM_S,
                 )
             except ValueError:
-                # All graph paths blocked -> drive straight from bay to target.
-                return pose_to_node_trajectory(
-                    (bay[0], bay[1], 0.0),
-                    move.target_node,
+                # If intermediate nodes are occupied, plan on the line graph without obstacles
+                # (cooperative yielding clears the corridor before the primary robot moves)
+                route = plan_node_route(entry_node, move.target_node, (), board_nodes_mm=self.board_nodes_mm)
+                return route_to_trajectory(
+                    route,
                     self.board_nodes_mm,
+                    start_pose=start_pose,
                     speed_mm_s=MOTION_SPEED_MM_S,
                 )
 
@@ -236,38 +394,48 @@ class MorrisBackend:
             move.target_node,
             self.board_nodes_mm,
             speed_mm_s=MOTION_SPEED_MM_S,
+            start_heading_rad=robot.heading_rad,
         )
-    def _execute_motion(self, robot: RobotRuntime, path: MotionPath, target_node: int) -> None:
-        """Run one physical motion without changing the logical game board."""
+
+    def _execute_motion(self, robot: RobotRuntime, path: MotionPath, target_node: GraphNode) -> None:
+        """Run one physical motion along a line trajectory and update robot pose & heading."""
         self.move_id += 1
         self.sequence += 1
         self.moving_robot_id = robot.robot_id
         robot.status = "moving"
         robot.position = "MOVING"
         self._emit_robot_status(robot)
+
+        goal_label: Union[int, str] = target_node if isinstance(target_node, int) else str(target_node)
         self._emit(
             "move_start",
             robot_id=robot.robot_id,
             start=robot.current_node if robot.current_node is not None else f"BAY-{robot.robot_id}",
-            goal=target_node,
+            goal=goal_label,
             path=list(path.node_ids),
             waypoints=[
-                {"x": point[0], "y": point[1], "label": str(node) if index < len(path.node_ids) else f"WP-{index}"}
+                {
+                    "x": point[0],
+                    "y": point[1],
+                    "heading_mrad": int(round(point[2] * 1000)),
+                    "label": str(node) if index < len(path.node_ids) else f"WP-{index}",
+                }
                 for index, point in enumerate(path.waypoints)
                 for node in (path.node_ids[index] if index < len(path.node_ids) else path.node_ids[-1],)
             ],
             duration_ms=max(250, int(path.waypoints[-1][3] * 1000)) if path.waypoints else 1000,
         )
-        self._emit(
-            "astar_result",
-            planner="direct_edge" if len(path.node_ids) <= 2 else "astar",
-            start=path.node_ids[0] if path.node_ids else robot.robot_id + 100,
-            goal=target_node,
-            path=list(path.node_ids),
-            cost=path.cost_mm,
-            explored_count=len(path.node_ids),
-            calc_ms=0,
-        )
+        if isinstance(target_node, int):
+            self._emit(
+                "astar_result",
+                planner="direct_edge" if len(path.node_ids) <= 2 else "astar",
+                start=path.node_ids[0] if path.node_ids else robot.robot_id + 100,
+                goal=target_node,
+                path=list(path.node_ids),
+                cost=path.cost_mm,
+                explored_count=len(path.node_ids),
+                calc_ms=0,
+            )
         try:
             result = self.transport.execute(robot.robot_id, path, self.move_id)
         except Exception as error:
@@ -278,93 +446,30 @@ class MorrisBackend:
         if result.get("status") != "completed":
             self.fail_move(robot.robot_id, str(result.get("status", "transport_error")))
             raise RuntimeError("robot transport did not complete the move")
-        robot.current_node = target_node
+
+        # Update robot's authoritative pose and final heading (NEVER reset heading to 0)
+        if path.waypoints:
+            last_wp = path.waypoints[-1]
+            robot.x_mm = float(last_wp[0])
+            robot.y_mm = float(last_wp[1])
+            robot.heading_rad = float(last_wp[2])
+
+        if isinstance(target_node, int):
+            robot.current_node = target_node
+            robot.position = str(target_node)
+        else:
+            robot.current_node = None
+            robot.position = "BAY"
         robot.status = "arrived"
-        robot.position = str(target_node)
         self.moving_robot_id = None
         self._emit_robot_status(robot)
         self._emit(
             "move_complete",
             robot_id=robot.robot_id,
-            goal=target_node,
+            goal=goal_label,
             board=list(self.state.board),
             auxiliary=True,
         )
-
-    def _prepare_drop_evasion(self, robot: RobotRuntime, target_node: int) -> Optional[list]:
-        """Sử dụng BFS tìm ô trống gần nhất để trượt các xe đang kẹt ở cửa ngõ (Evasion).
-        
-        Trả về một Stack chứa danh sách các chuyển động cần thiết để dọn đường.
-        """
-        entry_node = BAY_ENTRY_NODES[robot.robot_id]
-
-        # Lấy danh sách ID của các xe đang chiếm giữ các ô trên bàn cờ
-        occupied_map = {r.current_node: r for r in self.robots.values() if r.current_node is not None}
-
-        # Nếu cửa ngõ không bị chiếm, không cần né
-        if entry_node not in occupied_map:
-            return None
-
-        # Thuật toán BFS tìm đường đi ngắn nhất đến Ô TRỐNG đầu tiên
-        queue = deque([[entry_node]])
-        visited = {entry_node}
-        sliding_path = None
-
-        while queue:
-            path = queue.popleft()
-            current = path[-1]
-
-            # Đã tìm thấy một ô trống! (Ô này không chứa xe nào và không phải là đích đến của xe mới)
-            if current not in occupied_map and current != target_node:
-                sliding_path = path
-                break
-
-            # Nếu ô vẫn bị chặn, tiếp tục lan tỏa ra các ô kề cạnh (neighbors)
-            for neighbor in BOARD_NEIGHBORS[current]:
-                if neighbor not in visited:
-                    visited.add(neighbor)
-                    queue.append(path + [neighbor])
-
-        if not sliding_path:
-            raise IllegalMove("Toàn bộ bàn cờ đã kẹt cứng, không còn ô trống nào để né!")
-
-        # sliding_path có dạng: [entry_node, n1, n2, empty_node]
-        # Ta cần đẩy từng chiếc xe dọc theo đường đi này vào khoảng trống
-        evasion_stack = []
-
-        # 1. Quét từ ô trống ngược về cửa ngõ (LIFO)
-        for i in range(len(sliding_path) - 1, 0, -1):
-            from_node = sliding_path[i - 1]
-            to_node = sliding_path[i]
-            displaced_robot = occupied_map[from_node]
-
-            # Thực thi di chuyển thật trên sa bàn
-            path_trajectory = direct_move_trajectory(
-                from_node,
-                to_node,
-                self.board_nodes_mm,
-                speed_mm_s=MOTION_SPEED_MM_S,
-            )
-            self._execute_motion(displaced_robot, path_trajectory, to_node)
-
-            # Phát sự kiện cho Web hiển thị (dùng clear_bay_entrance để tương thích chuẩn unit test và web)
-            self._emit(
-                "evasion_step",
-                action="clear_bay_entrance",
-                robot_id=displaced_robot.robot_id,
-                from_node=from_node,
-                to_node=to_node,
-            )
-
-            # Lưu vào stack để lát nữa phục hồi
-            evasion_stack.append((displaced_robot, from_node, to_node))
-
-            # Cập nhật tạm trạng thái logic
-            occupied_map[to_node] = displaced_robot
-            del occupied_map[from_node]
-
-        # Trả về stack để hàm execute_move gọi lệnh pop() phục hồi sau khi xe chính đã vào bàn
-        return evasion_stack
 
     def _emit_robot_status(self, robot: RobotRuntime) -> None:
         self._emit(
@@ -374,54 +479,64 @@ class MorrisBackend:
             position=robot.position,
             battery=robot.battery,
             speed_pwm=robot.speed_pwm,
+            x_mm=round(robot.x_mm, 1),
+            y_mm=round(robot.y_mm, 1),
+            heading_rad=round(robot.heading_rad, 4),
+            heading_mrad=int(round(robot.heading_rad * 1000)),
         )
 
     def execute_move(self, move: Move) -> Event:
         if self.moving_robot_id is not None:
             raise IllegalMove("another robot is already moving")
+        if self.camera is not None:
+            self.sync_poses_from_camera(self.camera, sync_board_occupancy=False)
+
         robot = self.robot_for_move(move)
         next_state = apply_move(self.state, move)
-        evasion_stack = []
-        if move.source_node is None:
-            evasion_stack = self._prepare_drop_evasion(robot, move.target_node) or []
+
         try:
-            try:
-                path = self._path_for_move(robot, move)
-            except ValueError:
-                if not evasion_stack:
-                    raise
-                bay = DEFAULT_BAYS_MM[robot.robot_id]
-                path = pose_to_node_trajectory(
-                    (bay[0], bay[1], 0.0),
-                    move.target_node,
-                    self.board_nodes_mm,
-                    speed_mm_s=MOTION_SPEED_MM_S,
-                )
-            self._execute_motion(robot, path, move.target_node)
+            plan = self._plan_cooperative_move(robot, move)
+        except ValueError as err:
+            raise IllegalMove(str(err)) from err
+
+        executed_yields = False
+        try:
+            # 1. Execute multi-step cooperative yielding BEFORE primary robot moves
+            for ystep in plan.pre_yield_steps:
+                executed_yields = True
+                displaced_robot = self.robots[ystep.robot_id]
+                self._execute_motion(displaced_robot, ystep.path, ystep.to_node)
+                if isinstance(ystep.from_node, int) and isinstance(ystep.to_node, int):
+                    self._emit(
+                        "evasion_step",
+                        action="clear_bay_entrance",
+                        robot_id=displaced_robot.robot_id,
+                        from_node=ystep.from_node,
+                        to_node=ystep.to_node,
+                    )
+
+            # 2. Execute primary robot motion along the cleared physical line corridor
+            self._execute_motion(robot, plan.primary_path, move.target_node)
             self.match_history.append((self.state.board, move.player, move.source_node, move.target_node))
             self.state = next_state
+
+            # 3. Restore all yielding in-game robots back to their original board nodes (LIFO)
+            for rstep in plan.post_restore_steps:
+                displaced_robot = self.robots[rstep.robot_id]
+                self._execute_motion(displaced_robot, rstep.path, rstep.to_node)
+                if isinstance(rstep.from_node, int) and isinstance(rstep.to_node, int):
+                    self._emit(
+                        "evasion_step",
+                        action="restore_blocking_robot",
+                        robot_id=displaced_robot.robot_id,
+                        from_node=rstep.from_node,
+                        to_node=rstep.to_node,
+                    )
         except Exception:
-            if evasion_stack and not isinstance(self.transport, SimulationTransport):
+            if executed_yields and not isinstance(self.transport, SimulationTransport):
                 self.physical_position_valid = False
             raise
 
-        # Restore displaced robots in LIFO (reverse) order
-        while evasion_stack:
-            displaced_robot, original_src, temporary_dst = evasion_stack.pop()
-            restore_path = direct_move_trajectory(
-                temporary_dst,
-                original_src,
-                self.board_nodes_mm,
-                speed_mm_s=MOTION_SPEED_MM_S,
-            )
-            self._execute_motion(displaced_robot, restore_path, original_src)
-            self._emit(
-                "evasion_step",
-                action="restore_blocking_robot",
-                robot_id=displaced_robot.robot_id,
-                from_node=temporary_dst,
-                to_node=original_src,
-            )
         return self.complete_move(robot.robot_id, move.target_node)
 
     def complete_move(self, robot_id: int, target_node: int) -> Event:
@@ -482,6 +597,8 @@ class MorrisBackend:
             or self.state.current_player == self.player_team
         ):
             return None
+        if self.camera is not None:
+            self.sync_poses_from_camera(self.camera, sync_board_occupancy=False)
         ai_player = 2 if self.player_team == 1 else 1
         self._emit("ai_thinking", player=ai_player, depth=depth)
         started = monotonic()
@@ -524,7 +641,11 @@ class MorrisBackend:
         self.moving_robot_id = None
         return self._emit("fault", message="emergency_stop")
 
-    def resync_positions(self, positions: Dict[int, Optional[int]]) -> None:
+    def resync_positions(
+        self,
+        positions: Dict[int, Optional[int]],
+        headings_rad: Optional[Dict[int, float]] = None,
+    ) -> None:
         """Accept a camera-confirmed robot position map before resuming hardware."""
         for robot_id, node in positions.items():
             robot = self.robots.get(robot_id)
@@ -533,22 +654,63 @@ class MorrisBackend:
             if node is not None and node not in self.board_nodes_mm:
                 raise ValueError("unknown board node")
             robot.current_node = node
-            robot.position = "BAY" if node is None else str(node)
+            if node is None:
+                robot.position = "BAY"
+                bay = self.bays_mm[robot_id]
+                robot.x_mm = float(bay[0])
+                robot.y_mm = float(bay[1])
+            else:
+                robot.position = str(node)
+                pt = self.board_nodes_mm[node]
+                robot.x_mm = float(pt[0])
+                robot.y_mm = float(pt[1])
+            if headings_rad and robot_id in headings_rad:
+                robot.heading_rad = float(headings_rad[robot_id])
             robot.status = "idle"
         if set(positions) == set(self.robots):
             self.physical_position_valid = True
 
-    def set_robot_led(self, robot_id: int, r: int, g: int, b: int, brightness: int = 200) -> None:
-        """Gửi lệnh đổi màu LED tới xe robot thông qua transport.
+    def set_robot_led(self, robot_id: int, r: int, g: int, b: int, brightness: int = 200) -> bool:
+        """Gửi lệnh đổi màu LED tới xe robot thông qua transport (hoặc saved hardware transport)."""
+        hex_color = f"#{int(r):02x}{int(g):02x}{int(b):02x}"
+        if robot_id in self.robots:
+            self.robots[robot_id].led_color = hex_color
 
-        Trong chế độ simulation, bỏ qua (không lỗi).
-        Trong chế độ hardware, gọi set_led trên serial transport nếu hỗ trợ.
-        """
-        if isinstance(self.transport, SimulationTransport):
-            return
-        set_led_fn = getattr(self.transport, "set_led", None)
+        target_transport = self.transport
+        if isinstance(target_transport, SimulationTransport):
+            target_transport = getattr(self, "_saved_hardware_transport", None)
+        if target_transport is None:
+            return False
+        self._bind_transport_callbacks(target_transport)
+        set_led_fn = getattr(target_transport, "set_led", None)
         if callable(set_led_fn):
-            set_led_fn(robot_id, r, g, b, brightness)
+            return bool(set_led_fn(robot_id, r, g, b, brightness))
+        return False
+
+    def set_team_color(self, team: int, r: int, g: int, b: int, brightness: int = 200) -> Event:
+        """Đổi màu LED tức thì cho cả 3 xe thuộc Đội 1 (Xe 1..3) hoặc Đội 2 (Xe 4..6)."""
+        if team not in (1, 2):
+            raise ValueError("team must be 1 or 2")
+        hex_color = f"#{int(r):02x}{int(g):02x}{int(b):02x}"
+        self.team_colors[team] = hex_color
+        robot_ids = [1, 2, 3] if team == 1 else [4, 5, 6]
+        applied: List[int] = []
+        for rid in robot_ids:
+            try:
+                self.set_robot_led(rid, r, g, b, brightness)
+                applied.append(rid)
+            except Exception:
+                pass
+        return self._emit(
+            "team_color_applied",
+            team=team,
+            r=int(r),
+            g=int(g),
+            b=int(b),
+            brightness=int(brightness),
+            hex=hex_color,
+            applied_robots=applied,
+        )
 
     def set_simulation_mode(self, enabled: bool, hardware_transport: Any = None) -> Event:
         """Chuyển đổi linh hoạt giữa chế độ Mô phỏng Demo và Phần cứng Thực tế."""
@@ -560,7 +722,9 @@ class MorrisBackend:
         else:
             hw = hardware_transport or getattr(self, "_saved_hardware_transport", None)
             if hw is not None:
+                self._bind_transport_callbacks(hw)
                 self.transport = hw
+                self._saved_hardware_transport = hw
             self.physical_position_valid = True
         return self._emit(
             "simulation_mode",
@@ -569,14 +733,18 @@ class MorrisBackend:
 
     def hardware_check(self, camera: Any = None, serial_device: str = "/dev/ttyUSB0") -> Event:
         """Kiểm tra toàn diện phần cứng trước khi vào bàn chơi thực tế:
-        1. Camera USB & Hiệu chuẩn 4 góc ArUco (90..93)
-        2. Kết nối Serial USB tới ESP32 Coordinator
+        1. Camera USB & Hiệu chuẩn 4 góc ArUco (90..93) + ROI Mapping
+        2. Kết nối Serial USB (UART0 / CH340) tới ESP32 Coordinator
         3. Gửi gói tin khởi động (ROBOT_CMD_PING) tới 6 xe qua ESP-NOW và kiểm tra phản hồi PONG
         """
-        # 1. Camera check
+        cam = camera or self.camera
+        if cam is not None:
+            self.camera = cam
+            self.sync_poses_from_camera(cam, sync_board_occupancy=False)
+
         cam_status: Dict[str, Any] = {}
-        if camera is not None and hasattr(camera, "status"):
-            cam_status = dict(camera.status())
+        if cam is not None and hasattr(cam, "status"):
+            cam_status = dict(cam.status())
         camera_online = bool(cam_status.get("online", self.camera_online))
         camera_calibrated = bool(cam_status.get("calibrated", self.board_detected))
         missing_corners = list(cam_status.get("missing_markers", [] if camera_calibrated else [90, 91, 92, 93]))
@@ -599,6 +767,8 @@ class MorrisBackend:
             except Exception as exc:
                 coordinator_error = str(exc)
 
+        if hw_transport is not None:
+            self._bind_transport_callbacks(hw_transport)
         coordinator_connected = hw_transport is not None
 
         # 3. Ping 6 robots via Coordinator ESP-NOW (ưu tiên điểm danh đồng loạt robot_id=0)
@@ -647,7 +817,9 @@ class MorrisBackend:
                     "team": 1 if rid <= 3 else 2,
                     "espnow_ok": espnow_ok,
                     "qr_seen": qr_seen,
-                    "heading_deg": round(pose_info["heading_deg"], 1) if isinstance(pose_info, dict) and "heading_deg" in pose_info else None,
+                    "heading_deg": round(pose_info["heading_deg"], 1)
+                    if isinstance(pose_info, dict) and "heading_deg" in pose_info
+                    else None,
                 }
             )
 
@@ -664,6 +836,8 @@ class MorrisBackend:
             camera_calibrated=camera_calibrated,
             missing_corners=missing_corners,
             markers_seen=markers_seen,
+            camera_board=list(self.camera_board),
+            robot_poses=dict(self.camera_robot_poses),
             coordinator_connected=coordinator_connected,
             coordinator_device=serial_device,
             coordinator_error=coordinator_error,
@@ -674,6 +848,8 @@ class MorrisBackend:
         )
 
     def telemetry(self) -> Event:
+        if self.camera is not None:
+            self.sync_poses_from_camera(self.camera, sync_board_occupancy=False)
         return self._emit(
             "system_telemetry",
             free_heap_kb=0,
@@ -682,4 +858,6 @@ class MorrisBackend:
             espnow_active_peers=sum(robot.status != "offline" for robot in self.robots.values()),
             core0_load=0,
             core1_load=0,
+            camera_board=list(self.camera_board),
+            robot_poses=dict(self.camera_robot_poses),
         )

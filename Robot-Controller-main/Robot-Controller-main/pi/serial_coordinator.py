@@ -1,13 +1,22 @@
-"""USB Serial transport from Raspberry Pi to the ESP32 Coordinator."""
+"""USB Serial transport from Raspberry Pi to the ESP32 Coordinator (UART0 / CH340)."""
 
 import json
 import math
+import time
 from dataclasses import dataclass, field
 from time import monotonic
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Union
 
 from .board_planner import MotionPath
-from .coordinator_protocol import Envelope, ProtocolError, decode_message, encode_message, led_color_message, ping_message, waypoint_message
+from .coordinator_protocol import (
+    Envelope,
+    ProtocolError,
+    decode_message,
+    encode_message,
+    led_color_message,
+    ping_message,
+    waypoint_message,
+)
 
 
 @dataclass
@@ -17,6 +26,7 @@ class SerialCoordinatorTransport:
     speed: int = 120
     sequence: int = 0
     on_event: Optional[Callable[[Dict[str, Any]], None]] = None
+    on_packet: Optional[Callable[[Dict[str, Any]], None]] = None
     last_roster: Dict[str, Any] = field(
         default_factory=lambda: {
             "active_peers": 0,
@@ -32,6 +42,32 @@ class SerialCoordinatorTransport:
         value = self.sequence
         self.sequence = (self.sequence + 1) % 65536
         return value
+
+    def _emit_packet_trace(self, direction: str, raw_data: Union[bytes, str], parsed: Optional[Dict[str, Any]] = None) -> None:
+        raw_str = raw_data.decode("utf-8", errors="replace").strip() if isinstance(raw_data, (bytes, bytearray)) else str(raw_data).strip()
+        if not raw_str:
+            return
+        packet_obj = parsed
+        if packet_obj is None:
+            try:
+                loaded = json.loads(raw_str)
+                if isinstance(loaded, dict):
+                    packet_obj = loaded
+            except Exception:
+                packet_obj = {"raw": raw_str}
+        event = {
+            "type": "coordinator_packet",
+            "direction": direction,
+            "timestamp": time.strftime("%H:%M:%S"),
+            "raw": raw_str,
+            "packet": packet_obj or {},
+        }
+        if callable(self.on_packet):
+            self.on_packet(event)
+
+    def _write_packet(self, packet: bytes) -> None:
+        self._emit_packet_trace("TX", packet)
+        self.serial_port.write(packet)
 
     def _handle_async_message(self, message: Envelope) -> None:
         """Xu ly cac goi tin phan hoi nguoc tu Xe -> Coordinator -> Pi 3 (robot_status, system_info, fault)."""
@@ -91,6 +127,16 @@ class SerialCoordinatorTransport:
                 message = decode_message(line)
             except ProtocolError:
                 continue
+            self._emit_packet_trace(
+                "RX",
+                line,
+                {
+                    "version": message.version,
+                    "seq": message.sequence,
+                    "type": message.message_type,
+                    "payload": dict(message.payload),
+                },
+            )
             if message.message_type != "ack":
                 self._handle_async_message(message)
                 continue
@@ -114,19 +160,31 @@ class SerialCoordinatorTransport:
         """
         for index, waypoint in enumerate(path.waypoints):
             sequence = self._next_sequence()
+            # Ensure heading_mrad reflects the exact segment atan2(dy, dx) * 1000
+            if index > 0:
+                prev_wp = path.waypoints[index - 1]
+                dx = float(waypoint[0]) - float(prev_wp[0])
+                dy = float(waypoint[1]) - float(prev_wp[1])
+                if math.hypot(dx, dy) > 1e-6:
+                    heading_mrad = int(round(math.atan2(dy, dx) * 1000))
+                else:
+                    heading_mrad = int(round(float(waypoint[2]) * 1000))
+            else:
+                heading_mrad = int(round(float(waypoint[2]) * 1000))
+
             packet = waypoint_message(
                 sequence=sequence,
                 robot_id=robot_id,
-                move_id=move_id,          # fixed: use the logical move_id, not sequence
+                move_id=move_id,
                 waypoint_index=index,
                 waypoint_count=len(path.waypoints),
                 x_mm=round(waypoint[0]),
                 y_mm=round(waypoint[1]),
-                heading_mrad=round(waypoint[2] * 1000),
+                heading_mrad=heading_mrad,
                 speed=self.speed,
             )
             try:
-                self.serial_port.write(packet)
+                self._write_packet(packet)
             except Exception as error:
                 return {"status": "write_error", "error": str(error), "waypoint_index": index}
             if not self._wait_for_ack(sequence):
@@ -138,7 +196,7 @@ class SerialCoordinatorTransport:
         sequence = self._next_sequence()
         packet = led_color_message(sequence, robot_id, r, g, b, brightness)
         try:
-            self.serial_port.write(packet)
+            self._write_packet(packet)
         except Exception:
             return False
         return self._wait_for_ack(sequence)
@@ -150,7 +208,7 @@ class SerialCoordinatorTransport:
         old_timeout = self.ack_timeout_s
         self.ack_timeout_s = timeout_s
         try:
-            self.serial_port.write(packet)
+            self._write_packet(packet)
             return self._wait_for_ack(sequence)
         except Exception:
             return False
@@ -158,21 +216,13 @@ class SerialCoordinatorTransport:
             self.ack_timeout_s = old_timeout
 
     def ping_roster(self, timeout_s: float = 0.8) -> Dict[str, Any]:
-        """Điểm danh đồng loạt cả 6 xe (robot_id=0) trong 1 cửa sổ 400ms.
-
-        Trả về dict chứa:
-          - status: 'completed' | 'timeout'
-          - active_peers: sĩ số xe online
-          - total_robots: 6
-          - online_ids: danh sách ID xe có mặt (phản hồi PONG)
-          - missing_ids: danh sách ID xe vắng mặt / offline
-        """
+        """Điểm danh đồng loạt cả 6 xe (robot_id=0) trong 1 cửa sổ 400ms."""
         sequence = self._next_sequence()
         packet = ping_message(sequence, 0)
         old_timeout = self.ack_timeout_s
         self.ack_timeout_s = timeout_s
         try:
-            self.serial_port.write(packet)
+            self._write_packet(packet)
             envelope = self._wait_for_ack_envelope(sequence)
             if envelope is not None and ("online_ids" in envelope.payload or "missing_ids" in envelope.payload):
                 online_ids = [int(x) for x in envelope.payload.get("online_ids", []) if 1 <= int(x) <= 6]
@@ -208,7 +258,7 @@ class SerialCoordinatorTransport:
     def emergency_stop(self) -> None:
         sequence = self._next_sequence()
         try:
-            self.serial_port.write(encode_message(sequence, "emergency_stop", {"scope": "all"}))
+            self._write_packet(encode_message(sequence, "emergency_stop", {"scope": "all"}))
         except Exception:
             return None
 

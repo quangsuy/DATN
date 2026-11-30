@@ -1,6 +1,6 @@
 // =============================================================
-// uart_pi.h  -  UART2 bridge between Coordinator and Pi
-// UART2: GPIO16 (RX from Pi TX), GPIO17 (TX to Pi RX)
+// uart_pi.h  -  UART0 (CH340 USB) bridge between Coordinator and Pi 3
+// Hardware: Raspberry Pi 3 USB <-> ESP32 DevKit onboard CH340 (UART0 / Serial)
 // Baud: 115200, 8N1 (matches open_serial_transport default)
 // =============================================================
 #pragma once
@@ -9,21 +9,30 @@
 #include "protocol.h"
 #include "robot_registry.h"
 
-// Chan UART toi Pi (qua USB-TTL).
-// ESP32-CAM: GPIO16/17 la chan PSRAM -> KHONG dung. Dung GPIO13 (RX) / GPIO14 (TX): khong phai
-// chan strapping, khong dung boi camera/PSRAM. Dau day: TX cua USB-TTL -> GPIO13, RX -> GPIO14, GND chung.
-// DevKit 38 chan thuong: co the dung 16/17 (bo comment ben duoi).
-#define UART_PI_PORT    2       // HardwareSerial port number
-#define UART_PI_RX_PIN  13
-#define UART_PI_TX_PIN  14
-// #define UART_PI_RX_PIN  16
-// #define UART_PI_TX_PIN  17
-#define UART_PI_BAUD    115200
+// Giao tiep truc tiep qua cong USB CH340 tren board ESP32 DevKit (UART0 / Serial)
+#define UART_PI_PORT        0
+#define UART_PI_BAUD        115200
+#define UART_JSON_DOC_SIZE  1024
 
-// Initialise UART2
+// Macro debug log: Mac dinh TAT (0) de tren Serial (UART0) CHI xuat duy nhat
+// cac goi JSON-Lines hop le ({"version":1,...}\n), tuyet doi khong lan log text
+// gay loi parser JSON tren Raspberry Pi 3.
+// Neu can debug ngoai qua Serial2 (GPIO17 TX), dat COORD_ENABLE_DEBUG_LOG = 1.
+#ifndef COORD_ENABLE_DEBUG_LOG
+#define COORD_ENABLE_DEBUG_LOG 0
+#endif
+
+#if COORD_ENABLE_DEBUG_LOG
+#include <Arduino.h>
+#define COORD_DEBUG_LOG(...) Serial2.printf(__VA_ARGS__)
+#else
+#define COORD_DEBUG_LOG(...) do {} while (0)
+#endif
+
+// Initialise UART0 (Serial) for Pi <-> Coordinator JSON-Lines communication
 void uart_pi_init(void);
 
-// Read one newline-terminated line from UART2.
+// Read one newline-terminated line from UART0 (Serial).
 // Returns number of bytes written to buf (excluding '\n'), or 0 on timeout.
 // Call from uart_rx_task only.
 uint16_t uart_pi_readline(char *buf, uint16_t max_len, uint32_t timeout_ms);
@@ -35,7 +44,7 @@ bool uart_pi_parse(const char *buf, uint16_t len, PiCommand *out_cmd);
 // Enqueue a pre-formatted PiResponse for transmission by uart_tx_task.
 bool uart_pi_enqueue_response(const PiResponse *resp);
 
-// Low-level write of one pre-formatted response to UART2 (called by task_uart_tx).
+// Low-level write of one pre-formatted response to UART0 (called by task_uart_tx).
 void uart_pi_write_response(const PiResponse *resp);
 
 // Build and enqueue an ACK response for a given sequence number.

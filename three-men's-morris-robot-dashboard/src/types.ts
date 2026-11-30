@@ -38,6 +38,32 @@ export interface RobotInfo {
   speedPwm: number; // 0..255
   firmwareVersion: string;
   ledColor?: string; // Màu LED hiện tại (hex), undefined = chưa set
+  battery?: number;
+  xMm?: number | null;
+  yMm?: number | null;
+  headingDeg?: number | null;
+  zoneLabel?: string | null;
+}
+
+export interface CameraRobotPose {
+  robot_id: number;
+  team: 1 | 2;
+  x_mm: number | null;
+  y_mm: number | null;
+  heading_deg: number | null;
+  heading_rad?: number | null;
+  node_index: number | null;
+  node_name: string | null;
+  zone?: string;
+  stale?: boolean;
+}
+
+export interface CoordinatorPacketLog {
+  id: string;
+  direction: 'TX' | 'RX';
+  timestamp: string;
+  raw: string;
+  packet: Record<string, unknown>;
 }
 
 export interface Waypoint {

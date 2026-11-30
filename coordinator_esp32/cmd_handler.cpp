@@ -45,9 +45,9 @@ static void handle_waypoint(const WaypointCmd *wp) {
         return;
     }
 
-    Serial.printf("[CMD] WP robot=%d move=%d idx=%d/%d x=%d y=%d speed=%d\n",
-                  rid, wp->move_id, wp->wp_index, wp->wp_count,
-                  wp->x_mm, wp->y_mm, wp->speed);
+    COORD_DEBUG_LOG("[CMD] WP robot=%d move=%d idx=%d/%d x=%d y=%d speed=%d\n",
+                    rid, wp->move_id, wp->wp_index, wp->wp_count,
+                    wp->x_mm, wp->y_mm, wp->speed);
 
     // Wait for robot to report REACHED/ARRIVED (ack_bit) OR immediate ERROR (err_bit)
     EventBits_t result = xEventGroupWaitBits(
@@ -66,7 +66,7 @@ static void handle_waypoint(const WaypointCmd *wp) {
                  rid, wp->wp_index, (unsigned)err_code);
         uart_pi_send_fault(msg, rid);
         uart_pi_send_ack(wp->seq, "error");
-        Serial.printf("[CMD] ERROR robot %d wp %d code=%u\n", rid, wp->wp_index, (unsigned)err_code);
+        COORD_DEBUG_LOG("[CMD] ERROR robot %d wp %d code=%u\n", rid, wp->wp_index, (unsigned)err_code);
         return;
     }
 
@@ -91,13 +91,13 @@ static void handle_waypoint(const WaypointCmd *wp) {
         snprintf(msg, sizeof(msg), "robot %d wp %d timeout", rid, wp->wp_index);
         uart_pi_send_fault(msg, rid);
         uart_pi_send_ack(wp->seq, "timeout");
-        Serial.printf("[CMD] TIMEOUT robot %d wp %d\n", rid, wp->wp_index);
+        COORD_DEBUG_LOG("[CMD] TIMEOUT robot %d wp %d\n", rid, wp->wp_index);
     }
 }
 
 // ─── Handle emergency stop ────────────────────────────────────
 static void handle_emergency_stop(const EmergencyStopCmd *es) {
-    Serial.printf("[CMD] EMERGENCY STOP scope=%s\n", es->scope);
+    COORD_DEBUG_LOG("[CMD] EMERGENCY STOP scope=%s\n", es->scope);
     espnow_broadcast_stop();
 
     // Mark all robots as error in registry (positions unknown after e-stop)
@@ -126,8 +126,8 @@ static void handle_set_led(const LedCmd *lc) {
     pkt.b          = lc->b;
     pkt.brightness = lc->brightness;
     bool sent = espnow_send_led(&pkt, lc->robot_id);
-    Serial.printf("[CMD] LED robot=%d rgb=(%d,%d,%d) br=%d %s\n", lc->robot_id,
-                  lc->r, lc->g, lc->b, lc->brightness, sent ? "ok" : "FAILED");
+    COORD_DEBUG_LOG("[CMD] LED robot=%d rgb=(%d,%d,%d) br=%d %s\n", lc->robot_id,
+                    lc->r, lc->g, lc->b, lc->brightness, sent ? "ok" : "FAILED");
     if (sent) {
         uart_pi_send_ack(lc->seq, ACK_COMPLETED);   // khong cho robot phan hoi
     } else {
@@ -165,8 +165,8 @@ static void handle_ping(const PingCmd *pc) {
         }
         RosterSummary roster;
         robot_registry_get_roster(&roster);
-        Serial.printf("[PING] Roster roll-call: %u/%u online, %u missing\n",
-                      roster.active_count, (unsigned)MAX_ROBOTS, roster.missing_len);
+        COORD_DEBUG_LOG("[PING] Roster roll-call: %u/%u online, %u missing\n",
+                        roster.active_count, (unsigned)MAX_ROBOTS, roster.missing_len);
         uart_pi_send_ping_ack(pc->seq, ACK_COMPLETED, 0, &roster);
         return;
     }
@@ -211,7 +211,7 @@ void cmd_handle(const PiCommand *cmd) {
             break;
         case CMD_UNKNOWN:
         default:
-            Serial.println("[CMD] Unknown command type received");
+            COORD_DEBUG_LOG("[CMD] Unknown command type received\n");
             break;
     }
 }

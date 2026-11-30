@@ -1,5 +1,5 @@
-import type { GameMode, GamePhase, RobotStatusType } from '../types';
-// WebSocket Protocol Types and Packet Payloads for ESP32-S3
+import type { CameraRobotPose, GameMode, GamePhase, RobotStatusType } from '../types';
+// WebSocket Protocol Types and Packet Payloads for Raspberry Pi 3 & ESP32 Coordinator
 // Three Men's Morris Autonomous Vehicle System
 
 export type WSClientAction =
@@ -10,7 +10,10 @@ export type WSClientAction =
   | { type: 'ping' }
   | { type: 'emergency_stop' }
   | { type: 'calibrate_camera' }
-  | { type: 'set_team_color'; team: 1 | 2; r: number; g: number; b: number; brightness: number }
+  | { type: 'get_camera_roi'; sync_board?: boolean }
+  | { type: 'set_team_color'; team: 1 | 2; r: number; g: number; b: number; brightness: number; hex?: string }
+  | { type: 'set_team_colors'; team1?: string; team2?: string; brightness?: number }
+  | { type: 'set_led'; robot_id: number; r: number; g: number; b: number; brightness?: number; hex?: string }
   | { type: 'set_simulation_mode'; enabled: boolean }
   | { type: 'hardware_check'; serial_device?: string };
 
@@ -28,6 +31,22 @@ export type WSServerEvent =
       winning_line: number[] | null;
       is_draw?: boolean;
       draw_reason?: string | null;
+      camera_board?: (number | null)[];
+      robot_poses?: Record<string, CameraRobotPose>;
+    }
+  | {
+      type: 'camera_roi_state';
+      camera_online: boolean;
+      calibrated: boolean;
+      camera_board: (number | null)[];
+      robot_poses: Record<string, CameraRobotPose>;
+    }
+  | {
+      type: 'coordinator_packet';
+      direction: 'TX' | 'RX';
+      timestamp: string;
+      raw: string;
+      packet: Record<string, unknown>;
     }
   | {
       type: 'move_start';
@@ -35,7 +54,7 @@ export type WSServerEvent =
       start: number | string;
       goal: number | string;
       path: (number | string)[];
-      waypoints: { x: number; y: number; label?: string }[];
+      waypoints: { x: number; y: number; heading_mrad?: number; label?: string }[];
       duration_ms?: number;
     }
   | {
@@ -45,6 +64,10 @@ export type WSServerEvent =
       position: string;
       battery?: number;
       speed_pwm?: number;
+      x_mm?: number;
+      y_mm?: number;
+      heading_rad?: number;
+      heading_mrad?: number;
     }
   | {
       type: 'move_complete';
@@ -80,6 +103,16 @@ export type WSServerEvent =
       g: number;
       b: number;
       brightness: number;
+      hex?: string;
+      applied_robots?: number[];
+    }
+  | {
+      type: 'led_applied';
+      robot_id: number;
+      r: number;
+      g: number;
+      b: number;
+      brightness: number;
     }
   | {
       type: 'simulation_mode';
@@ -93,6 +126,8 @@ export type WSServerEvent =
       camera_calibrated: boolean;
       missing_corners: number[];
       markers_seen: number[];
+      camera_board?: (number | null)[];
+      robot_poses?: Record<string, CameraRobotPose>;
       coordinator_connected: boolean;
       coordinator_device: string;
       coordinator_error: string | null;
@@ -142,6 +177,8 @@ export type WSServerEvent =
       espnow_active_peers: number;
       core0_load: number;
       core1_load: number;
+      camera_board?: (number | null)[];
+      robot_poses?: Record<string, CameraRobotPose>;
     }
   | {
       type: 'camera_frame_metadata';

@@ -1,0 +1,18 @@
+\babel@toc {vietnamese}{}\relax 
+\addvspace {10\p@ }
+\contentsline {table}{\numberline {1.1}{\ignorespaces So sánh ba mô hình kiến trúc điều phối hệ thống đa robot tự hành}}{7}{table.caption.13}%
+\contentsline {table}{\numberline {1.2}{\ignorespaces Giá trị lý thuyết trò chơi của 9 nước đi mở màn đầu tiên từ bàn cờ rỗng}}{10}{table.caption.15}%
+\addvspace {10\p@ }
+\contentsline {table}{\numberline {2.1}{\ignorespaces Thông số kỹ thuật của máy tính nhúng trung tâm Raspberry Pi 3 Model B}}{17}{table.caption.16}%
+\contentsline {table}{\numberline {2.2}{\ignorespaces Thông số kỹ thuật của mô-đun vi điều khiển ESP32-WROOM-32D}}{19}{table.caption.17}%
+\contentsline {table}{\numberline {2.3}{\ignorespaces Bảng chân lý điều khiển trạng thái cầu H DRV8833}}{21}{table.caption.19}%
+\contentsline {table}{\numberline {2.4}{\ignorespaces Thông số kỹ thuật của IC cầu H DRV8833 và động cơ giảm tốc DC N20 Encoder}}{22}{table.caption.20}%
+\contentsline {table}{\numberline {2.5}{\ignorespaces Thông số kỹ thuật của cảm biến quán tính 6 trục MPU6050}}{24}{table.caption.22}%
+\contentsline {table}{\numberline {2.6}{\ignorespaces Thông số kỹ thuật của cảm biến hồng ngoại TCRT5000L và LED địa chỉ WS2812B}}{26}{table.caption.24}%
+\contentsline {table}{\numberline {2.7}{\ignorespaces Thông số kỹ thuật của mạch hạ áp xung MP1584EN và IC ổn áp LDO AMS1117-3.3V}}{28}{table.caption.25}%
+\addvspace {10\p@ }
+\contentsline {table}{\numberline {3.1}{\ignorespaces Bảng tổng hợp phân bổ chân GPIO trên xe tự hành (ESP32-WROOM-32D) và trạm điều phối (Coordinator)}}{37}{table.caption.32}%
+\contentsline {table}{\numberline {3.2}{\ignorespaces Bảng danh bạ địa chỉ vật lý MAC, mã thẻ ArUco và vị trí bãi đỗ khởi tạo của Coordinator và 6 xe tự hành}}{41}{table.caption.36}%
+\contentsline {table}{\numberline {3.3}{\ignorespaces Kết quả thực nghiệm so sánh thuật toán Minimax trên toàn bộ 2.773 trạng thái quyết định của trò chơi}}{50}{table.caption.44}%
+\contentsline {table}{\numberline {3.4}{\ignorespaces Kết quả thực nghiệm nhận diện 10 thẻ ArUco và hiệu chuẩn cắt phẳng bản đồ Top-Down}}{51}{table.caption.45}%
+\contentsline {table}{\numberline {3.5}{\ignorespaces Kết quả thực nghiệm giao thức ESP-NOW hai chiều và độ chính xác điều khiển chuyển động của 6 xe tự hành}}{52}{table.caption.46}%

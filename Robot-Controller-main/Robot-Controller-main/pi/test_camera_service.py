@@ -86,6 +86,50 @@ class CameraServiceTests(unittest.TestCase):
         self.assertEqual(parse_device_arg("/dev/video0"), "/dev/video0")
         self.assertIsNone(parse_device_arg(None))
 
+    def test_parallax_height_compensation_and_arena_dimensions(self) -> None:
+        from .camera_service import (
+            ARENA_LENGTH_MM,
+            ARENA_WIDTH_MM,
+            BOARD_GRID_STEP_MM,
+            ROBOT_TAG_HEIGHT_MM,
+            board_mm_to_tag90_mm,
+            board_mm_to_warped_px,
+            compensate_robot_height,
+            warped_px_to_raw_board_mm,
+        )
+
+        # Kiểm tra kích thước thực tế đã cấu hình: 1362x1022mm, bước lưới 450mm, độ cao mã QR 60mm (6cm)
+        self.assertEqual(ARENA_LENGTH_MM, 1362.0)
+        self.assertEqual(ARENA_WIDTH_MM, 1022.0)
+        self.assertEqual(BOARD_GRID_STEP_MM, 450.0)
+        self.assertEqual(ROBOT_TAG_HEIGHT_MM, 60.0)
+
+        # Kiểm tra tọa độ A1(0,0) -> (230, -50)mm từ G90; bay_1(-140, 8) -> (90, -58)mm từ G90
+        self.assertEqual(board_mm_to_tag90_mm(0.0, 0.0), (230.0, -50.0))
+        self.assertEqual(board_mm_to_tag90_mm(-140.0, 8.0), (90.0, -58.0))
+
+        # Kiểm tra quy đổi 2 chiều pixel <-> mm trên bản đồ cắt phẳng
+        px_a1, py_a1 = board_mm_to_warped_px(0.0, 0.0)
+        rx_a1, ry_a1 = warped_px_to_raw_board_mm(px_a1, py_a1)
+        self.assertAlmostEqual(rx_a1, 0.0, places=3)
+        self.assertAlmostEqual(ry_a1, 0.0, places=3)
+
+        # Kiểm tra bù trừ sai số thị sai chiều cao xe (H_cam=1050mm, h_robot=60mm, tâm nadir tại B2=(450,450)):
+        # Khi xe thật đứng ở nút góc A1 (0, 0), tia nhìn qua thẻ cao 60mm sẽ chiếu xuống mặt sàn tại điểm bị đẩy ra ngoài:
+        scale = 1.0 - (60.0 / 1050.0)
+        x_apparent = 450.0 + (0.0 - 450.0) / scale
+        y_apparent = 450.0 + (0.0 - 450.0) / scale
+        x_true, y_true = compensate_robot_height(
+            x_apparent,
+            y_apparent,
+            camera_height_mm=1050.0,
+            robot_tag_height_mm=60.0,
+            nadir_x_mm=450.0,
+            nadir_y_mm=450.0,
+        )
+        self.assertAlmostEqual(x_true, 0.0, places=3)
+        self.assertAlmostEqual(y_true, 0.0, places=3)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,81 @@
+\babel@toc {vietnamese}{}\relax 
+\contentsline {chapter}{PHÊ DUYỆT, GIAO NHIỆM VỤ ĐỀ TÀI}{i}{chapter*.1}%
+\contentsline {chapter}{PHÂN CÔNG NHIỆM VỤ NHÓM THỰC HIỆN}{iii}{chapter*.2}%
+\contentsline {chapter}{LỜI CAM ĐOAN}{v}{chapter*.5}%
+\contentsline {chapter}{LỜI CẢM ƠN}{vi}{chapter*.6}%
+\contentsline {chapter}{DANH MỤC CÁC KÝ HIỆU VÀ CHỮ VIẾT TẮT}{xi}{chapter*.8}%
+\contentsline {chapter}{DANH MỤC CÁC BẢNG}{xiii}{chapter*.9}%
+\contentsline {chapter}{DANH MỤC CÁC HÌNH VẼ}{xv}{chapter*.10}%
+\contentsline {chapter}{MỞ ĐẦU}{1}{chapter*.11}%
+\contentsline {chapter}{\numberline {1}TỔNG QUAN VỀ HỆ THỐNG ROBOT BẦY ĐÀN VÀ THUẬT TOÁN RA QUYẾT ĐỊNH ĐỐI KHÁNG MINIMAX}{5}{chapter.1}%
+\contentsline {section}{\numberline {1.1}Tổng quan về hệ thống robot tự hành đa tác tử và điều phối robot bầy đàn}{5}{section.1.1}%
+\contentsline {subsection}{\numberline {1.1.1}Khái niệm và sự phát triển của hệ thống robot bầy đàn (Swarm Robotics)}{5}{subsection.1.1.1}%
+\contentsline {subsection}{\numberline {1.1.2}Phân loại kiến trúc điều phối đa robot: Tập trung, Phân tán và Lai phân tầng}{6}{subsection.1.1.2}%
+\contentsline {section}{\numberline {1.2}Mô hình hóa bài toán điều phối robot qua trò chơi chiến thuật đối kháng Three Men's Morris}{7}{section.1.2}%
+\contentsline {subsection}{\numberline {1.2.1}Cấu trúc đồ thị không gian sa bàn và luật vận hành}{7}{subsection.1.2.1}%
+\contentsline {subsection}{\numberline {1.2.2}Phân tích lý thuyết trò chơi bằng phương pháp quy nạp ngược (Retrograde Analysis)}{9}{subsection.1.2.2}%
+\contentsline {section}{\numberline {1.3}Tổng quan về các thuật toán ra quyết định và quy hoạch đường đi đa robot}{10}{section.1.3}%
+\contentsline {subsection}{\numberline {1.3.1}Thuật toán tìm kiếm đối kháng Minimax và kỹ thuật cắt tỉa Alpha-Beta}{10}{subsection.1.3.1}%
+\contentsline {subsection}{\numberline {1.3.2}Thuật toán quy hoạch lộ trình và giải phóng nút nghẽn đa robot (BFS Stack Evasion và A*)}{11}{subsection.1.3.2}%
+\contentsline {section}{\numberline {1.4}Các phương pháp định vị và dẫn đường cho robot di động trong nhà}{12}{section.1.4}%
+\contentsline {subsection}{\numberline {1.4.1}Định vị toàn cục bằng thị giác máy tính trên cao và thẻ mốc chuẩn ArUco}{12}{subsection.1.4.1}%
+\contentsline {subsection}{\numberline {1.4.2}Định vị tích phân cục bộ (Dead-Reckoning Odometry) kết hợp Encoder và IMU MPU6050}{13}{subsection.1.4.2}%
+\contentsline {subsection}{\numberline {1.4.3}Dẫn đường bám vạch hồng ngoại (IR Line Tracking) kết hợp bắt tâm nút giao}{13}{subsection.1.4.3}%
+\contentsline {section}{\numberline {1.5}Kết luận chương 1}{13}{section.1.5}%
+\contentsline {chapter}{\numberline {2}CÁC LINH KIỆN ĐIỆN TỬ, CƠ SỞ ĐIỀU KHIỂN VÀ GIAO DIỆN WEB DASHBOARD}{15}{chapter.2}%
+\contentsline {section}{\numberline {2.1}Máy tính nhúng Raspberry Pi 3 Model B}{15}{section.2.1}%
+\contentsline {subsection}{\numberline {2.1.1}Tìm hiểu chung}{15}{subsection.2.1.1}%
+\contentsline {subsection}{\numberline {2.1.2}Cấu tạo và nguyên tắc hoạt động}{15}{subsection.2.1.2}%
+\contentsline {subsection}{\numberline {2.1.3}Thông số kỹ thuật}{16}{subsection.2.1.3}%
+\contentsline {subsection}{\numberline {2.1.4}Sơ đồ khối giao tiếp và ứng dụng trong hệ thống}{17}{subsection.2.1.4}%
+\contentsline {section}{\numberline {2.2}Vi điều khiển ESP32 (ESP32-WROOM-32D và ESP32 DevKit Coordinator)}{18}{section.2.2}%
+\contentsline {subsection}{\numberline {2.2.1}Tìm hiểu chung}{18}{subsection.2.2.1}%
+\contentsline {subsection}{\numberline {2.2.2}Cấu tạo và nguyên tắc hoạt động}{18}{subsection.2.2.2}%
+\contentsline {subsection}{\numberline {2.2.3}Thông số kỹ thuật}{19}{subsection.2.2.3}%
+\contentsline {subsection}{\numberline {2.2.4}Sơ đồ chân và phân bổ tài nguyên trên ESP32-WROOM-32D}{19}{subsection.2.2.4}%
+\contentsline {section}{\numberline {2.3}Mạch cầu H điều khiển động cơ DRV8833 và động cơ giảm tốc DC N20 gắn Encoder}{20}{section.2.3}%
+\contentsline {subsection}{\numberline {2.3.1}Tìm hiểu chung}{20}{subsection.2.3.1}%
+\contentsline {subsection}{\numberline {2.3.2}Cấu tạo và nguyên tắc hoạt động}{20}{subsection.2.3.2}%
+\contentsline {subsection}{\numberline {2.3.3}Thông số kỹ thuật}{22}{subsection.2.3.3}%
+\contentsline {subsection}{\numberline {2.3.4}Sơ đồ chân và kết nối mạch cầu H DRV8833}{22}{subsection.2.3.4}%
+\contentsline {section}{\numberline {2.4}Cảm biến quán tính 6 trục MPU6050 (MEMS Accelerometer \& Gyroscope)}{23}{section.2.4}%
+\contentsline {subsection}{\numberline {2.4.1}Tìm hiểu chung}{23}{subsection.2.4.1}%
+\contentsline {subsection}{\numberline {2.4.2}Cấu tạo và nguyên tắc hoạt động}{23}{subsection.2.4.2}%
+\contentsline {subsection}{\numberline {2.4.3}Thông số kỹ thuật và sơ đồ chân MPU6050}{24}{subsection.2.4.3}%
+\contentsline {section}{\numberline {2.5}Cảm biến quang hồng ngoại phản xạ TCRT5000L và Dải LED RGB địa chỉ WS2812B}{25}{section.2.5}%
+\contentsline {subsection}{\numberline {2.5.1}Cảm biến quang hồng ngoại phản xạ TCRT5000L}{25}{subsection.2.5.1}%
+\contentsline {subsection}{\numberline {2.5.2}Dải LED RGB thông minh định địa chỉ nối tiếp WS2812B}{25}{subsection.2.5.2}%
+\contentsline {subsection}{\numberline {2.5.3}Thông số kỹ thuật TCRT5000L và WS2812B}{26}{subsection.2.5.3}%
+\contentsline {section}{\numberline {2.6}Mạch hạ áp DC-DC Buck MP1584EN và IC ổn áp tuyến tính LDO AMS1117-3.3V}{27}{section.2.6}%
+\contentsline {subsection}{\numberline {2.6.1}Tìm hiểu chung và kiến trúc phân phối nguồn hai tầng}{27}{subsection.2.6.1}%
+\contentsline {subsection}{\numberline {2.6.2}Nguyên lý hoạt động và thông số kỹ thuật}{27}{subsection.2.6.2}%
+\contentsline {section}{\numberline {2.7}Bộ điều khiển PID (Proportional - Integral - Derivative)}{28}{section.2.7}%
+\contentsline {subsection}{\numberline {2.7.1}Cơ sở lý thuyết bộ điều khiển PID}{28}{subsection.2.7.1}%
+\contentsline {subsection}{\numberline {2.7.2}Vai trò của từng khâu P, I, D và ứng dụng trên xe tự hành}{29}{subsection.2.7.2}%
+\contentsline {section}{\numberline {2.8}Hệ điều hành thời gian thực FreeRTOS và Giao thức truyền thông không dây ESP-NOW}{30}{section.2.8}%
+\contentsline {subsection}{\numberline {2.8.1}Hệ điều hành thời gian thực đa nhiệm FreeRTOS trên ESP32}{30}{subsection.2.8.1}%
+\contentsline {subsection}{\numberline {2.8.2}Giao thức truyền thông không dây ngang hàng độ trễ thấp ESP-NOW}{30}{subsection.2.8.2}%
+\contentsline {section}{\numberline {2.9}Thị giác máy tính OpenCV/ArUco và Giao diện giám sát Web Dashboard}{31}{section.2.9}%
+\contentsline {subsection}{\numberline {2.9.1}Cơ sở toán học của phép biến đổi phối cảnh phẳng Homography và mã ArUco}{31}{subsection.2.9.1}%
+\contentsline {subsection}{\numberline {2.9.2}Kiến trúc giao diện giám sát và điều khiển Web Dashboard (React, TypeScript, WebSocket)}{32}{subsection.2.9.2}%
+\contentsline {section}{\numberline {2.10}Kết luận chương 2}{32}{section.2.10}%
+\contentsline {chapter}{\numberline {3}THIẾT KẾ, XÂY DỰNG VÀ THỰC NGHIỆM HỆ THỐNG RA QUYẾT ĐỊNH VÀ ĐIỀU PHỐI ROBOT BẦY ĐÀN}{34}{chapter.3}%
+\contentsline {section}{\numberline {3.1}Xây dựng phần cứng hệ thống}{34}{section.3.1}%
+\contentsline {subsection}{\numberline {3.1.1}Kiến trúc tổng thể phân tầng 3 lớp của hệ thống}{34}{subsection.3.1.1}%
+\contentsline {subsection}{\numberline {3.1.2}Thiết kế sơ đồ mạch nguyên lý (Schematic Design)}{35}{subsection.3.1.2}%
+\contentsline {subsection}{\numberline {3.1.3}Thiết kế mạch in PCB và chế tạo hoàn thiện cụm 6 xe tự hành}{38}{subsection.3.1.3}%
+\contentsline {section}{\numberline {3.2}Xây dựng phần mềm hệ thống}{41}{section.3.2}%
+\contentsline {subsection}{\numberline {3.2.1}Phần mềm nhúng điều khiển chuyển động và định vị lai trên xe tự hành}{41}{subsection.3.2.1}%
+\contentsline {subsection}{\numberline {3.2.2}Phần mềm điều phối đa nhiệm FreeRTOS và ESP-NOW hai chiều trên Coordinator}{43}{subsection.3.2.2}%
+\contentsline {subsection}{\numberline {3.2.3}Phần mềm trung tâm trên Raspberry Pi 3: Thị giác máy tính ArUco, AI Minimax và Quy hoạch quỹ đạo}{44}{subsection.3.2.3}%
+\contentsline {subsubsection}{1. Dịch vụ thị giác máy tính cắt phẳng bản đồ Top-Down và chống nhấp nháy thẻ ArUco (\texttt {camera\_service.py})}{44}{subsubsection*.39}%
+\contentsline {subsubsection}{2. Bộ máy AI Minimax độ sâu $d = 8$, Lượng giá Độ cơ động (Mobility), Luật Hòa 5 lần lặp và Học tăng cường rút kinh nghiệm (\texttt {minimax.py} \& \texttt {morris\_game.py})}{46}{subsubsection*.40}%
+\contentsline {subsection}{\numberline {3.2.4}Xây dựng giao diện giám sát và điều khiển Web Dashboard}{48}{subsection.3.2.4}%
+\contentsline {section}{\numberline {3.3}Kiểm thử, thực nghiệm và đánh giá hệ thống}{49}{section.3.3}%
+\contentsline {subsection}{\numberline {3.3.1}Thực nghiệm 1: Đánh giá hiệu năng và độ chính xác chiến thuật của thuật toán AI Minimax}{49}{subsection.3.3.1}%
+\contentsline {subsection}{\numberline {3.3.2}Thực nghiệm 2: Đánh giá độ ổn định thị giác máy tính ArUco và cắt phẳng bản đồ Homography}{50}{subsection.3.3.2}%
+\contentsline {subsection}{\numberline {3.3.3}Thực nghiệm 3: Đánh giá truyền thông ESP-NOW hai chiều và độ chính xác điều khiển chuyển động xe}{51}{subsection.3.3.3}%
+\contentsline {subsection}{\numberline {3.3.4}Thực nghiệm 4: Kiểm thử đơn vị tự động toàn bộ phần mềm hệ thống (Automated Unit \& Integration Tests)}{52}{subsection.3.3.4}%
+\contentsline {section}{\numberline {3.4}Kết luận chương 3}{53}{section.3.4}%
+\contentsline {chapter}{KẾT LUẬN VÀ KIẾN NGHỊ}{54}{chapter*.47}%
+\contentsline {chapter}{DANH MỤC TÀI LIỆU THAM KHẢO}{56}{chapter*.48}%

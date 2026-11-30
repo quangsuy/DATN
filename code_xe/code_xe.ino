@@ -27,6 +27,7 @@ enum NavState { NAV_IDLE, NAV_TURN, NAV_DRIVE };
 
 static NavState s_nav = NAV_IDLE;
 static float    s_goalX = 0, s_goalY = 0;
+static float    s_segTotalDist = 0, s_segStartPath = 0;
 static uint8_t  s_moveId = 0, s_wpIndex = 0, s_wpCount = 1, s_speed = 120;
 static uint32_t s_phaseStart = 0, s_lastHeartbeat = 0, s_settleUntil = 0;
 static bool     s_settling = false;
@@ -69,7 +70,9 @@ static void handle_waypoint(const RobotCmdPacket *p) {
         return;
     }
     float dx = s_goalX - g_pose.x_mm, dy = s_goalY - g_pose.y_mm;
-    if (sqrtf(dx * dx + dy * dy) < DRIVE_TOL_MM) { finish_waypoint(); return; }
+    s_segTotalDist = sqrtf(dx * dx + dy * dy);
+    s_segStartPath = g_path_mm;
+    if (s_segTotalDist < DRIVE_TOL_MM) { finish_waypoint(); return; }
     loc_begin_segment(s_goalX, s_goalY);   // xac dinh doan co chay doc vach khong
     start_phase(NAV_TURN);
 }
@@ -118,6 +121,7 @@ static void run_nav(void) {
             if (!s_settling) { s_settling = true; s_settleUntil = millis() + SETTLE_MS; return; }
             if (millis() < s_settleUntil) return;
             s_settling = false;
+            s_segStartPath = g_path_mm;
             start_phase(NAV_DRIVE);
             return;
         }
@@ -130,6 +134,18 @@ static void run_nav(void) {
 
     // NAV_DRIVE
     float along = dx * cosf(g_pose.theta) + dy * sinf(g_pose.theta);
+    float travelled = g_path_mm - s_segStartPath;
+    // Uu tien bat nga tu bang cum 5 mat TCRT5000L khi da chay >= 85% quang duong
+    // (>380mm voi canh thang 450mm hoac >540mm voi duong cheo 636mm) de triet tieu sai so truot banh encoder
+    bool near_target_zone = (s_segTotalDist >= 120.0f) &&
+                            (travelled >= s_segTotalDist * CROSS_CAPTURE_RATIO || dist <= SNAP_RADIUS_MM);
+    bool cross_detected = g_line.contrast_ok &&
+                          (g_line.count_on >= CROSS_FULL_SENSORS ||
+                           (g_line.count_on >= CROSS_MIN_SENSORS && dist <= SLOW_ZONE_MM * 1.5f));
+    if (near_target_zone && cross_detected) {
+        drive_set_position(s_goalX, s_goalY);
+        dist = 0.0f;
+    }
     if (dist < DRIVE_TOL_MM || (along < 0 && dist < 20.0f)) {
         drive_stop();
         if (!s_settling) { s_settling = true; s_settleUntil = millis() + SETTLE_MS; return; }

@@ -25,7 +25,9 @@ export const RobotStatusCard: React.FC<RobotStatusCardProps> = ({ robot, isActiv
   const StatusIcon = statusConfig.icon;
 
   const nodeLabel =
-    robot.currentNode !== null
+    robot.zoneLabel
+      ? robot.zoneLabel
+      : robot.currentNode !== null
       ? BOARD_NODES[robot.currentNode]?.label || `Ô #${robot.currentNode}`
       : `Bãi đỗ (${robot.team === 1 ? 'T1' : 'T2'})`;
 

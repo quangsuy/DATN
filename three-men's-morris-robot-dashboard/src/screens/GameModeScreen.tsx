@@ -76,10 +76,39 @@ export const GameModeScreen: React.FC<GameModeScreenProps> = ({ onStartGame, onB
   const [selectedMode, setSelectedMode] = useState<GameMode>('pva');
   const [selectedColor, setSelectedColor] = useState<PlayerColor>('cyan');
   const [firstPlayer, setFirstPlayer] = useState<1 | 2>(1);
-  const [team1Color, setTeam1Color] = useState<string>('#00ffff');
-  const [team2Color, setTeam2Color] = useState<string>('#f97316');
+  const [team1Color, setTeam1Color] = useState<string>(wsService.teamColors.team1 || '#00ffff');
+  const [team2Color, setTeam2Color] = useState<string>(wsService.teamColors.team2 || '#f97316');
   const [isSimulated, setIsSimulated] = useState<boolean>(wsService.isSimulated);
   const [showPreFlightModal, setShowPreFlightModal] = useState<boolean>(false);
+
+  const hexToRgb = (hex: string) => {
+    const clean = hex.replace('#', '').padEnd(6, '0');
+    return {
+      r: parseInt(clean.substring(0, 2), 16) || 0,
+      g: parseInt(clean.substring(2, 4), 16) || 0,
+      b: parseInt(clean.substring(4, 6), 16) || 0,
+    };
+  };
+
+  // Đổi màu LED đội tức thì ngay khi người dùng bấm chọn màu trên Web (Yêu cầu 5)
+  const handleSelectTeamColor = (team: 1 | 2, hex: string) => {
+    sound.playClick();
+    if (team === 1) {
+      setTeam1Color(hex);
+    } else {
+      setTeam2Color(hex);
+    }
+    const rgb = hexToRgb(hex);
+    wsService.send({
+      type: 'set_team_color',
+      team,
+      r: rgb.r,
+      g: rgb.g,
+      b: rgb.b,
+      brightness: 200,
+      hex,
+    });
+  };
 
   const [preFlight, setPreFlight] = useState<PreFlightState>({
     checking: false,
@@ -429,10 +458,7 @@ export const GameModeScreen: React.FC<GameModeScreenProps> = ({ onStartGame, onB
                     key={c.hex + '-t1'}
                     type="button"
                     title={c.label}
-                    onClick={() => {
-                      sound.playClick();
-                      setTeam1Color(c.hex);
-                    }}
+                    onClick={() => handleSelectTeamColor(1, c.hex)}
                     className="w-full aspect-square rounded-lg border-2 transition-all active:scale-90 hover:scale-110"
                     style={{
                       backgroundColor: c.hex,
@@ -446,7 +472,7 @@ export const GameModeScreen: React.FC<GameModeScreenProps> = ({ onStartGame, onB
                 <input
                   type="color"
                   value={team1Color}
-                  onChange={(e) => setTeam1Color(e.target.value)}
+                  onChange={(e) => handleSelectTeamColor(1, e.target.value)}
                   className="w-7 h-7 rounded cursor-pointer border-0 bg-transparent"
                   title="Chọn màu tùy chỉnh đội 1"
                 />
@@ -469,10 +495,7 @@ export const GameModeScreen: React.FC<GameModeScreenProps> = ({ onStartGame, onB
                     key={c.hex + '-t2'}
                     type="button"
                     title={c.label}
-                    onClick={() => {
-                      sound.playClick();
-                      setTeam2Color(c.hex);
-                    }}
+                    onClick={() => handleSelectTeamColor(2, c.hex)}
                     className="w-full aspect-square rounded-lg border-2 transition-all active:scale-90 hover:scale-110"
                     style={{
                       backgroundColor: c.hex,
@@ -486,7 +509,7 @@ export const GameModeScreen: React.FC<GameModeScreenProps> = ({ onStartGame, onB
                 <input
                   type="color"
                   value={team2Color}
-                  onChange={(e) => setTeam2Color(e.target.value)}
+                  onChange={(e) => handleSelectTeamColor(2, e.target.value)}
                   className="w-7 h-7 rounded cursor-pointer border-0 bg-transparent"
                   title="Chọn màu tùy chỉnh đội 2"
                 />
@@ -758,55 +781,143 @@ export const GameModeScreen: React.FC<GameModeScreenProps> = ({ onStartGame, onB
                 </div>
               )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {preFlight.robots.map((r) => {
-                  const tColor = r.team === 1 ? team1Color : team2Color;
-                  return (
-                    <div
-                      key={r.robot_id}
-                      className="rounded-2xl border border-slate-800 bg-slate-950/80 p-3 flex items-center justify-between gap-2"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span
-                          className="w-3.5 h-3.5 rounded-full shrink-0"
-                          style={{ backgroundColor: tColor, boxShadow: `0 0 6px ${tColor}` }}
-                        />
-                        <div className="min-w-0">
-                          <div className="font-bold text-xs text-white flex items-center gap-1.5">
-                            <span>XE #{r.robot_id}</span>
-                            <span className="text-[10px] font-mono text-slate-500">(QR ID:{r.robot_id})</span>
+              {/* Bố cục 2 cột đối kháng theo phe: Cột trái PHE 1 (Xe #1, #2, #3) vs Cột phải PHE 2 (Xe #4, #5, #6) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                {/* CỘT TRÁI: PHE 1 / ĐỘI 1 (Xe #1, #2, #3) */}
+                <div className="rounded-2xl border border-slate-800 bg-slate-950/50 p-3 space-y-2">
+                  <div className="flex items-center justify-between border-b border-slate-800/80 pb-2">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className="w-3 h-3 rounded-full shrink-0"
+                        style={{ backgroundColor: team1Color, boxShadow: `0 0 8px ${team1Color}` }}
+                      />
+                      <span className="text-xs font-extrabold text-white tracking-wide">
+                        PHE 1 / ĐỘI 1 (Người chơi 1)
+                      </span>
+                    </div>
+                    <span className="text-[10px] font-mono text-slate-400">
+                      Xe #1–#3 ({team1Color.toUpperCase()})
+                    </span>
+                  </div>
+
+                  <div className="space-y-2">
+                    {preFlight.robots
+                      .filter((r) => r.team === 1)
+                      .map((r) => (
+                        <div
+                          key={r.robot_id}
+                          className="rounded-2xl border border-slate-800 bg-slate-950/90 p-3 flex items-center justify-between gap-2"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span
+                              className="w-3.5 h-3.5 rounded-full shrink-0"
+                              style={{ backgroundColor: team1Color, boxShadow: `0 0 6px ${team1Color}` }}
+                            />
+                            <div className="min-w-0">
+                              <div className="font-bold text-xs text-white flex items-center gap-1.5">
+                                <span>XE #{r.robot_id}</span>
+                                <span className="text-[10px] font-mono text-slate-500">(QR ID:{r.robot_id})</span>
+                              </div>
+                              <div className="text-[10px] font-mono text-slate-500 truncate">
+                                MAC: {REAL_ROBOT_MACS[r.robot_id]}
+                              </div>
+                            </div>
                           </div>
-                          <div className="text-[10px] font-mono text-slate-500 truncate">
-                            MAC: {REAL_ROBOT_MACS[r.robot_id]}
+
+                          <div className="flex flex-col items-end gap-1 shrink-0 font-mono text-[10px]">
+                            <span
+                              className={`px-2 py-0.5 rounded-full font-bold flex items-center gap-1 ${
+                                r.espnow_ok
+                                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                                  : 'bg-rose-500/15 text-rose-300 border border-rose-500/30'
+                              }`}
+                            >
+                              {r.espnow_ok ? 'ESP-NOW: ONLINE' : 'ESP-NOW: CHỜ'}
+                            </span>
+                            <span
+                              className={`px-2 py-0.5 rounded-full font-bold ${
+                                r.qr_seen
+                                  ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40'
+                                  : 'bg-slate-800 text-slate-400'
+                              }`}
+                            >
+                              {r.qr_seen
+                                ? `CAM: THẤY${r.heading_deg !== null ? ` (${r.heading_deg}°)` : ''}`
+                                : 'CAM: MẤT DẤU'}
+                            </span>
                           </div>
                         </div>
-                      </div>
+                      ))}
+                  </div>
+                </div>
 
-                      <div className="flex flex-col items-end gap-1 shrink-0 font-mono text-[10px]">
-                        <span
-                          className={`px-2 py-0.5 rounded-full font-bold flex items-center gap-1 ${
-                            r.espnow_ok
-                              ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                              : 'bg-rose-500/15 text-rose-300 border border-rose-500/30'
-                          }`}
-                        >
-                          {r.espnow_ok ? 'ESP-NOW: PONG' : 'ESP-NOW: CHỜ'}
-                        </span>
-                        <span
-                          className={`px-2 py-0.5 rounded-full font-bold ${
-                            r.qr_seen
-                              ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40'
-                              : 'bg-slate-800 text-slate-400'
-                          }`}
-                        >
-                          {r.qr_seen
-                            ? `CAM: THẤY${r.heading_deg !== null ? ` (${r.heading_deg}°)` : ''}`
-                            : 'CAM: CHƯA THẤY'}
-                        </span>
-                      </div>
+                {/* CỘT PHẢI: PHE 2 / ĐỘI 2 (Xe #4, #5, #6) */}
+                <div className="rounded-2xl border border-slate-800 bg-slate-950/50 p-3 space-y-2">
+                  <div className="flex items-center justify-between border-b border-slate-800/80 pb-2">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className="w-3 h-3 rounded-full shrink-0"
+                        style={{ backgroundColor: team2Color, boxShadow: `0 0 8px ${team2Color}` }}
+                      />
+                      <span className="text-xs font-extrabold text-white tracking-wide">
+                        PHE 2 / ĐỘI 2 ({selectedMode === 'pva' ? 'AI Minimax' : 'Người chơi 2'})
+                      </span>
                     </div>
-                  );
-                })}
+                    <span className="text-[10px] font-mono text-slate-400">
+                      Xe #4–#6 ({team2Color.toUpperCase()})
+                    </span>
+                  </div>
+
+                  <div className="space-y-2">
+                    {preFlight.robots
+                      .filter((r) => r.team === 2)
+                      .map((r) => (
+                        <div
+                          key={r.robot_id}
+                          className="rounded-2xl border border-slate-800 bg-slate-950/90 p-3 flex items-center justify-between gap-2"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span
+                              className="w-3.5 h-3.5 rounded-full shrink-0"
+                              style={{ backgroundColor: team2Color, boxShadow: `0 0 6px ${team2Color}` }}
+                            />
+                            <div className="min-w-0">
+                              <div className="font-bold text-xs text-white flex items-center gap-1.5">
+                                <span>XE #{r.robot_id}</span>
+                                <span className="text-[10px] font-mono text-slate-500">(QR ID:{r.robot_id})</span>
+                              </div>
+                              <div className="text-[10px] font-mono text-slate-500 truncate">
+                                MAC: {REAL_ROBOT_MACS[r.robot_id]}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-col items-end gap-1 shrink-0 font-mono text-[10px]">
+                            <span
+                              className={`px-2 py-0.5 rounded-full font-bold flex items-center gap-1 ${
+                                r.espnow_ok
+                                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                                  : 'bg-rose-500/15 text-rose-300 border border-rose-500/30'
+                              }`}
+                            >
+                              {r.espnow_ok ? 'ESP-NOW: ONLINE' : 'ESP-NOW: CHỜ'}
+                            </span>
+                            <span
+                              className={`px-2 py-0.5 rounded-full font-bold ${
+                                r.qr_seen
+                                  ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40'
+                                  : 'bg-slate-800 text-slate-400'
+                              }`}
+                            >
+                              {r.qr_seen
+                                ? `CAM: THẤY${r.heading_deg !== null ? ` (${r.heading_deg}°)` : ''}`
+                                : 'CAM: MẤT DẤU'}
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                  </div>
+                </div>
               </div>
             </div>
 
