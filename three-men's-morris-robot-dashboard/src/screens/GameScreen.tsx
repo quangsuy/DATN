@@ -276,6 +276,30 @@ export const GameScreen: React.FC<GameScreenProps> = ({
       }
 
       if (event.type === 'robot_status') {
+        const yawVal =
+          typeof event.yaw_rad === 'number'
+            ? event.yaw_rad
+            : typeof event.heading_rad === 'number'
+            ? event.heading_rad
+            : undefined;
+        // Nếu đang ở chế độ Phần cứng Thực tế và nhận gói telemetry MOVING có tọa độ thật (x_mm, y_mm),
+        // cập nhật trực tiếp vị trí/góc hướng xe mượt theo thời gian thực trên bàn cờ.
+        if (
+          !wsService.isSimulated &&
+          event.status === 'moving' &&
+          typeof event.x_mm === 'number' &&
+          typeof event.y_mm === 'number'
+        ) {
+          if (animationTimerRef.current) {
+            clearInterval(animationTimerRef.current);
+            animationTimerRef.current = null;
+          }
+          setAnimatedRobotPos({
+            x: 18 + (event.x_mm / 900) * 64,
+            y: 18 + (event.y_mm / 900) * 64,
+            angle: typeof yawVal === 'number' ? (yawVal * 180) / Math.PI + 90 : 0,
+          });
+        }
         setRobots((previous) => previous.map((robot) => {
           if (robot.id !== event.robot_id) return robot;
           // position is a node number string ("0".."8"), "BAY", or "MOVING"/"UNKNOWN"
@@ -292,8 +316,22 @@ export const GameScreen: React.FC<GameScreenProps> = ({
             battery: event.battery ?? robot.battery,
             signalDbm: typeof event.rssi_dbm === 'number' && event.rssi_dbm !== -127 ? event.rssi_dbm : robot.signalDbm,
             speedPwm: event.speed_pwm ?? robot.speedPwm,
+            xMm: typeof event.x_mm === 'number' ? event.x_mm : robot.xMm,
+            yMm: typeof event.y_mm === 'number' ? event.y_mm : robot.yMm,
+            yawRad: yawVal ?? robot.yawRad,
           };
         }));
+      }
+
+      if (event.type === 'waypoint_verified') {
+        setPipelineStatus(
+          `XE #${event.robot_id} WP ${event.wp_index}: ${event.status}${
+            typeof event.cam_error_mm === 'number' ? ` (Δ=${event.cam_error_mm.toFixed(0)}mm)` : ''
+          }`,
+        );
+        setRobots((prev) =>
+          prev.map((r) => (r.id === event.robot_id ? { ...r, lastVerifyStatus: event.status } : r)),
+        );
       }
 
       if (event.type === 'move_complete') {

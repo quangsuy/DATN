@@ -45,7 +45,7 @@ static float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi 
 static NavState s_nav = NAV_IDLE;
 static float    s_goalX = 0, s_goalY = 0;                 // toạ độ đích (mm)
 static uint8_t  s_moveId = 0, s_wpIndex = 0, s_wpCount = 1, s_speed = 120;
-static uint32_t s_phaseStart = 0, s_waypointStart = 0, s_lastHeartbeat = 0, s_settleUntil = 0;
+static uint32_t s_phaseStart = 0, s_waypointStart = 0, s_lastHeartbeat = 0, s_lastMovingTelemetry = 0, s_settleUntil = 0;
 static bool     s_settling = false;
 static bool     s_positionSynced = false;
 static bool     s_identityValid = false;
@@ -57,6 +57,13 @@ static uint8_t  s_lastAckMove = 0, s_lastAckWp = 0, s_lastAckCount = 0, s_lastAc
 static bool     s_expectTickA = false, s_expectTickB = false;
 static int32_t  s_lastTicksA = 0, s_lastTicksB = 0;
 static uint32_t s_lastProgressA = 0, s_lastProgressB = 0;
+
+// ---- Chan doan quay tai cho (tu phat hien nguoc chieu gyro / dong co) ----
+static float    s_turnSign = TURN_DIR_SIGN;      // +1: lenh (L+,R-) = quay cung chieu kim dong ho (goc tang)
+static bool     s_probeDone = false, s_flippedGyro = false, s_flippedMotor = false;
+static float    s_probeCmd = 0.0f;               // tich luy (huong lenh * thoi gian)
+static uint32_t s_turnStartMs = 0, s_turnLastMs = 0, s_turnPrintMs = 0;
+static float    s_turnAccum = 0.0f, s_turnLastTheta = 0.0f;   // tong goc da quay (rad) trong pha
 
 
 // =============================================================
@@ -139,6 +146,11 @@ static void start_phase(NavState st) {
     s_expectTickA = false;
     s_expectTickB = false;
     pid_reset_navigation();
+    // moi pha quay: reset bo chan doan
+    s_probeDone = false; s_probeCmd = 0.0f;
+    s_turnStartMs = s_turnLastMs = millis(); s_turnPrintMs = 0;
+    s_turnAccum = 0.0f; s_turnLastTheta = get_robot_heading_rad();
+    drive_probe_reset();
 }
 
 // -------------------------------------------------------------
@@ -324,7 +336,58 @@ static void run_nav(void) {
         const float maxTurnPwm = fminf((float)MAX_TURN_PWM, fmaxf((float)MIN_TURN_PWM, s_speed * 0.8f));
         const float pwm = clampf(fabsf(pid), MIN_TURN_PWM, maxTurnPwm);
         const float dir = pid > 0 ? 1.0f : -1.0f;
-        nav_drive_set(dir * pwm, -dir * pwm);
+
+        // --- bo bao ve 1: quay qua 1,1 vong ma khong hoi tu -> bao loi 8 ngay (khong cho het timeout) ---
+        const uint32_t nowMs = millis();
+        const float dtTurn = (nowMs - s_turnLastMs) * 1e-3f;
+        s_turnLastMs = nowMs;
+        s_turnAccum += fabsf(wrap_angle_rad(curHeading - s_turnLastTheta));
+        s_turnLastTheta = curHeading;
+        s_probeCmd += dir * dtTurn;
+        if (s_turnAccum > 2.2f * (float)M_PI) {
+            Serial.printf("[TURN] LOI 8: da quay %.0f do ma sai so goc van %.1f do -> phan hoi quay sai chieu\n",
+                          s_turnAccum * 57.2958f, err * 57.2958f);
+            fail(8); return;
+        }
+
+        // --- bo bao ve 2: sau 0,5 s so sanh chieu quay do gyro va encoder voi chieu lenh ---
+        if (!s_probeDone && nowMs - s_turnStartMs >= 500) {
+            s_probeDone = true;
+            float gy = 0, en = 0;
+            drive_probe_get(&gy, &en);
+            const float c = s_probeCmd >= 0 ? 1.0f : -1.0f;
+            const bool gyMove = fabsf(gy) > 0.05f, enMove = fabsf(en) > 0.05f;
+            Serial.printf("[TURN] probe: lenh=%+.0f gyro=%+.3f rad enc=%+.3f rad (turnSign=%+.0f gyroSign=%+.0f)\n",
+                          c, gy, en, s_turnSign, drive_gyro_sign_runtime());
+            if (fabsf(s_probeCmd) >= 0.2f) {
+                if (gyMove && gy * c > 0) {
+                    // gyro thuan chieu lenh: binh thuong
+                } else if (gyMove && enMove && en * c > 0 && !s_flippedGyro) {
+                    s_flippedGyro = true;
+                    drive_flip_gyro_sign();
+                    Serial.println("[TURN] GYRO NGUOC DAU so voi encoder -> da dao dau gyro luc chay. Sua config.h: MPU_GYRO_Z_SIGN = -MPU_GYRO_Z_SIGN");
+                    start_phase(s_nav); return;
+                } else if (enMove && en * c < 0 && !s_flippedMotor && (gyMove ? gy * c < 0 : true)) {
+                    s_flippedMotor = true;
+                    s_turnSign = -s_turnSign;
+                    Serial.println("[TURN] DONG CO QUAY NGUOC lenh (gyro va encoder deu bao nguoc) -> da dao chieu quay. Sua config.h: TURN_DIR_SIGN = -TURN_DIR_SIGN");
+                    start_phase(s_nav); return;
+                } else if (!gyMove && enMove && en * c > 0) {
+                    drive_disable_gyro();
+                    Serial.println("[TURN] GYRO DONG BANG (khong doi goc) -> chuyen sang dinh huong bang encoder");
+                } else if (gyMove || enMove) {
+                    Serial.println("[TURN] LOI 8: gyro/encoder/lenh khong thong nhat, khong the tu sua");
+                    fail(8); return;
+                }
+            }
+        }
+        if (nowMs - s_turnPrintMs >= 250) {
+            s_turnPrintMs = nowMs;
+            float gy = 0, en = 0; drive_probe_get(&gy, &en);
+            Serial.printf("[TURN] tgt=%.1f cur=%.1f err=%.1f dir=%+.0f pwm=%.0f gyroAcc=%+.2f encAcc=%+.2f\n",
+                          targetHeading * 57.2958f, curHeading * 57.2958f, err * 57.2958f, dir, pwm, gy, en);
+        }
+        nav_drive_set(dir * s_turnSign * pwm, -dir * s_turnSign * pwm);
         return;
     }
 
@@ -413,10 +476,18 @@ void loop() {
     pid_update(s_nav == NAV_IDLE && !s_piControlActive && !s_estopActive);
     run_nav();
 
-    if (millis() - s_lastHeartbeat > HEARTBEAT_MS) {
-        s_lastHeartbeat = millis();
-        comms_send_status(s_nav == NAV_IDLE ? ROBOT_STATUS_IDLE : ROBOT_STATUS_MOVING,
-                          s_moveId, s_wpIndex, drive_gyro_ok() ? 0 : 5);
+    const uint32_t nowLoop = millis();
+    // Telemetry dinh ky 150ms (best-effort, khong retry) trong suot qua trinh chay NAV_TURN / NAV_DRIVE / NAV_FINAL_TURN
+    if (s_nav != NAV_IDLE && (nowLoop - s_lastMovingTelemetry >= MOVING_TELEMETRY_MS)) {
+        s_lastMovingTelemetry = nowLoop;
+        comms_send_moving_best_effort(s_moveId, s_wpIndex, drive_gyro_ok() ? 0 : 5);
+    }
+
+    if (nowLoop - s_lastHeartbeat > HEARTBEAT_MS) {
+        s_lastHeartbeat = nowLoop;
+        if (s_nav == NAV_IDLE) {
+            comms_send_status(ROBOT_STATUS_IDLE, s_moveId, s_wpIndex, drive_gyro_ok() ? 0 : 5);
+        }
     }
     led_update();
     comms_service();

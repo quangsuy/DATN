@@ -6,6 +6,7 @@
 #include <freertos/queue.h>
 #include <string.h>
 #include <stdio.h>
+#include <math.h>
 
 // Declared in main sketch, shared across modules
 extern QueueHandle_t xTxQueue;
@@ -157,6 +158,50 @@ void uart_pi_send_ack(uint16_t seq, const char *status_str) {
     doc["type"]    = MSG_ACK;
     JsonObject payload  = doc.createNestedObject("payload");
     payload["status"]   = status_str;
+    _enqueue_json(doc);
+}
+
+// ─── Pose helper: dien cac truong odometry vao payload JSON ──
+static void _fill_pose(JsonObject p, const RobotInfo *ri) {
+    p["robot_id"] = ri->robot_id;
+    p["move_id"]  = ri->last_move_id;
+    p["wp_index"] = ri->last_wp_index;
+    p["x_mm"]     = (int)lroundf(ri->x_mm * 10.0f) / 10.0f;
+    p["y_mm"]     = (int)lroundf(ri->y_mm * 10.0f) / 10.0f;
+    p["yaw_rad"]  = (int)lroundf(ri->yaw_rad * 1000.0f) / 1000.0f;
+    p["tick_A"]   = ri->tick_a;
+    p["tick_B"]   = ri->tick_b;
+}
+
+// ─── ACK kem pose (REACHED / ARRIVED / ERROR) ────────────────
+void uart_pi_send_ack_pose(uint16_t seq, const char *status_str, const RobotInfo *ri) {
+    if (!ri) { uart_pi_send_ack(seq, status_str); return; }
+    StaticJsonDocument<UART_JSON_DOC_SIZE> doc;
+    doc["version"] = PROTO_VERSION;
+    doc["seq"]     = seq;
+    doc["type"]    = MSG_ACK;
+    JsonObject payload = doc.createNestedObject("payload");
+    payload["status"]     = status_str;
+    payload["error_code"] = ri->last_error_code;
+    _fill_pose(payload, ri);
+    _enqueue_json(doc);
+}
+
+// ─── Robot status kem pose (MOVING telemetry & moi trang thai) ─
+void uart_pi_send_robot_status_pose(const RobotInfo *ri, const char *status_str, const char *position) {
+    if (!ri) return;
+    static uint16_t s_seq = 0x9000;   // dai seq rieng cho telemetry
+    StaticJsonDocument<UART_JSON_DOC_SIZE> doc;
+    doc["version"] = PROTO_VERSION;
+    doc["seq"]     = s_seq++;
+    doc["type"]    = MSG_ROBOT_STATUS;
+    JsonObject p   = doc.createNestedObject("payload");
+    p["status"]    = status_str;
+    p["position"]  = position;
+    p["battery"]   = ri->battery_pct;
+    p["rssi_dbm"]  = ri->rssi_dbm;
+    p["error_code"] = ri->last_error_code;
+    _fill_pose(p, ri);
     _enqueue_json(doc);
 }
 

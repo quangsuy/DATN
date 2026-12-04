@@ -159,6 +159,12 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onBack, onPlay
           prev.map((r) => {
             if (r.id !== event.robot_id) return r;
             const parsedNode = /^\d+$/.test(event.position) ? Number(event.position) : r.currentNode;
+            const yawVal =
+              typeof event.yaw_rad === 'number'
+                ? event.yaw_rad
+                : typeof event.heading_rad === 'number'
+                ? event.heading_rad
+                : r.yawRad;
             return {
               ...r,
               status: event.status,
@@ -166,9 +172,30 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onBack, onPlay
               battery: event.battery ?? r.battery,
               signalDbm: typeof event.rssi_dbm === 'number' && event.rssi_dbm !== -127 ? event.rssi_dbm : r.signalDbm,
               speedPwm: event.speed_pwm ?? r.speedPwm,
+              xMm: typeof event.x_mm === 'number' ? event.x_mm : r.xMm,
+              yMm: typeof event.y_mm === 'number' ? event.y_mm : r.yMm,
+              yawRad: yawVal,
+              headingDeg:
+                typeof yawVal === 'number' ? Math.round(((yawVal * 180) / Math.PI + 90 + 360) % 360) : r.headingDeg,
             };
           }),
         );
+      } else if (event.type === 'waypoint_verified') {
+        setRobots((prev) =>
+          prev.map((r) =>
+            r.id === event.robot_id
+              ? {
+                  ...r,
+                  lastVerifyStatus: event.status,
+                  xMm: typeof event.x_mm === 'number' ? event.x_mm : r.xMm,
+                  yMm: typeof event.y_mm === 'number' ? event.y_mm : r.yMm,
+                }
+              : r,
+          ),
+        );
+        setEventLogs([...wsService.eventLogs]);
+      } else if (event.type === 'transit_warning') {
+        setEventLogs([...wsService.eventLogs]);
       } else if (event.type === 'system_info' || event.type === 'hardware_check_result') {
         setTelemetry({ ...wsService.telemetry });
       }
@@ -645,7 +672,15 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onBack, onPlay
                       <span className="text-slate-500 text-[11px] shrink-0">[{log.timestamp}]</span>
                       <span
                         className={`px-1.5 py-0.2 rounded text-[10px] font-bold shrink-0 ${
-                          log.type === 'move'
+                          log.verifyBadge === 'CAMERA+ODOM OK'
+                            ? 'bg-emerald-500/25 text-emerald-300 border border-emerald-500/40'
+                            : log.verifyBadge === 'ODOM ONLY'
+                            ? 'bg-sky-500/25 text-sky-300 border border-sky-500/40'
+                            : log.verifyBadge === 'CORRECTING'
+                            ? 'bg-amber-500/25 text-amber-300 border border-amber-500/40'
+                            : log.verifyBadge === 'VERIFY FAILED'
+                            ? 'bg-rose-500/30 text-rose-200 border border-rose-500/50'
+                            : log.type === 'move'
                             ? 'bg-amber-500/20 text-amber-300'
                             : log.type === 'ai'
                             ? 'bg-orange-500/20 text-orange-300'
@@ -658,7 +693,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onBack, onPlay
                             : 'bg-cyan-500/20 text-cyan-300'
                         }`}
                       >
-                        {log.type.toUpperCase()}
+                        {log.verifyBadge ? log.verifyBadge : log.type.toUpperCase()}
                       </span>
                       <span className="text-slate-300 break-all">{log.message}</span>
                     </div>

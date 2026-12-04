@@ -38,13 +38,19 @@ static float s_gyroBias = 0.0f;   // deg/s
 static uint8_t s_gyroReadFailures = 0;
 bool drive_gyro_ok(void) { return s_gyroOk; }
 
+// Dau gyro luc chay (tu dong dao khi phat hien nguoc chieu so voi encoder) + bo tich luy chan doan quay
+static float s_gyroSignRt = 1.0f;
+static float s_accGyro = 0.0f, s_accEnc = 0.0f;       // rad, tich luy tu lan drive_probe_reset()
+static float s_cmdL = 0.0f, s_cmdR = 0.0f;            // lenh banh gan nhat (de biet xe dang dung yen)
+static float s_stillSec = 0.0f;                       // thoi gian xe dung yen lien tuc (s)
+
 static bool mpu_read_gz(float *dps) {
     Wire.beginTransmission(MPU_ADDR);
     Wire.write(0x47);                       // GYRO_ZOUT_H
     if (Wire.endTransmission(false) != 0) return false;
     if (Wire.requestFrom((uint8_t)MPU_ADDR, (size_t)2) != 2) return false;
     int16_t raw = (int16_t)((Wire.read() << 8) | Wire.read());
-    *dps = (raw / 65.5f) * MPU_GYRO_Z_SIGN; // +-500 dps
+    *dps = raw / 65.5f;                     // +-500 dps (dau do GYRO_SIGN xu ly mot lan duy nhat o drive_update)
     return true;
 }
 
@@ -71,10 +77,18 @@ static void gyro_init(void) {
     Wire.beginTransmission(MPU_ADDR); Wire.write(0x1A); Wire.write(0x03); Wire.endTransmission(); // DLPF 44Hz
     delay(100);
     // Hieu chinh offset luc dung yen
-    float sum = 0, v; int n = 0;
-    for (int i = 0; i < 300; i++) { if (mpu_read_gz(&v)) { sum += v; n++; } delay(3); }
+    float mean = 0.0f, spread = 99.0f;
+    int n = 0;
+    for (int attempt = 0; attempt < 3 && spread > 1.5f; attempt++) {   // giu xe dung yen; lap lai neu bi rung
+        float sum = 0, sum2 = 0, v; n = 0;
+        for (int i = 0; i < 300; i++) { if (mpu_read_gz(&v)) { sum += v; sum2 += v * v; n++; } delay(3); }
+        if (n < 100) continue;
+        mean = sum / n;
+        spread = sqrtf(fmaxf(0.0f, sum2 / n - mean * mean));
+        if (spread > 1.5f) Serial.printf("[IMU] hieu chinh bi rung (std=%.2f dps), thu lai\n", spread);
+    }
     if (n < 100) { Serial.println("[IMU] doc loi -> dung encoder"); return; }
-    s_gyroBias = sum / n;
+    s_gyroBias = mean;
     s_gyroOk = true;
     Serial.printf("[IMU] OK, bias=%.3f dps (mount_offset=%.2f rad)\n", s_gyroBias, (double)MPU_MOUNT_YAW_OFFSET_RAD);
 #endif
@@ -122,6 +136,7 @@ static void motor_write(int pin1, int ch1, int pin2, int ch2, float cmd, bool in
 }
 
 void drive_set(float left, float right) {
+    s_cmdL = left; s_cmdR = right;
     float a = MOTOR_A_IS_LEFT ? left : right;
     float b = MOTOR_A_IS_LEFT ? right : left;
     motor_write(PIN_A_IN1, 0, PIN_A_IN2, 1, a, MOTOR_A_INVERT);
@@ -153,6 +168,7 @@ void drive_update(void) {
     noInterrupts();
     int32_t ta = s_ticksA, tb = s_ticksB;
     interrupts();
+    const bool ticksMoved = (ta != lastA) || (tb != lastB);
     const float mm_per_tick = (2.0f * (float)M_PI * WHEEL_RADIUS_MM) / ENC_TICKS_PER_REV;
     float dA = (ta - lastA) * mm_per_tick * (ENC_A_INVERT ? -1.0f : 1.0f);
     float dB = (tb - lastB) * mm_per_tick * (ENC_B_INVERT ? -1.0f : 1.0f);
@@ -162,14 +178,26 @@ void drive_update(void) {
 
     float ds = 0.5f * (dL + dR);
     float dth_enc = (dL - dR) / WHEEL_BASE_MM;      // khung y xuong: trai nhanh hon -> xoay cung chieu kim dong ho (+)
+    s_accEnc += dth_enc;
     float dth = dth_enc;
+
+    // Xe dung yen: lenh banh = 0 va encoder khong nhay xung
+    const bool stationary = (fabsf(s_cmdL) < 0.5f && fabsf(s_cmdR) < 0.5f && !ticksMoved);
+    if (dt > 0.0f && dt < 0.1f) s_stillSec = stationary ? (s_stillSec + dt) : 0.0f;
 #if USE_GYRO
     if (s_gyroOk && dt > 0.0f && dt < 0.1f) {
         float gz;
         if (mpu_read_gz(&gz)) {
             s_gyroReadFailures = 0;
-            // gz>0 = nguoc chieu kim dong ho (truc Z len); khung y xuong -> doi dau qua GYRO_SIGN
-            float dth_gyro = GYRO_SIGN * (gz - s_gyroBias) * (float)M_PI / 180.0f * dt;
+            // Tu theo doi bias khi xe dung yen >0.4s (chong troi goc khi xe dang dung im)
+            if (s_stillSec > 0.4f && fabsf(gz - s_gyroBias) < 6.0f) {
+                s_gyroBias += 0.02f * (gz - s_gyroBias);
+            }
+            float rate = gz - s_gyroBias;
+            if (fabsf(rate) < 0.12f) rate = 0.0f;                           // vung chet chong troi nho
+            // gz>0 = nguoc chieu kim dong ho (truc Z len); khung y xuong -> GYRO_SIGN (-1) va dau chay-thuc s_gyroSignRt
+            float dth_gyro = GYRO_SIGN * s_gyroSignRt * rate * (float)M_PI / 180.0f * dt;
+            s_accGyro += dth_gyro;
             dth = GYRO_WEIGHT * dth_gyro + (1.0f - GYRO_WEIGHT) * dth_enc;
         } else if (++s_gyroReadFailures >= GYRO_READ_FAILURE_LIMIT) {
             s_gyroOk = false;
@@ -192,3 +220,19 @@ void drive_encoder_get_ticks(int32_t *ticksA, int32_t *ticksB) {
     if (ticksB) *ticksB = s_ticksB;
     interrupts();
 }
+
+// ---------- Chan doan chieu quay (gyro so voi encoder) ----------
+void drive_probe_reset(void) { s_accGyro = 0.0f; s_accEnc = 0.0f; }
+void drive_probe_get(float *gyro_rad, float *enc_rad) {
+    if (gyro_rad) *gyro_rad = s_accGyro;
+    if (enc_rad) *enc_rad = s_accEnc;
+}
+// Gyro bi nguoc dau: dao dau chay-thuc va sua lai goc da tich luy sai (phan gyro chiem GYRO_WEIGHT)
+void drive_flip_gyro_sign(void) {
+    s_mpuRawYaw = wrap_angle_rad(s_mpuRawYaw - 2.0f * GYRO_WEIGHT * s_accGyro);
+    s_accGyro = -s_accGyro;
+    s_gyroSignRt = -s_gyroSignRt;
+    g_pose.theta = get_robot_heading_rad();
+}
+float drive_gyro_sign_runtime(void) { return s_gyroSignRt; }
+void drive_disable_gyro(void) { s_gyroOk = false; }

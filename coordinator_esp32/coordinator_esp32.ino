@@ -153,9 +153,9 @@ static void task_robot_status(void *param) {
             uart_pi_send_fault(msg, pkt.robot_id);
         }
 
-        // Chuyen tiep trang thai tuc thoi len Pi 3 cho moi goi hop le (IDLE, MOVING, ARRIVED, ERROR, PONG)
-        uart_pi_send_robot_status(pkt.robot_id, state_str, pos,
-                                  pkt.battery_pct, pkt.rssi_dbm);
+        // Chuyen tiep trang thai + POSE day du (x_mm,y_mm,yaw_rad,tick_A,tick_B,move_id,wp_index) len Pi 3
+        // cho moi goi hop le (IDLE, MOVING telemetry 150 ms, ARRIVED, ERROR, PONG)
+        uart_pi_send_robot_status_pose(ri, state_str, pos);
     }
 }
 

@@ -1,11 +1,12 @@
 """USB Serial transport from Raspberry Pi to the ESP32 Coordinator (UART0 / CH340)."""
 
 import json
+import logging
 import math
 import time
 from dataclasses import dataclass, field
 from time import monotonic
-from typing import Any, Callable, Dict, List, Optional, Union
+from typing import Any, Callable, Dict, List, Optional, Tuple, Union
 
 from .board_planner import MotionPath
 from .coordinator_protocol import (
@@ -18,6 +19,34 @@ from .coordinator_protocol import (
     waypoint_message,
 )
 
+log = logging.getLogger(__name__)
+
+# Ngưỡng giám sát thời gian thực khi xe đang di chuyển (In-transit monitoring)
+MOVING_WATCHDOG_TIMEOUT_S = 1.2       # 1200 ms không thấy gói moving / ack -> cảnh báo
+SEGMENT_DEVIATION_WARN_MM = 85.0      # Lệch khỏi đoạn thẳng nối 2 waypoint > 85 mm -> cảnh báo
+SEGMENT_DEVIATION_ABORT_MM = 145.0    # Lệch vượt ngưỡng nguy hiểm > 145 mm -> dừng khẩn cấp
+
+
+def point_to_segment_distance_mm(
+    px: float,
+    py: float,
+    ax: float,
+    ay: float,
+    bx: float,
+    by: float,
+) -> float:
+    """Khoảng cách Euclid ngắn nhất từ điểm (px, py) tới đoạn thẳng nối (ax, ay) -> (bx, by)."""
+    vx = bx - ax
+    vy = by - ay
+    seg_len_sq = vx * vx + vy * vy
+    if seg_len_sq <= 1e-6:
+        return math.hypot(px - ax, py - ay)
+    t = ((px - ax) * vx + (py - ay) * vy) / seg_len_sq
+    t = max(0.0, min(1.0, t))
+    proj_x = ax + t * vx
+    proj_y = ay + t * vy
+    return math.hypot(px - proj_x, py - proj_y)
+
 
 @dataclass
 class SerialCoordinatorTransport:
@@ -27,6 +56,13 @@ class SerialCoordinatorTransport:
     sequence: int = 0
     on_event: Optional[Callable[[Dict[str, Any]], None]] = None
     on_packet: Optional[Callable[[Dict[str, Any]], None]] = None
+    on_waypoint_ack: Optional[
+        Callable[[int, int, int, Tuple[float, float, float], Dict[str, Any]], Dict[str, Any]]
+    ] = None
+    camera_pose_provider: Optional[Callable[[int], Optional[Dict[str, Any]]]] = None
+    moving_watchdog_s: float = MOVING_WATCHDOG_TIMEOUT_S
+    deviation_warn_mm: float = SEGMENT_DEVIATION_WARN_MM
+    deviation_abort_mm: float = SEGMENT_DEVIATION_ABORT_MM
     last_roster: Dict[str, Any] = field(
         default_factory=lambda: {
             "active_peers": 0,
@@ -69,9 +105,27 @@ class SerialCoordinatorTransport:
         self._emit_packet_trace("TX", packet)
         self.serial_port.write(packet)
 
+    @staticmethod
+    def _normalize_pose_fields(payload: Dict[str, Any]) -> Dict[str, Any]:
+        """Chuẩn hóa đầy đủ các trường pose từ gói robot_status / ack của Coordinator."""
+        out = dict(payload)
+        if "x_mm" in out and out["x_mm"] is not None:
+            out["x_mm"] = float(out["x_mm"])
+        if "y_mm" in out and out["y_mm"] is not None:
+            out["y_mm"] = float(out["y_mm"])
+        if "yaw_rad" in out and out["yaw_rad"] is not None:
+            out["yaw_rad"] = float(out["yaw_rad"])
+            out.setdefault("heading_rad", out["yaw_rad"])
+            out.setdefault("heading_mrad", int(round(out["yaw_rad"] * 1000.0)))
+        if "tick_A" in out and out["tick_A"] is not None:
+            out["tick_A"] = int(out["tick_A"])
+        if "tick_B" in out and out["tick_B"] is not None:
+            out["tick_B"] = int(out["tick_B"])
+        return out
+
     def _handle_async_message(self, message: Envelope) -> None:
-        """Xu ly cac goi tin phan hoi nguoc tu Xe -> Coordinator -> Pi 3 (robot_status, system_info, fault)."""
-        payload = dict(message.payload)
+        """Xử lý các gói tin phản hồi ngược từ Xe -> Coordinator -> Pi 3 (robot_status, system_info, fault)."""
+        payload = self._normalize_pose_fields(dict(message.payload))
         if message.message_type == "robot_status":
             rid = int(payload.get("robot_id", 0))
             if 1 <= rid <= 6:
@@ -117,10 +171,95 @@ class SerialCoordinatorTransport:
                 "missing_ids": missing_ids,
             }
 
-    def _wait_for_ack_envelope(self, sequence: int) -> Optional[Envelope]:
-        deadline = monotonic() + self.ack_timeout_s
+    def _emit_monitor_warning(self, robot_id: int, reason: str, **extra: Any) -> None:
+        log.warning("[IN-TRANSIT] Robot %d: %s %s", robot_id, reason, extra or "")
+        if callable(self.on_event):
+            self.on_event(
+                {
+                    "type": "transit_warning",
+                    "robot_id": robot_id,
+                    "message": reason,
+                    **extra,
+                }
+            )
+
+    def _wait_for_ack_envelope(
+        self,
+        sequence: int,
+        monitored_robot_id: Optional[int] = None,
+        segment: Optional[Tuple[float, float, float, float]] = None,
+    ) -> Optional[Envelope]:
+        now = monotonic()
+        deadline = now + self.ack_timeout_s
+        last_activity = now
+        watchdog_warned = False
+        deviation_warned = False
+        last_cam_check = 0.0
+
         while monotonic() < deadline:
             line = self.serial_port.readline()
+            curr = monotonic()
+
+            # Giám sát in-transit nếu đang theo dõi 1 xe đang chạy tới waypoint (index > 0)
+            if monitored_robot_id is not None and segment is not None:
+                if (
+                    self.moving_watchdog_s > 0
+                    and (curr - last_activity) > self.moving_watchdog_s
+                    and not watchdog_warned
+                ):
+                    watchdog_warned = True
+                    self._emit_monitor_warning(
+                        monitored_robot_id,
+                        f"moving_telemetry_timeout>{int(self.moving_watchdog_s * 1000)}ms",
+                        silence_ms=int((curr - last_activity) * 1000),
+                    )
+
+                if callable(self.camera_pose_provider) and (curr - last_cam_check) >= 0.12:
+                    last_cam_check = curr
+                    cam_pose = self.camera_pose_provider(monitored_robot_id)
+                    if isinstance(cam_pose, dict) and not bool(cam_pose.get("stale", False)):
+                        cx = cam_pose.get("x_mm")
+                        cy = cam_pose.get("y_mm")
+                        if cx is not None and cy is not None:
+                            dev_mm = point_to_segment_distance_mm(
+                                float(cx),
+                                float(cy),
+                                segment[0],
+                                segment[1],
+                                segment[2],
+                                segment[3],
+                            )
+                            if dev_mm > self.deviation_abort_mm:
+                                self._emit_monitor_warning(
+                                    monitored_robot_id,
+                                    f"critical_corridor_deviation_{dev_mm:.1f}mm",
+                                    deviation_mm=round(dev_mm, 1),
+                                    x_mm=round(float(cx), 1),
+                                    y_mm=round(float(cy), 1),
+                                )
+                                self.emergency_stop()
+                                return Envelope(
+                                    version=1,
+                                    sequence=sequence,
+                                    message_type="ack",
+                                    payload={
+                                        "status": "corridor_deviation_abort",
+                                        "robot_id": monitored_robot_id,
+                                        "deviation_mm": round(dev_mm, 1),
+                                        "x_mm": float(cx),
+                                        "y_mm": float(cy),
+                                    },
+                                )
+                            if dev_mm > self.deviation_warn_mm and not deviation_warned:
+                                deviation_warned = True
+                                self._emit_monitor_warning(
+                                    monitored_robot_id,
+                                    f"corridor_deviation_{dev_mm:.1f}mm",
+                                    deviation_mm=round(dev_mm, 1),
+                                    x_mm=round(float(cx), 1),
+                                    y_mm=round(float(cy), 1),
+                                )
+
             if not line:
                 continue
             try:
@@ -138,12 +277,21 @@ class SerialCoordinatorTransport:
                 },
             )
             if message.message_type != "ack":
+                if (
+                    monitored_robot_id is not None
+                    and message.message_type == "robot_status"
+                    and int(message.payload.get("robot_id", 0)) == monitored_robot_id
+                ):
+                    last_activity = monotonic()
+                    watchdog_warned = False
                 self._handle_async_message(message)
                 continue
             if message.sequence != sequence:
                 continue
-            self._update_roster_from_ack(message.payload)
-            return message
+            last_activity = monotonic()
+            norm_payload = self._normalize_pose_fields(dict(message.payload))
+            self._update_roster_from_ack(norm_payload)
+            return Envelope(message.version, message.sequence, message.message_type, norm_payload)
         return None
 
     def _wait_for_ack(self, sequence: int) -> bool:
@@ -152,19 +300,108 @@ class SerialCoordinatorTransport:
             return False
         return envelope.payload.get("status") in ("completed", "reached")
 
-    def execute(self, robot_id: int, path: MotionPath, move_id: int = 0) -> dict:
-        """Send each waypoint in the path and wait for ACK before advancing.
+    def send_single_waypoint(
+        self,
+        robot_id: int,
+        move_id: int,
+        waypoint_index: int,
+        waypoint_count: int,
+        x_mm: float,
+        y_mm: float,
+        heading_mrad: int,
+        speed: Optional[int] = None,
+        segment: Optional[Tuple[float, float, float, float]] = None,
+    ) -> Dict[str, Any]:
+        """Gửi 1 gói waypoint đơn lẻ và trả về kết quả kèm toàn bộ payload ACK (x_mm, y_mm, yaw_rad...)."""
+        sequence = self._next_sequence()
+        packet = waypoint_message(
+            sequence=sequence,
+            robot_id=robot_id,
+            move_id=move_id % 256,
+            waypoint_index=waypoint_index,
+            waypoint_count=waypoint_count,
+            x_mm=round(x_mm),
+            y_mm=round(y_mm),
+            heading_mrad=heading_mrad,
+            speed=self.speed if speed is None else speed,
+        )
+        try:
+            self._write_packet(packet)
+        except Exception as error:
+            return {"status": "write_error", "error": str(error), "waypoint_index": waypoint_index}
 
-        ``move_id`` uniquely identifies this logical game move and is embedded
-        in every waypoint packet so the ESP32 Coordinator can correlate them.
+        monitored_rid = robot_id if waypoint_index > 0 else None
+        envelope = self._wait_for_ack_envelope(sequence, monitored_robot_id=monitored_rid, segment=segment)
+        if envelope is None:
+            return {"status": "timeout", "sequence": sequence, "waypoint_index": waypoint_index}
+        ack_status = str(envelope.payload.get("status", "error"))
+        return {
+            "status": ack_status,
+            "sequence": sequence,
+            "waypoint_index": waypoint_index,
+            "ack": dict(envelope.payload),
+        }
+
+    def execute_micro_correction(
+        self,
+        robot_id: int,
+        start_x_mm: float,
+        start_y_mm: float,
+        start_heading_mrad: int,
+        target_x_mm: float,
+        target_y_mm: float,
+        move_id: int,
+    ) -> Dict[str, Any]:
+        """Thực hiện 1 cặp micro-waypoint bù sai số khép kín:
+        - wp_index = 0 (count = 2): đồng bộ lại tọa độ & góc hướng thật từ Camera ArUco cho xe.
+        - wp_index = 1 (count = 2): điều khiển xe tiến nốt đoạn thiếu về đúng tâm (target_x_mm, target_y_mm).
         """
+        dx = float(target_x_mm) - float(start_x_mm)
+        dy = float(target_y_mm) - float(start_y_mm)
+        target_heading_mrad = (
+            int(round(math.atan2(dy, dx) * 1000.0)) if math.hypot(dx, dy) > 1e-6 else int(start_heading_mrad)
+        )
+
+        res0 = self.send_single_waypoint(
+            robot_id=robot_id,
+            move_id=move_id,
+            waypoint_index=0,
+            waypoint_count=2,
+            x_mm=start_x_mm,
+            y_mm=start_y_mm,
+            heading_mrad=start_heading_mrad,
+        )
+        if res0.get("status") not in ("reached", "completed"):
+            return {"status": res0.get("status", "error"), "step": 0, "ack": res0.get("ack", {})}
+
+        res1 = self.send_single_waypoint(
+            robot_id=robot_id,
+            move_id=move_id,
+            waypoint_index=1,
+            waypoint_count=2,
+            x_mm=target_x_mm,
+            y_mm=target_y_mm,
+            heading_mrad=target_heading_mrad,
+            segment=(start_x_mm, start_y_mm, target_x_mm, target_y_mm),
+        )
+        return {
+            "status": res1.get("status", "error"),
+            "step": 1,
+            "ack": res1.get("ack", {}),
+        }
+
+    def execute(self, robot_id: int, path: MotionPath, move_id: int = 0) -> dict:
+        """Send each waypoint in the path, monitor in-transit pose, and verify closed-loop after each waypoint."""
+        last_ack_payload: Dict[str, Any] = {}
+        verifications: List[Dict[str, Any]] = []
+
         for index, waypoint in enumerate(path.waypoints):
-            sequence = self._next_sequence()
-            # Ensure heading_mrad reflects the exact segment atan2(dy, dx) * 1000
+            segment: Optional[Tuple[float, float, float, float]] = None
             if index > 0:
                 prev_wp = path.waypoints[index - 1]
                 dx = float(waypoint[0]) - float(prev_wp[0])
                 dy = float(waypoint[1]) - float(prev_wp[1])
+                segment = (float(prev_wp[0]), float(prev_wp[1]), float(waypoint[0]), float(waypoint[1]))
                 if math.hypot(dx, dy) > 1e-6:
                     heading_mrad = int(round(math.atan2(dy, dx) * 1000))
                 else:
@@ -172,24 +409,53 @@ class SerialCoordinatorTransport:
             else:
                 heading_mrad = int(round(float(waypoint[2]) * 1000))
 
-            packet = waypoint_message(
-                sequence=sequence,
+            step_res = self.send_single_waypoint(
                 robot_id=robot_id,
                 move_id=move_id,
                 waypoint_index=index,
                 waypoint_count=len(path.waypoints),
-                x_mm=round(waypoint[0]),
-                y_mm=round(waypoint[1]),
+                x_mm=float(waypoint[0]),
+                y_mm=float(waypoint[1]),
                 heading_mrad=heading_mrad,
-                speed=self.speed,
+                segment=segment,
             )
-            try:
-                self._write_packet(packet)
-            except Exception as error:
-                return {"status": "write_error", "error": str(error), "waypoint_index": index}
-            if not self._wait_for_ack(sequence):
-                return {"status": "timeout", "sequence": sequence, "waypoint_index": index}
-        return {"status": "completed"}
+            ack_status = step_res.get("status")
+            if ack_status not in ("completed", "reached"):
+                return {
+                    "status": ack_status or "error",
+                    "sequence": step_res.get("sequence"),
+                    "waypoint_index": index,
+                    "ack": step_res.get("ack", {}),
+                }
+
+            last_ack_payload = dict(step_res.get("ack", {}))
+
+            # Closed-loop post-waypoint verification hook (bỏ qua wp_index == 0 vì wp 0 chỉ đồng bộ gốc tọa độ)
+            if index > 0 and callable(self.on_waypoint_ack):
+                verify_res = self.on_waypoint_ack(
+                    robot_id,
+                    index,
+                    len(path.waypoints),
+                    (float(waypoint[0]), float(waypoint[1]), heading_mrad / 1000.0),
+                    last_ack_payload,
+                )
+                if isinstance(verify_res, dict):
+                    verifications.append(verify_res)
+                    if not verify_res.get("ok", True):
+                        return {
+                            "status": str(verify_res.get("reason", "VERIFICATION_FAILED")),
+                            "waypoint_index": index,
+                            "verification": verify_res,
+                            "ack": last_ack_payload,
+                        }
+                    if isinstance(verify_res.get("ack"), dict):
+                        last_ack_payload = dict(verify_res["ack"])
+
+        return {
+            "status": "completed",
+            "ack": last_ack_payload,
+            "verifications": verifications,
+        }
 
     def set_led(self, robot_id: int, r: int, g: int, b: int, brightness: int = 200) -> bool:
         """Dat mau 5 LED tren xe: Pi -> Coordinator (set_led) -> ESP-NOW ROBOT_CMD_SET_LED."""

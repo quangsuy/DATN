@@ -69,29 +69,52 @@ export const RobotStatusCard: React.FC<RobotStatusCardProps> = ({ robot, isActiv
       </div>
 
       {/* Metrics Grid — vị trí + 5 LED dots */}
-      <div className="grid grid-cols-2 gap-2 text-xs font-mono mb-3">
+      <div className="grid grid-cols-2 gap-2 text-xs font-mono mb-2">
         {/* Current Node */}
         <div className="bg-slate-950/60 rounded-xl p-2 border border-slate-800/80">
           <span className="text-slate-400 text-[10px] block">Vị trí hiện tại:</span>
           <span className="font-bold text-emerald-400 text-sm">{nodeLabel}</span>
+          {typeof robot.xMm === 'number' && typeof robot.yMm === 'number' && (
+            <span className="text-[10px] text-slate-400 block mt-0.5">
+              ({Math.round(robot.xMm)}, {Math.round(robot.yMm)}) mm
+              {typeof robot.yawRad === 'number' ? ` • ${robot.yawRad.toFixed(2)}r` : ''}
+            </span>
+          )}
         </div>
 
-        {/* 5 LED dots preview */}
-        <div className="bg-slate-950/60 rounded-xl p-2 border border-slate-800/80">
-          <span className="text-slate-400 text-[10px] block">LED xe (×5):</span>
-          <div className="flex items-center gap-1 mt-1">
-            {[...Array(5)].map((_, i) => (
-              <div
-                key={i}
-                className="w-3 h-3 rounded-full"
-                style={{
-                  backgroundColor: colorHex,
-                  boxShadow: `0 0 4px ${colorHex}`,
-                  opacity: 0.85 + i * 0.03,
-                }}
-              />
-            ))}
+        {/* 5 LED dots preview + Verification badge */}
+        <div className="bg-slate-950/60 rounded-xl p-2 border border-slate-800/80 flex flex-col justify-between">
+          <div>
+            <span className="text-slate-400 text-[10px] block">LED xe (×5):</span>
+            <div className="flex items-center gap-1 mt-1">
+              {[...Array(5)].map((_, i) => (
+                <div
+                  key={i}
+                  className="w-3 h-3 rounded-full"
+                  style={{
+                    backgroundColor: colorHex,
+                    boxShadow: `0 0 4px ${colorHex}`,
+                    opacity: 0.85 + i * 0.03,
+                  }}
+                />
+              ))}
+            </div>
           </div>
+          {robot.lastVerifyStatus && (
+            <span
+              className={`mt-1.5 inline-block text-center px-1.5 py-0.5 rounded text-[9px] font-bold border ${
+                robot.lastVerifyStatus === 'CAMERA+ODOM OK'
+                  ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                  : robot.lastVerifyStatus === 'ODOM ONLY'
+                  ? 'bg-sky-500/20 text-sky-300 border-sky-500/40'
+                  : robot.lastVerifyStatus === 'CORRECTING'
+                  ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                  : 'bg-rose-500/25 text-rose-300 border-rose-500/50'
+              }`}
+            >
+              {robot.lastVerifyStatus}
+            </span>
+          )}
         </div>
       </div>
 

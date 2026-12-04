@@ -26,3 +26,9 @@ bool drive_gyro_ok(void);
 float wrap_angle_rad(float angle);
 float drive_wrap_pi(float a);
 float get_robot_heading_rad(void);
+// Chan doan chieu quay: so sanh goc quay do gyro va do encoder trong luc xe xoay tai cho
+void drive_probe_reset(void);
+void drive_probe_get(float *gyro_rad, float *enc_rad);
+void drive_flip_gyro_sign(void);
+float drive_gyro_sign_runtime(void);
+void drive_disable_gyro(void);

@@ -14,4 +14,6 @@ bool comms_poll(RxFrame *out);
 // Xoa het lenh dang cho (dung khi dung khan cap)
 void comms_flush(void);
 bool comms_send_status(uint8_t status, uint8_t move_id, uint8_t wp_index, uint8_t error_code);
+// Gui goi MOVING telemetry best-effort (khong dua vao hang doi retry, khong chan vong lap 200Hz)
+bool comms_send_moving_best_effort(uint8_t move_id, uint8_t wp_index, uint8_t error_code);
 void comms_service(void);

@@ -65,7 +65,7 @@ static void handle_waypoint(const WaypointCmd *wp) {
         snprintf(msg, sizeof(msg), "robot_%d_waypoint_%d_error_code_%u",
                  rid, wp->wp_index, (unsigned)err_code);
         uart_pi_send_fault(msg, rid);
-        uart_pi_send_ack(wp->seq, "error");
+        uart_pi_send_ack_pose(wp->seq, "error", ri);   // kem pose + error_code de Pi chan doan
         COORD_DEBUG_LOG("[CMD] ERROR robot %d wp %d code=%u\n", rid, wp->wp_index, (unsigned)err_code);
         return;
     }
@@ -74,16 +74,15 @@ static void handle_waypoint(const WaypointCmd *wp) {
         // Robot acknowledged; determine status string
         bool is_last = (wp->wp_index == wp->wp_count - 1);
         const char *ack_status = is_last ? ACK_COMPLETED : ACK_REACHED;
-        uart_pi_send_ack(wp->seq, ack_status);
-
-        // Also push robot_status event for Dashboard
         RobotInfo *ri = robot_registry_get(rid);
+        // ACK kem pose cuoi (x_mm,y_mm,yaw_rad,tick_A,tick_B,move_id,wp_index) dong bo voi luc xac nhan waypoint
+        uart_pi_send_ack_pose(wp->seq, ack_status, ri);
+
+        // Also push robot_status event for Dashboard (kem pose)
         if (ri) {
             char pos[8];
             snprintf(pos, sizeof(pos), "%d", ri->last_wp_index);
-            uart_pi_send_robot_status(rid,
-                is_last ? "arrived" : "moving",
-                pos, ri->battery_pct, ri->rssi_dbm);
+            uart_pi_send_robot_status_pose(ri, is_last ? "arrived" : "moving", pos);
         }
     } else {
         // Timeout -> mark robot offline if unreachable

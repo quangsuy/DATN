@@ -62,13 +62,42 @@ export type WSServerEvent =
       robot_id: number;
       status: RobotStatusType;
       position: string;
+      move_id?: number;
+      wp_index?: number;
       battery?: number;
       rssi_dbm?: number;
       speed_pwm?: number;
       x_mm?: number;
       y_mm?: number;
+      yaw_rad?: number;
       heading_rad?: number;
       heading_mrad?: number;
+      tick_A?: number;
+      tick_B?: number;
+    }
+  | {
+      type: 'waypoint_verified';
+      robot_id: number;
+      wp_index: number;
+      wp_count: number;
+      status: 'CAMERA+ODOM OK' | 'ODOM ONLY' | 'CORRECTING' | 'VERIFY FAILED';
+      verified_by: 'camera+odom' | 'odom_only' | 'correcting' | 'failed';
+      corrected?: boolean;
+      target_x_mm: number;
+      target_y_mm: number;
+      x_mm?: number | null;
+      y_mm?: number | null;
+      cam_error_mm?: number | null;
+      odom_error_mm?: number | null;
+    }
+  | {
+      type: 'transit_warning';
+      robot_id: number;
+      message: string;
+      deviation_mm?: number;
+      silence_ms?: number;
+      x_mm?: number;
+      y_mm?: number;
     }
   | {
       type: 'move_complete';

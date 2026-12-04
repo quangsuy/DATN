@@ -50,6 +50,13 @@ void uart_pi_write_response(const PiResponse *resp);
 // Build and enqueue an ACK response for a given sequence number.
 void uart_pi_send_ack(uint16_t seq, const char *status_str);
 
+// Build and enqueue an ACK kem day du pose xe (x_mm,y_mm,yaw_rad,tick_A,tick_B,move_id,wp_index,...).
+// Dung cho REACHED/ARRIVED (status "reached"/"completed") va ERROR (status "error" + error_code).
+void uart_pi_send_ack_pose(uint16_t seq, const char *status_str, const RobotInfo *ri);
+
+// Build and enqueue a robot_status kem pose day du (cho ca MOVING telemetry dinh ky).
+void uart_pi_send_robot_status_pose(const RobotInfo *ri, const char *status_str, const char *position);
+
 // Build and enqueue an ACK response containing full roster details (online_ids & missing_ids).
 void uart_pi_send_ping_ack(uint16_t seq, const char *status_str,
                            uint8_t target_robot_id, const RosterSummary *roster);

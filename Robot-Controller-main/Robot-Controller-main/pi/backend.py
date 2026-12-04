@@ -7,6 +7,7 @@ is injected so simulation can be tested without a camera, serial port, or robot.
 from collections import deque
 from dataclasses import dataclass, field
 import math
+import time
 from time import monotonic
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple, Union
 
@@ -61,6 +62,10 @@ DEFAULT_BAYS_MM: Dict[int, PointMm] = {
 }
 
 MOTION_SPEED_MM_S = 150.0
+ODOM_VERIFY_TOL_MM = 35.0
+CAMERA_VERIFY_TOL_MM = 40.0
+CAMERA_SETTLE_WAIT_S = 0.15
+CAMERA_FRESH_MAX_AGE_S = 0.5
 
 
 @dataclass
@@ -76,6 +81,8 @@ class RobotRuntime:
     x_mm: float = 0.0
     y_mm: float = 0.0
     heading_rad: float = 0.0
+    tick_a: Optional[int] = None
+    tick_b: Optional[int] = None
     led_color: Optional[str] = None
 
     def __post_init__(self) -> None:
@@ -120,6 +127,7 @@ class MorrisBackend:
     team_colors: Dict[int, str] = field(default_factory=lambda: {1: "#00ffff", 2: "#f97316"})
     last_error: Optional[str] = None
     physical_position_valid: bool = True
+    verify_settle_wait_s: float = CAMERA_SETTLE_WAIT_S
     experience: ExperienceMemory = field(default_factory=lambda: DEFAULT_EXPERIENCE)
     match_history: List[Tuple[Board, int, Optional[int], int]] = field(default_factory=list)
 
@@ -145,6 +153,322 @@ class MorrisBackend:
             transport_obj.on_packet = self._on_coordinator_packet
         if hasattr(transport_obj, "on_event") and getattr(transport_obj, "on_event", None) is None:
             transport_obj.on_event = self._on_coordinator_async_event
+        if hasattr(transport_obj, "on_waypoint_ack"):
+            transport_obj.on_waypoint_ack = self._verify_waypoint_closed_loop
+        if hasattr(transport_obj, "camera_pose_provider"):
+            transport_obj.camera_pose_provider = self._fresh_camera_pose_for_robot
+
+    def _fresh_camera_pose_for_robot(self, robot_id: int) -> Optional[Dict[str, Any]]:
+        """Lấy dữ liệu Camera ArUco tươi (đã bù chiều cao 60mm, tuyệt đối bỏ qua HOLD_TTL_S stale)."""
+        cam = self.camera
+        if cam is None:
+            return None
+        if hasattr(cam, "get_fresh_robot_pose"):
+            fresh = cam.get_fresh_robot_pose(robot_id, max_age_s=CAMERA_FRESH_MAX_AGE_S)
+            return dict(fresh) if isinstance(fresh, dict) else None
+        if hasattr(cam, "status"):
+            st = dict(cam.status())
+            if not bool(st.get("calibrated", False)):
+                return None
+            poses = st.get("robot_poses") or {}
+            p = poses.get(str(robot_id)) or poses.get(robot_id)
+            if isinstance(p, dict) and not bool(p.get("stale", False)):
+                last_seen = p.get("last_seen")
+                if last_seen is not None and (monotonic() - float(last_seen)) > CAMERA_FRESH_MAX_AGE_S:
+                    return None
+                if p.get("x_mm") is not None and p.get("y_mm") is not None:
+                    return dict(p)
+        return None
+
+    def _verify_waypoint_closed_loop(
+        self,
+        robot_id: int,
+        waypoint_index: int,
+        waypoint_count: int,
+        target_pose: Tuple[float, float, float],
+        ack_payload: Dict[str, Any],
+    ) -> Dict[str, Any]:
+        """Xác minh khép kín 2 bước (Odometry + Camera ArUco tươi) ngay sau mỗi waypoint (index > 0).
+
+        - Bước 1 (Odometry): So sánh (x_mm, y_mm) từ gói ACK 28-byte với (target_x, target_y) (ngưỡng ±35 mm).
+        - Bước 2 (Camera ArUco): Chờ ~150 ms lấy frame mới nhất không stale (đã bù 60 mm):
+          + Nếu sai số Camera <= 40 mm -> verified_by = "camera+odom".
+          + Nếu thẻ bị khuất tạm thời nhưng Odometry <= 35 mm -> verified_by = "odom_only".
+          + Nếu Camera đo lệch > 40 mm -> kích hoạt tối đa 1 lần micro-waypoint bù sai số (wp_index = 0 đồng bộ
+            pose/heading thật từ Camera + wp_index = 1 tiến nốt về đích). Nếu vẫn lệch > 40 mm -> VERIFICATION_FAILED.
+        """
+        target_x, target_y, target_heading = float(target_pose[0]), float(target_pose[1]), float(target_pose[2])
+        robot = self.robots.get(robot_id)
+
+        # Cập nhật pose odometry từ gói ACK (nếu có)
+        odom_x = ack_payload.get("x_mm")
+        odom_y = ack_payload.get("y_mm")
+        odom_yaw = ack_payload.get("yaw_rad")
+        odom_err_mm: Optional[float] = None
+        odom_ok = True
+        if odom_x is not None and odom_y is not None:
+            odom_err_mm = math.hypot(float(odom_x) - target_x, float(odom_y) - target_y)
+            odom_ok = odom_err_mm <= ODOM_VERIFY_TOL_MM
+            if robot is not None:
+                robot.x_mm = float(odom_x)
+                robot.y_mm = float(odom_y)
+                if odom_yaw is not None:
+                    robot.heading_rad = float(odom_yaw)
+                if ack_payload.get("tick_A") is not None:
+                    robot.tick_a = int(ack_payload["tick_A"])
+                if ack_payload.get("tick_B") is not None:
+                    robot.tick_b = int(ack_payload["tick_B"])
+
+        # Bước 2: Chờ ~150ms để camera cập nhật frame mới sau khi xe vừa phanh dừng (chỉ chờ khi có camera)
+        cam_pose: Optional[Dict[str, Any]] = None
+        if self.camera is not None:
+            if self.verify_settle_wait_s > 0:
+                time.sleep(self.verify_settle_wait_s)
+            cam_pose = self._fresh_camera_pose_for_robot(robot_id)
+
+        if cam_pose is not None:
+            cam_x = float(cam_pose["x_mm"])
+            cam_y = float(cam_pose["y_mm"])
+            cam_heading_rad = (
+                float(cam_pose["heading_rad"])
+                if cam_pose.get("heading_rad") is not None
+                else (float(odom_yaw) if odom_yaw is not None else target_heading)
+            )
+            cam_err_mm = math.hypot(cam_x - target_x, cam_y - target_y)
+            if cam_err_mm <= CAMERA_VERIFY_TOL_MM:
+                if robot is not None:
+                    robot.x_mm = cam_x
+                    robot.y_mm = cam_y
+                    robot.heading_rad = cam_heading_rad
+                self._emit(
+                    "waypoint_verified",
+                    robot_id=robot_id,
+                    wp_index=waypoint_index,
+                    wp_count=waypoint_count,
+                    status="CAMERA+ODOM OK",
+                    verified_by="camera+odom",
+                    target_x_mm=round(target_x, 1),
+                    target_y_mm=round(target_y, 1),
+                    x_mm=round(cam_x, 1),
+                    y_mm=round(cam_y, 1),
+                    cam_error_mm=round(cam_err_mm, 1),
+                    odom_error_mm=round(odom_err_mm, 1) if odom_err_mm is not None else None,
+                )
+                return {
+                    "ok": True,
+                    "verified_by": "camera+odom",
+                    "cam_error_mm": round(cam_err_mm, 1),
+                    "odom_error_mm": round(odom_err_mm, 1) if odom_err_mm is not None else None,
+                    "ack": ack_payload,
+                }
+
+            # Camera đo thấy xe lệch > 40mm -> Thực hiện tối đa 1 lần corrective micro-waypoint
+            self._emit(
+                "waypoint_verified",
+                robot_id=robot_id,
+                wp_index=waypoint_index,
+                wp_count=waypoint_count,
+                status="CORRECTING",
+                verified_by="correcting",
+                target_x_mm=round(target_x, 1),
+                target_y_mm=round(target_y, 1),
+                x_mm=round(cam_x, 1),
+                y_mm=round(cam_y, 1),
+                cam_error_mm=round(cam_err_mm, 1),
+                odom_error_mm=round(odom_err_mm, 1) if odom_err_mm is not None else None,
+            )
+
+            micro_fn = getattr(self.transport, "execute_micro_correction", None)
+            if not callable(micro_fn):
+                self._emit(
+                    "waypoint_verified",
+                    robot_id=robot_id,
+                    wp_index=waypoint_index,
+                    wp_count=waypoint_count,
+                    status="VERIFY FAILED",
+                    verified_by="failed",
+                    target_x_mm=round(target_x, 1),
+                    target_y_mm=round(target_y, 1),
+                    x_mm=round(cam_x, 1),
+                    y_mm=round(cam_y, 1),
+                    cam_error_mm=round(cam_err_mm, 1),
+                )
+                return {
+                    "ok": False,
+                    "reason": "VERIFICATION_FAILED",
+                    "cam_error_mm": round(cam_err_mm, 1),
+                }
+
+            self.move_id += 1
+            corr_res = micro_fn(
+                robot_id=robot_id,
+                start_x_mm=cam_x,
+                start_y_mm=cam_y,
+                start_heading_mrad=int(round(cam_heading_rad * 1000.0)),
+                target_x_mm=target_x,
+                target_y_mm=target_y,
+                move_id=self.move_id,
+            )
+            if corr_res.get("status") not in ("completed", "reached"):
+                self._emit(
+                    "waypoint_verified",
+                    robot_id=robot_id,
+                    wp_index=waypoint_index,
+                    wp_count=waypoint_count,
+                    status="VERIFY FAILED",
+                    verified_by="failed",
+                    target_x_mm=round(target_x, 1),
+                    target_y_mm=round(target_y, 1),
+                    cam_error_mm=round(cam_err_mm, 1),
+                )
+                return {
+                    "ok": False,
+                    "reason": "VERIFICATION_FAILED",
+                    "cam_error_mm": round(cam_err_mm, 1),
+                }
+
+            corr_ack = corr_res.get("ack") if isinstance(corr_res.get("ack"), dict) else ack_payload
+            if self.verify_settle_wait_s > 0:
+                time.sleep(self.verify_settle_wait_s)
+            cam_after = self._fresh_camera_pose_for_robot(robot_id)
+            if cam_after is not None:
+                after_x = float(cam_after["x_mm"])
+                after_y = float(cam_after["y_mm"])
+                after_heading = (
+                    float(cam_after["heading_rad"])
+                    if cam_after.get("heading_rad") is not None
+                    else target_heading
+                )
+                after_err = math.hypot(after_x - target_x, after_y - target_y)
+                if after_err <= CAMERA_VERIFY_TOL_MM:
+                    if robot is not None:
+                        robot.x_mm = after_x
+                        robot.y_mm = after_y
+                        robot.heading_rad = after_heading
+                    self._emit(
+                        "waypoint_verified",
+                        robot_id=robot_id,
+                        wp_index=waypoint_index,
+                        wp_count=waypoint_count,
+                        status="CAMERA+ODOM OK",
+                        verified_by="camera+odom",
+                        corrected=True,
+                        target_x_mm=round(target_x, 1),
+                        target_y_mm=round(target_y, 1),
+                        x_mm=round(after_x, 1),
+                        y_mm=round(after_y, 1),
+                        cam_error_mm=round(after_err, 1),
+                    )
+                    return {
+                        "ok": True,
+                        "verified_by": "camera+odom",
+                        "corrected": True,
+                        "cam_error_mm": round(after_err, 1),
+                        "ack": corr_ack,
+                    }
+                self._emit(
+                    "waypoint_verified",
+                    robot_id=robot_id,
+                    wp_index=waypoint_index,
+                    wp_count=waypoint_count,
+                    status="VERIFY FAILED",
+                    verified_by="failed",
+                    corrected=True,
+                    target_x_mm=round(target_x, 1),
+                    target_y_mm=round(target_y, 1),
+                    x_mm=round(after_x, 1),
+                    y_mm=round(after_y, 1),
+                    cam_error_mm=round(after_err, 1),
+                )
+                return {
+                    "ok": False,
+                    "reason": "VERIFICATION_FAILED",
+                    "corrected": True,
+                    "cam_error_mm": round(after_err, 1),
+                }
+
+            # Nếu sau khi sửa mà thẻ tạm bị che khuất, kiểm tra Odometry của bước sửa
+            corr_ox = corr_ack.get("x_mm")
+            corr_oy = corr_ack.get("y_mm")
+            if corr_ox is not None and corr_oy is not None:
+                corr_oerr = math.hypot(float(corr_ox) - target_x, float(corr_oy) - target_y)
+                if corr_oerr <= ODOM_VERIFY_TOL_MM:
+                    if robot is not None:
+                        robot.x_mm = float(corr_ox)
+                        robot.y_mm = float(corr_oy)
+                    self._emit(
+                        "waypoint_verified",
+                        robot_id=robot_id,
+                        wp_index=waypoint_index,
+                        wp_count=waypoint_count,
+                        status="ODOM ONLY",
+                        verified_by="odom_only",
+                        corrected=True,
+                        target_x_mm=round(target_x, 1),
+                        target_y_mm=round(target_y, 1),
+                        odom_error_mm=round(corr_oerr, 1),
+                    )
+                    return {
+                        "ok": True,
+                        "verified_by": "odom_only",
+                        "corrected": True,
+                        "odom_error_mm": round(corr_oerr, 1),
+                        "ack": corr_ack,
+                    }
+
+            self._emit(
+                "waypoint_verified",
+                robot_id=robot_id,
+                wp_index=waypoint_index,
+                wp_count=waypoint_count,
+                status="VERIFY FAILED",
+                verified_by="failed",
+                corrected=True,
+                target_x_mm=round(target_x, 1),
+                target_y_mm=round(target_y, 1),
+            )
+            return {"ok": False, "reason": "VERIFICATION_FAILED", "corrected": True}
+
+        # Không có dữ liệu Camera tươi (camera chưa bật hoặc thẻ tạm thời bị che khuất) -> kiểm tra Odometry ±35mm
+        if odom_ok:
+            self._emit(
+                "waypoint_verified",
+                robot_id=robot_id,
+                wp_index=waypoint_index,
+                wp_count=waypoint_count,
+                status="ODOM ONLY",
+                verified_by="odom_only",
+                target_x_mm=round(target_x, 1),
+                target_y_mm=round(target_y, 1),
+                x_mm=round(float(odom_x), 1) if odom_x is not None else round(target_x, 1),
+                y_mm=round(float(odom_y), 1) if odom_y is not None else round(target_y, 1),
+                odom_error_mm=round(odom_err_mm, 1) if odom_err_mm is not None else 0.0,
+            )
+            return {
+                "ok": True,
+                "verified_by": "odom_only",
+                "odom_error_mm": round(odom_err_mm, 1) if odom_err_mm is not None else 0.0,
+                "ack": ack_payload,
+            }
+
+        self._emit(
+            "waypoint_verified",
+            robot_id=robot_id,
+            wp_index=waypoint_index,
+            wp_count=waypoint_count,
+            status="VERIFY FAILED",
+            verified_by="failed",
+            target_x_mm=round(target_x, 1),
+            target_y_mm=round(target_y, 1),
+            x_mm=round(float(odom_x), 1) if odom_x is not None else None,
+            y_mm=round(float(odom_y), 1) if odom_y is not None else None,
+            odom_error_mm=round(odom_err_mm, 1) if odom_err_mm is not None else None,
+        )
+        return {
+            "ok": False,
+            "reason": "VERIFICATION_FAILED",
+            "odom_error_mm": round(odom_err_mm, 1) if odom_err_mm is not None else None,
+        }
 
     def _on_coordinator_packet(self, pkt_event: Dict[str, Any]) -> None:
         self._emit(
@@ -165,7 +489,24 @@ class MorrisBackend:
                 robot.battery = async_event.get("battery", robot.battery)
                 if "rssi_dbm" in async_event and async_event["rssi_dbm"] is not None:
                     robot.rssi_dbm = int(async_event["rssi_dbm"])
-                self._emit_robot_status(robot)
+                if async_event.get("x_mm") is not None and async_event.get("y_mm") is not None:
+                    robot.x_mm = float(async_event["x_mm"])
+                    robot.y_mm = float(async_event["y_mm"])
+                if async_event.get("yaw_rad") is not None:
+                    robot.heading_rad = float(async_event["yaw_rad"])
+                elif async_event.get("heading_rad") is not None:
+                    robot.heading_rad = float(async_event["heading_rad"])
+                if async_event.get("tick_A") is not None:
+                    robot.tick_a = int(async_event["tick_A"])
+                if async_event.get("tick_B") is not None:
+                    robot.tick_b = int(async_event["tick_B"])
+                self._emit_robot_status(
+                    robot,
+                    move_id=async_event.get("move_id"),
+                    wp_index=async_event.get("wp_index"),
+                )
+        elif ev_type == "transit_warning":
+            self._emit("transit_warning", **{k: v for k, v in async_event.items() if k != "type"})
         elif ev_type == "system_info":
             self._emit("system_info", **{k: v for k, v in async_event.items() if k != "type"})
         elif ev_type == "fault":
@@ -449,15 +790,31 @@ class MorrisBackend:
             self.fail_move(robot.robot_id, "transport_error: %s" % error)
             raise RuntimeError("robot transport failed") from error
         if result.get("status") != "completed":
+            if not isinstance(self.transport, SimulationTransport):
+                self.physical_position_valid = False
             self.fail_move(robot.robot_id, str(result.get("status", "transport_error")))
             raise RuntimeError("robot transport did not complete the move")
 
         # Update robot's authoritative pose and final heading (NEVER reset heading to 0)
         if path.waypoints:
             last_wp = path.waypoints[-1]
-            robot.x_mm = float(last_wp[0])
-            robot.y_mm = float(last_wp[1])
-            robot.heading_rad = float(last_wp[2])
+            ack_pose = result.get("ack") if isinstance(result.get("ack"), dict) else {}
+            if ack_pose.get("x_mm") is not None and ack_pose.get("y_mm") is not None:
+                robot.x_mm = float(ack_pose["x_mm"])
+                robot.y_mm = float(ack_pose["y_mm"])
+            else:
+                robot.x_mm = float(last_wp[0])
+                robot.y_mm = float(last_wp[1])
+            if ack_pose.get("yaw_rad") is not None:
+                robot.heading_rad = float(ack_pose["yaw_rad"])
+            else:
+                robot.heading_rad = float(last_wp[2])
+            fresh_cam = self._fresh_camera_pose_for_robot(robot.robot_id)
+            if fresh_cam is not None:
+                robot.x_mm = float(fresh_cam["x_mm"])
+                robot.y_mm = float(fresh_cam["y_mm"])
+                if fresh_cam.get("heading_rad") is not None:
+                    robot.heading_rad = float(fresh_cam["heading_rad"])
 
         if isinstance(target_node, int):
             robot.current_node = target_node
@@ -476,20 +833,32 @@ class MorrisBackend:
             auxiliary=True,
         )
 
-    def _emit_robot_status(self, robot: RobotRuntime) -> None:
-        self._emit(
-            "robot_status",
-            robot_id=robot.robot_id,
-            status=robot.status,
-            position=robot.position,
-            battery=robot.battery,
-            rssi_dbm=robot.rssi_dbm,
-            speed_pwm=robot.speed_pwm,
-            x_mm=round(robot.x_mm, 1),
-            y_mm=round(robot.y_mm, 1),
-            heading_rad=round(robot.heading_rad, 4),
-            heading_mrad=int(round(robot.heading_rad * 1000)),
-        )
+    def _emit_robot_status(
+        self,
+        robot: RobotRuntime,
+        move_id: Optional[int] = None,
+        wp_index: Optional[int] = None,
+    ) -> None:
+        payload: Dict[str, Any] = {
+            "robot_id": robot.robot_id,
+            "status": robot.status,
+            "position": robot.position,
+            "battery": robot.battery,
+            "rssi_dbm": robot.rssi_dbm,
+            "speed_pwm": robot.speed_pwm,
+            "x_mm": round(robot.x_mm, 1),
+            "y_mm": round(robot.y_mm, 1),
+            "yaw_rad": round(robot.heading_rad, 4),
+            "heading_rad": round(robot.heading_rad, 4),
+            "heading_mrad": int(round(robot.heading_rad * 1000)),
+            "tick_A": robot.tick_a,
+            "tick_B": robot.tick_b,
+        }
+        if move_id is not None:
+            payload["move_id"] = int(move_id)
+        if wp_index is not None:
+            payload["wp_index"] = int(wp_index)
+        self._emit("robot_status", **payload)
 
     def execute_move(self, move: Move) -> Event:
         if self.moving_robot_id is not None:

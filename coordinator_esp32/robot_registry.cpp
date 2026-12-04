@@ -15,6 +15,11 @@ void robot_registry_init(void) {
         g_robots[i].last_move_id    = 0;
         g_robots[i].last_wp_index   = 0;
         g_robots[i].last_error_code = 0;
+        g_robots[i].x_mm            = 0.0f;
+        g_robots[i].y_mm            = 0.0f;
+        g_robots[i].yaw_rad         = 0.0f;
+        g_robots[i].tick_a          = 0;
+        g_robots[i].tick_b          = 0;
         g_robots[i].last_seen_ms    = 0;
     }
 }
@@ -33,6 +38,11 @@ void robot_registry_update(const RobotStatusPacket *pkt) {
     r->last_move_id    = pkt->move_id;
     r->last_wp_index   = pkt->wp_index;
     r->last_error_code = pkt->error_code;
+    r->x_mm            = pkt->x_mm;
+    r->y_mm            = pkt->y_mm;
+    r->yaw_rad         = pkt->yaw_rad;
+    r->tick_a          = pkt->encoder_ticks_a;
+    r->tick_b          = pkt->encoder_ticks_b;
     r->last_seen_ms    = (uint32_t)millis();
     switch ((RobotStatusCode)pkt->status) {
         case ROBOT_STATUS_IDLE:    r->state = RSTATE_IDLE;    break;

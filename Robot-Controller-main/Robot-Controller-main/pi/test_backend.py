@@ -122,6 +122,261 @@ class BackendTests(unittest.TestCase):
 
         self.assertEqual(events[-1]["type"], "fault")
 
+    def test_closed_loop_camera_and_odom_verification_passes_within_tolerance(self):
+        """Post-waypoint verification marks CAMERA+ODOM OK when fresh ArUco pose is within <= 40mm."""
+        from .coordinator_protocol import decode_message, encode_message
+        from .serial_coordinator import SerialCoordinatorTransport
+
+        class PoseSerial:
+            def __init__(self):
+                self.writes = []
+                self.responses = []
+
+            def write(self, data):
+                self.writes.append(data)
+                msg = decode_message(data)
+                p = msg.payload
+                status = "completed" if p["index"] == p["count"] - 1 else "reached"
+                self.responses.append(
+                    encode_message(
+                        msg.sequence,
+                        "ack",
+                        {
+                            "status": status,
+                            "robot_id": p["robot_id"],
+                            "move_id": p["move_id"],
+                            "wp_index": p["index"],
+                            "x_mm": float(p["x_mm"]) - 6.0,
+                            "y_mm": float(p["y_mm"]) + 4.0,
+                            "yaw_rad": p["heading_mrad"] / 1000.0,
+                            "tick_A": 400,
+                            "tick_B": 402,
+                        },
+                    )
+                )
+
+            def readline(self):
+                return self.responses.pop(0) if self.responses else b""
+
+        class FakeFreshCamera:
+            calibrated = True
+            online = True
+
+            def status(self):
+                return {"online": True, "calibrated": True, "fps": 25.0, "camera_board": [None] * 9, "robot_poses": {}}
+
+            def get_fresh_robot_pose(self, robot_id, max_age_s=0.5):
+                # Robot 1 dropped from bay_1 (-140, 0) to node 0 (0, 0): fresh camera sees (12.0, -9.0) -> err = 15mm <= 40mm
+                return {
+                    "robot_id": robot_id,
+                    "x_mm": 12.0,
+                    "y_mm": -9.0,
+                    "heading_rad": 0.02,
+                    "stale": False,
+                    "age_ms": 20,
+                }
+
+        port = PoseSerial()
+        transport = SerialCoordinatorTransport(port, ack_timeout_s=0.2)
+        backend = MorrisBackend(transport=transport, camera=FakeFreshCamera(), verify_settle_wait_s=0.0)
+        events = []
+        backend.subscribe(events.append)
+        backend.join_game("pvp", player_team=1, first_player=1)
+
+        backend.request_move(1, None, 0, robot_id=1)
+
+        verifies = [e for e in events if e.get("type") == "waypoint_verified"]
+        self.assertEqual(len(verifies), 1)
+        self.assertEqual(verifies[0]["status"], "CAMERA+ODOM OK")
+        self.assertEqual(verifies[0]["verified_by"], "camera+odom")
+        self.assertAlmostEqual(backend.robots[1].x_mm, 12.0)
+        self.assertAlmostEqual(backend.robots[1].y_mm, -9.0)
+
+    def test_closed_loop_stale_camera_falls_back_to_odom_only(self):
+        """When camera tag is occluded/stale (HOLD_TTL_S), backend ignores stale cache and uses ODOM ONLY if <= 35mm."""
+        from .coordinator_protocol import decode_message, encode_message
+        from .serial_coordinator import SerialCoordinatorTransport
+
+        class PoseSerial:
+            def __init__(self):
+                self.writes = []
+                self.responses = []
+
+            def write(self, data):
+                self.writes.append(data)
+                msg = decode_message(data)
+                p = msg.payload
+                status = "completed" if p["index"] == p["count"] - 1 else "reached"
+                self.responses.append(
+                    encode_message(
+                        msg.sequence,
+                        "ack",
+                        {
+                            "status": status,
+                            "robot_id": p["robot_id"],
+                            "move_id": p["move_id"],
+                            "wp_index": p["index"],
+                            "x_mm": float(p["x_mm"]) + 10.0,
+                            "y_mm": float(p["y_mm"]) - 8.0,
+                            "yaw_rad": 0.0,
+                        },
+                    )
+                )
+
+            def readline(self):
+                return self.responses.pop(0) if self.responses else b""
+
+        class OccludedCamera:
+            calibrated = True
+            online = True
+
+            def status(self):
+                return {"online": True, "calibrated": True, "fps": 20.0, "camera_board": [None] * 9, "robot_poses": {}}
+
+            def get_fresh_robot_pose(self, robot_id, max_age_s=0.5):
+                return None  # Stale HOLD_TTL_S pose rejected
+
+        transport = SerialCoordinatorTransport(PoseSerial(), ack_timeout_s=0.2)
+        backend = MorrisBackend(transport=transport, camera=OccludedCamera(), verify_settle_wait_s=0.0)
+        events = []
+        backend.subscribe(events.append)
+        backend.join_game("pvp", player_team=1, first_player=1)
+
+        backend.request_move(1, None, 0, robot_id=1)
+
+        verifies = [e for e in events if e.get("type") == "waypoint_verified"]
+        self.assertEqual(len(verifies), 1)
+        self.assertEqual(verifies[0]["status"], "ODOM ONLY")
+        self.assertEqual(verifies[0]["verified_by"], "odom_only")
+
+    def test_closed_loop_triggers_single_micro_waypoint_correction_when_camera_error_exceeds_40mm(self):
+        """If Camera sees > 40mm error after waypoint, backend sends 1 corrective micro-waypoint pair (wp0 sync + wp1)."""
+        from .coordinator_protocol import decode_message, encode_message
+        from .serial_coordinator import SerialCoordinatorTransport
+
+        class MicroCorrSerial:
+            def __init__(self):
+                self.writes = []
+                self.responses = []
+
+            def write(self, data):
+                self.writes.append(data)
+                msg = decode_message(data)
+                p = msg.payload
+                status = "completed" if p["index"] == p["count"] - 1 else "reached"
+                self.responses.append(
+                    encode_message(
+                        msg.sequence,
+                        "ack",
+                        {
+                            "status": status,
+                            "robot_id": p["robot_id"],
+                            "move_id": p["move_id"],
+                            "wp_index": p["index"],
+                            "x_mm": float(p["x_mm"]),
+                            "y_mm": float(p["y_mm"]),
+                            "yaw_rad": p["heading_mrad"] / 1000.0,
+                        },
+                    )
+                )
+
+            def readline(self):
+                return self.responses.pop(0) if self.responses else b""
+
+        class SlippingThenCorrectedCamera:
+            calibrated = True
+            online = True
+
+            def __init__(self):
+                self.poses = [
+                    # First fresh check right after primary waypoint: robot stopped short at (-58, 12) -> error = 59.2mm > 40mm
+                    {"robot_id": 1, "x_mm": -58.0, "y_mm": 12.0, "heading_rad": -0.15, "stale": False},
+                    # Second fresh check after micro-waypoint correction: robot is at (-6, 3) -> error = 6.7mm <= 40mm
+                    {"robot_id": 1, "x_mm": -6.0, "y_mm": 3.0, "heading_rad": -0.05, "stale": False},
+                ]
+
+            def status(self):
+                return {"online": True, "calibrated": True, "fps": 25.0, "camera_board": [None] * 9, "robot_poses": {}}
+
+            def get_fresh_robot_pose(self, robot_id, max_age_s=0.5):
+                if len(self.poses) > 1:
+                    return self.poses.pop(0)
+                return self.poses[0]
+
+        port = MicroCorrSerial()
+        # Disable in-transit camera polling during the synthetic synchronous serial write->ack so the 2 camera reads
+        # occur specifically at post-waypoint verification and post-micro-correction verification.
+        transport = SerialCoordinatorTransport(port, ack_timeout_s=0.2)
+        cam = SlippingThenCorrectedCamera()
+        backend = MorrisBackend(transport=transport, camera=cam, verify_settle_wait_s=0.0)
+        transport.camera_pose_provider = None
+        events = []
+        backend.subscribe(events.append)
+        backend.join_game("pvp", player_team=1, first_player=1)
+
+        backend.request_move(1, None, 0, robot_id=1)
+
+        # Expect 2 primary waypoints + 2 corrective micro-waypoints = 4 waypoint packets
+        wp_packets = [decode_message(w).payload for w in port.writes if decode_message(w).message_type == "waypoint"]
+        self.assertEqual(len(wp_packets), 4)
+        # Micro-waypoint 0 syncs actual camera pose (-58, 12) and heading (-150 mrad)
+        self.assertEqual(wp_packets[2]["index"], 0)
+        self.assertEqual(wp_packets[2]["x_mm"], -58)
+        self.assertEqual(wp_packets[2]["y_mm"], 12)
+        self.assertEqual(wp_packets[2]["heading_mrad"], -150)
+        # Micro-waypoint 1 drives to target (0, 0)
+        self.assertEqual(wp_packets[3]["index"], 1)
+        self.assertEqual(wp_packets[3]["x_mm"], 0)
+        self.assertEqual(wp_packets[3]["y_mm"], 0)
+
+        verifies = [e for e in events if e.get("type") == "waypoint_verified"]
+        self.assertEqual([v["status"] for v in verifies], ["CORRECTING", "CAMERA+ODOM OK"])
+        self.assertTrue(verifies[1].get("corrected"))
+
+    def test_closed_loop_fails_and_emits_fault_if_still_off_after_micro_correction(self):
+        """If robot is still > 40mm off after 1 micro-waypoint attempt, move aborts with VERIFICATION_FAILED fault."""
+        from .coordinator_protocol import decode_message, encode_message
+        from .serial_coordinator import SerialCoordinatorTransport
+
+        class StuckSerial:
+            def __init__(self):
+                self.writes = []
+                self.responses = []
+
+            def write(self, data):
+                self.writes.append(data)
+                msg = decode_message(data)
+                p = msg.payload
+                status = "completed" if p["index"] == p["count"] - 1 else "reached"
+                self.responses.append(encode_message(msg.sequence, "ack", {"status": status, "x_mm": -65.0, "y_mm": 0.0}))
+
+            def readline(self):
+                return self.responses.pop(0) if self.responses else b""
+
+        class AlwaysOffCamera:
+            calibrated = True
+            online = True
+
+            def status(self):
+                return {"online": True, "calibrated": True, "fps": 25.0, "camera_board": [None] * 9, "robot_poses": {}}
+
+            def get_fresh_robot_pose(self, robot_id, max_age_s=0.5):
+                return {"robot_id": robot_id, "x_mm": -65.0, "y_mm": 0.0, "heading_rad": 0.0, "stale": False}
+
+        transport = SerialCoordinatorTransport(StuckSerial(), ack_timeout_s=0.2)
+        backend = MorrisBackend(transport=transport, camera=AlwaysOffCamera(), verify_settle_wait_s=0.0)
+        events = []
+        backend.subscribe(events.append)
+        backend.join_game("pvp", player_team=1, first_player=1)
+
+        with self.assertRaises(RuntimeError):
+            backend.request_move(1, None, 0, robot_id=1)
+
+        faults = [e for e in events if e.get("type") == "fault"]
+        self.assertTrue(any(f.get("message") == "VERIFICATION_FAILED" for f in faults))
+        self.assertEqual(backend.robots[1].status, "error")
+        self.assertFalse(backend.physical_position_valid)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -601,7 +601,7 @@ class CameraService:
                     pose["tag90_y_mm"] = tag90_y
                     pose["node_index"] = node_idx
                     pose["node_name"] = node_name
-            self._tracked_robots[rid] = {**pose, "last_seen": now, "stale": False}
+            self._tracked_robots[rid] = {**pose, "last_seen": now, "stale": False, "age_ms": 0}
 
         if use_hold:
             active_robots: Dict[int, Dict[str, object]] = {}
@@ -616,7 +616,7 @@ class CameraService:
                     del self._tracked_robots[rid]
             self.robots = active_robots
         else:
-            self.robots = dict(raw_poses)
+            self.robots = {rid: {**p, "last_seen": now, "stale": False, "age_ms": 0} for rid, p in raw_poses.items()}
 
     def _detect(self, frame: np.ndarray) -> Tuple[list, Optional[np.ndarray]]:
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
@@ -949,7 +949,10 @@ class CameraService:
 
     def wait_frame(self, last_seq: int, warped: bool = False, timeout: float = 3.0) -> Tuple[int, Optional[bytes]]:
         with self._lock:
-            self._lock.wait_for(lambda: self._frame_seq != last_seq, timeout)
+            self._lock.wait_for(
+                lambda: self._frame_seq != last_seq and self._frame_jpeg is not None,
+                timeout,
+            )
             if warped and self._warped_jpeg is not None:
                 return self._frame_seq, self._warped_jpeg
             return self._frame_seq, self._frame_jpeg
@@ -995,11 +998,50 @@ class CameraService:
                 "node_name": str(node_name) if node_name is not None else None,
                 "zone": str(pose.get("zone", "--")),
                 "stale": bool(pose.get("stale", False)),
+                "age_ms": int(pose.get("age_ms", 0)),
+                "last_seen": float(pose.get("last_seen", 0.0)),
             }
 
         return {
             "camera_board": camera_board,
             "robot_poses": robot_poses,
+        }
+
+    def get_fresh_robot_pose(self, robot_id: int, max_age_s: float = 0.5) -> Optional[Dict[str, object]]:
+        """Trả về pose Camera ArUco thật mới nhất (đã bù chiều cao 60mm) của robot_id.
+
+        Bắt buộc kiểm tra `stale == False` và `now - last_seen <= max_age_s` để tuyệt đối
+        KHÔNG dùng dữ liệu lưu đệm HOLD_TTL_S khi thẻ đang mất dấu.
+        """
+        if not self.calibrated:
+            return None
+        pose = self.robots.get(int(robot_id))
+        if not isinstance(pose, dict):
+            return None
+        if bool(pose.get("stale", False)):
+            return None
+        last_seen = pose.get("last_seen")
+        if last_seen is not None:
+            age = time.monotonic() - float(last_seen)
+            if age > max_age_s:
+                return None
+        mm_x = pose.get("mm_x")
+        mm_y = pose.get("mm_y")
+        if mm_x is None or mm_y is None:
+            return None
+        heading_deg = pose.get("heading_deg", pose.get("image_heading_deg"))
+        heading_rad = pose.get("heading_rad")
+        return {
+            "robot_id": int(robot_id),
+            "x_mm": float(mm_x),
+            "y_mm": float(mm_y),
+            "heading_deg": round(float(heading_deg), 1) if heading_deg is not None else None,
+            "heading_rad": float(heading_rad) if heading_rad is not None else None,
+            "heading_mrad": int(round(float(heading_rad) * 1000.0)) if heading_rad is not None else None,
+            "zone": str(pose.get("zone", "--")),
+            "stale": False,
+            "age_ms": int(pose.get("age_ms", 0)),
+            "last_seen": float(last_seen) if last_seen is not None else time.monotonic(),
         }
 
     def status(self) -> Dict[str, object]:

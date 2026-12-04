@@ -905,12 +905,18 @@ class WebSocketService {
     this.addLog('espnow', `[UART0 ${direction}] ${raw}`, packet as EventPayload);
   }
 
-  public addLog(type: GameEventLog['type'], message: string, payload?: EventPayload) {
+  public addLog(
+    type: GameEventLog['type'],
+    message: string,
+    payload?: EventPayload,
+    verifyBadge?: GameEventLog['verifyBadge'],
+  ) {
     const log: GameEventLog = {
       id: Math.random().toString(36).substring(2, 9),
       timestamp: new Date().toLocaleTimeString('vi-VN', { hour12: false, fractionalSecondDigits: 2 } as any),
       type,
       message,
+      verifyBadge,
       payload,
     };
     this.eventLogs.unshift(log);
@@ -1033,7 +1039,34 @@ class WebSocketService {
             return;
           }
           this.broadcast(data);
-          this.addLog('info', `WS RECV: [${data.type}]`, data as unknown as EventPayload);
+          if (data.type === 'waypoint_verified') {
+            const camInfo =
+              typeof data.cam_error_mm === 'number' ? ` | Δcam=${data.cam_error_mm.toFixed(1)}mm` : '';
+            const odomInfo =
+              typeof data.odom_error_mm === 'number' ? ` | Δodom=${data.odom_error_mm.toFixed(1)}mm` : '';
+            const corrTag = data.corrected ? ' [sau vi hiệu chỉnh]' : '';
+            this.addLog(
+              data.status === 'VERIFY FAILED' ? 'warn' : 'verify',
+              `[${data.status}] Xe #${data.robot_id} WP ${data.wp_index}/${data.wp_count - 1} đích=(${data.target_x_mm},${data.target_y_mm})mm${camInfo}${odomInfo}${corrTag}`,
+              data as unknown as EventPayload,
+              data.status,
+            );
+          } else if (data.type === 'transit_warning') {
+            this.addLog(
+              'warn',
+              `[GIÁM SÁT DI CHUYỂN] Xe #${data.robot_id}: ${data.message}`,
+              data as unknown as EventPayload,
+            );
+          } else if (data.type === 'robot_status' && data.status === 'moving' && typeof data.x_mm === 'number') {
+            const yawStr = typeof data.yaw_rad === 'number' ? `, yaw=${data.yaw_rad.toFixed(2)}rad` : '';
+            this.addLog(
+              'move',
+              `[MOVING] Xe #${data.robot_id} wp=${data.wp_index ?? '-'} pose=(${Math.round(data.x_mm)},${Math.round(data.y_mm ?? 0)})mm${yawStr}`,
+              data as unknown as EventPayload,
+            );
+          } else {
+            this.addLog('info', `WS RECV: [${data.type}]`, data as unknown as EventPayload);
+          }
         } catch {
           this.addLog('warn', `WS RECV non-JSON: ${event.data}`);
         }

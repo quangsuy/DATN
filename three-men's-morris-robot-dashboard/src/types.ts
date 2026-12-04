@@ -41,8 +41,10 @@ export interface RobotInfo {
   battery?: number;
   xMm?: number | null;
   yMm?: number | null;
+  yawRad?: number | null;
   headingDeg?: number | null;
   zoneLabel?: string | null;
+  lastVerifyStatus?: 'CAMERA+ODOM OK' | 'ODOM ONLY' | 'CORRECTING' | 'VERIFY FAILED' | null;
 }
 
 export interface CameraRobotPose {
@@ -128,7 +130,8 @@ export type EventPayload = Record<string, unknown>;
 export interface GameEventLog {
   id: string;
   timestamp: string;
-  type: 'info' | 'move' | 'ai' | 'astar' | 'espnow' | 'camera' | 'warn';
+  type: 'info' | 'move' | 'ai' | 'astar' | 'espnow' | 'camera' | 'warn' | 'verify';
   message: string;
+  verifyBadge?: 'CAMERA+ODOM OK' | 'ODOM ONLY' | 'CORRECTING' | 'VERIFY FAILED';
   payload?: EventPayload;
 }

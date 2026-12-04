@@ -27,6 +27,57 @@ class CoordinatorProtocolTests(unittest.TestCase):
         with self.assertRaises(ProtocolError):
             decode_message(b"x" * 513)
 
+    def test_decode_moving_and_ack_with_full_pose_fields(self):
+        """Coordinator JSON-Lines packets carrying x_mm, y_mm, yaw_rad, tick_A, tick_B fit <= 512B and decode cleanly."""
+        from .coordinator_protocol import encode_message
+
+        moving_raw = encode_message(
+            36865,
+            "robot_status",
+            {
+                "robot_id": 2,
+                "status": "moving",
+                "position": "1",
+                "move_id": 5,
+                "wp_index": 1,
+                "x_mm": 124.5,
+                "y_mm": 449.2,
+                "yaw_rad": 0.014,
+                "tick_A": 1820,
+                "tick_B": 1815,
+                "battery": 255,
+                "rssi_dbm": -52,
+            },
+        )
+        self.assertLessEqual(len(moving_raw), 512)
+        env = decode_message(moving_raw)
+        self.assertEqual(env.message_type, "robot_status")
+        self.assertEqual(env.payload["status"], "moving")
+        self.assertAlmostEqual(env.payload["x_mm"], 124.5)
+        self.assertEqual(env.payload["tick_A"], 1820)
+
+        ack_raw = encode_message(
+            18,
+            "ack",
+            {
+                "status": "completed",
+                "robot_id": 2,
+                "move_id": 5,
+                "wp_index": 1,
+                "x_mm": 450.0,
+                "y_mm": 450.0,
+                "yaw_rad": 0.0,
+                "tick_A": 2380,
+                "tick_B": 2381,
+                "error_code": 0,
+            },
+        )
+        ack_env = decode_message(ack_raw)
+        self.assertEqual(ack_env.message_type, "ack")
+        self.assertEqual(ack_env.payload["status"], "completed")
+        self.assertEqual(ack_env.payload["x_mm"], 450.0)
+        self.assertEqual(ack_env.payload["tick_B"], 2381)
+
 
 if __name__ == "__main__":
     unittest.main()

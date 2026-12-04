@@ -51,6 +51,11 @@ typedef struct {
     uint8_t    last_move_id;
     uint8_t    last_wp_index;
     uint8_t    last_error_code; // ma loi gan nhat tu RobotStatusPacket
+    float      x_mm;            // odometry gan nhat tu xe (RobotStatusPacket.x_mm)
+    float      y_mm;
+    float      yaw_rad;
+    int32_t    tick_a;          // encoder tich luy banh A
+    int32_t    tick_b;
     uint32_t   last_seen_ms;    // millis() of last ESP-NOW status
 } RobotInfo;
 

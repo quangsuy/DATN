@@ -442,7 +442,7 @@ Trong các hệ thống điều phối nhiều robot di động hoạt động c
 \noindent\textbf{Phạm vi và phương pháp nghiên cứu:}
 \begin{itemize}
     \item \textit{Phương pháp phân tích lý thuyết và quy nạp ngược (Retrograde Analysis):} Quét vét cạn toàn bộ không gian 5.390 trạng thái hợp lệ của trò chơi Three Men's Morris để làm chuẩn tham chiếu tuyệt đối (Ground Truth) nhằm đánh giá chính xác tỷ lệ sai số chiến thuật của thuật toán Minimax ở các độ sâu khác nhau ($d = 2, 4, 8, 10$).
-    \item \textit{Phương pháp thiết kế hệ thống nhúng phân tầng và thực nghiệm:} Thiết kế phần cứng trên phần mềm Altium Designer, lập trình firmware C/C++ trên nền FreeRTOS/Arduino-ESP32, phát triển phần mềm trung tâm bằng Python (\texttt{asyncio}, OpenCV) và giao diện Web bằng React/TypeScript; kiểm thử tự động bằng 52 bài kiểm thử đơn vị (Unit Tests) kết hợp đo đạc thực nghiệm trên sa bàn vật lý.
+    \item \textit{Phương pháp thiết kế hệ thống nhúng phân tầng và thực nghiệm:} Thiết kế phần cứng trên phần mềm Altium Designer, lập trình firmware C/C++ trên nền FreeRTOS/Arduino-ESP32, phát triển phần mềm trung tâm bằng Python (\texttt{asyncio}, OpenCV) và giao diện Web bằng React/TypeScript; kiểm thử tự động bằng 59 bài kiểm thử đơn vị (Unit Tests) kết hợp đo đạc thực nghiệm trên sa bàn vật lý.
 \end{itemize}
 
 \noindent\textbf{Các đóng góp chính của đề tài:}
@@ -1310,23 +1310,22 @@ Trong các hệ thống điều khiển robot qua mạng Wi-Fi TCP/IP hoặc Web
   % Outer 802.11 Action frame
   \node[hdr, fill=gray!20, minimum width=2.5cm] (mac) at (0, 1.3) {MAC Header\\(24 Bytes)};
   \node[hdr, fill=blue!12, minimum width=2.8cm, right=0pt of mac] (cat) {Category Code (127)\\+ Espressif OUI};
-  \node[hdr, fill=orange!18, minimum width=5.6cm, right=0pt of cat] (body) {ESP-NOW Vendor Payload\\(Gói lệnh 18B / Gói trạng thái 8B)};
+  \node[hdr, fill=orange!18, minimum width=5.6cm, right=0pt of cat] (body) {ESP-NOW Vendor Payload\\(Gói lệnh 18B / Gói trạng thái 28B)};
   \node[hdr, fill=gray!20, minimum width=1.8cm, right=0pt of body] (fcs) {FCS CRC32\\(4 Bytes)};
 
   % Detailed 18-byte RobotCmdPacket & 8-byte RobotStatusPacket
-  \node[sub, fill=orange!8, minimum width=6.2cm] (cmd) at (1.8, -0.35)
-    {\textbf{Chiều xuống (Coordinator $\rightarrow$ Xe): \texttt{RobotCmdPacket} (18 Bytes)}\\\texttt{msg\_type(1B) | robot\_id(1B) | seq(2B) | dx,dy,dtheta(6B) | speed,flags(2B) | led(6B)}};
-  \node[sub, fill=green!10, minimum width=6.2cm, right=0.3cm of cmd] (st)
-    {\textbf{Chiều lên (Xe $\rightarrow$ Coordinator): \texttt{RobotStatusPacket} (8 Bytes)}\\\texttt{msg\_type(1B) | robot\_id(1B) | seq(2B) | status(1B) | flags(1B) | reserved(2B)}};
+  \node[sub, fill=orange!8, text width=12.6cm] (cmd) at (4.1, -0.55)
+    {\textbf{Chiều xuống (Coordinator $\rightarrow$ Xe): \texttt{RobotCmdPacket} (18 Bytes)}\\\texttt{cmd\_type | robot\_id | move\_id | wp\_index | wp\_count (5B)}\\\texttt{x\_mm, y\_mm, heading\_mrad (3 $\times$ int16, 6B) | speed (1B) | reserved (6B)}};
+  \node[sub, fill=green!10, text width=12.6cm, below=0.35cm of cmd] (st)
+    {\textbf{Chiều lên (Xe $\rightarrow$ Coordinator): \texttt{RobotStatusPacket} (28 Bytes)}\\\texttt{robot\_id | status | move\_id | wp\_index | battery | rssi | error\_code | rsv (8B)}\\\texttt{x\_mm, y\_mm, yaw\_rad (3 $\times$ float, 12B) | tick\_A, tick\_B (2 $\times$ int32, 8B)}};
 
   \draw[dashed, thick, orange!80!black] (body.south west) -- (cmd.north west);
-  \draw[dashed, thick, green!60!black] (body.south east) -- (st.north east);
-\end{tikzpicture}
+  \draw[dashed, thick, green!60!black] (body.south east) -- (cmd.north east);\end{tikzpicture}
 \caption{Cấu trúc khung truyền trực tiếp tầng MAC IEEE 802.11 của giao thức ESP-NOW và cấu trúc gói tin hai chiều trong hệ thống.}
 \label{fig:ch2_espnow_frame}
 \end{figure}
 
-Nhờ cơ chế xác nhận phần cứng tầng MAC (802.11 Hardware ACK) kết hợp gói phản hồi trạng thái 8 byte (\texttt{RobotStatusPacket}) từ từng xe gửi ngược về địa chỉ MAC cố định của Coordinator (\texttt{38:18:2B:B1:BC:E4}), hệ thống đạt được kênh truyền thông hai chiều hoàn chỉnh, cho phép kiểm soát từng bước di chuyển và điểm danh chính xác trạng thái kết nối của cả 6 xe trong đội hình.
+Nhờ cơ chế xác nhận phần cứng tầng MAC (802.11 Hardware ACK) kết hợp gói phản hồi trạng thái 28 byte (\texttt{RobotStatusPacket}, gồm mã trạng thái, mã lỗi, RSSI, tọa độ odometry $(x, y)$, góc hướng $\theta$ và số xung Encoder tích lũy của hai bánh) từ từng xe gửi ngược về địa chỉ MAC cố định của Coordinator (\texttt{38:18:2B:B1:BC:E4}), hệ thống đạt được kênh truyền thông hai chiều hoàn chỉnh, cho phép kiểm soát từng bước di chuyển và điểm danh chính xác trạng thái kết nối của cả 6 xe trong đội hình.
 
 \section{Thị giác máy tính OpenCV/ArUco và Giao diện giám sát Web Dashboard}
 \subsection{Cơ sở toán học của phép biến đổi phối cảnh phẳng Homography và mã ArUco}
@@ -1567,12 +1566,12 @@ Sau khi gia công phôi mạch in PCB và hàn dán linh kiện SMD/THT, nhóm t
 \textbf{Định danh} & \textbf{Vai trò / Đội hình} & \textbf{Mã ArUco} & \textbf{Địa chỉ MAC phần cứng (ESP-NOW)} & \textbf{Bãi đỗ} & \textbf{Nút cửa ngõ} \\
 \midrule
 \texttt{COORD} & Trạm điều phối trung tâm & -- & \texttt{38:18:2B:B1:BC:E4} (STA cố định) & Trạm USB Pi & Toàn sa bàn \\
-\textbf{Xe \#1} & Đội 1 (Xanh Cyan) & \texttt{ID = 1} & \texttt{5A:BF:25:99:67:F8} & \texttt{BAY-1} & Nút $0$ (\texttt{A1}) \\
-\textbf{Xe \#2} & Đội 1 (Xanh Cyan) & \texttt{ID = 2} & \texttt{68:FE:71:7E:C5:A8} & \texttt{BAY-2} & Nút $3$ (\texttt{A2}) \\
-\textbf{Xe \#3} & Đội 1 (Xanh Cyan) & \texttt{ID = 3} & \texttt{58:BF:25:A6:20:33} & \texttt{BAY-3} & Nút $6$ (\texttt{A3}) \\
-\textbf{Xe \#4} & Đội 2 / AI (Cam) & \texttt{ID = 4} & \texttt{58:BF:25:99:78:10} & \texttt{BAY-4} & Nút $2$ (\texttt{C1}) \\
-\textbf{Xe \#5} & Đội 2 / AI (Cam) & \texttt{ID = 5} & \texttt{68:FE:71:80:08:7C} & \texttt{BAY-5} & Nút $5$ (\texttt{C2}) \\
-\textbf{Xe \#6} & Đội 2 / AI (Cam) & \texttt{ID = 6} & \texttt{3C:61:05:14:98:C9} & \texttt{BAY-6} & Nút $8$ (\texttt{C3}) \\
+\textbf{Xe \#1} & Đội 1 (Xanh Cyan) & \texttt{ID = 1} & \texttt{70:4B:CA:6D:8F:AC} & \texttt{BAY-1} & Nút $0$ (\texttt{A1}) \\
+\textbf{Xe \#2} & Đội 1 (Xanh Cyan) & \texttt{ID = 2} & \texttt{A8:42:E3:4A:29:AC} & \texttt{BAY-2} & Nút $3$ (\texttt{A2}) \\
+\textbf{Xe \#3} & Đội 1 (Xanh Cyan) & \texttt{ID = 3} & \texttt{CC:DB:A7:2D:D6:4C} & \texttt{BAY-3} & Nút $6$ (\texttt{A3}) \\
+\textbf{Xe \#4} & Đội 2 / AI (Cam) & \texttt{ID = 4} & \texttt{F0:08:D1:7C:13:D8} & \texttt{BAY-4} & Nút $2$ (\texttt{C1}) \\
+\textbf{Xe \#5} & Đội 2 / AI (Cam) & \texttt{ID = 5} & \texttt{04:83:08:59:43:6C} & \texttt{BAY-5} & Nút $5$ (\texttt{C2}) \\
+\textbf{Xe \#6} & Đội 2 / AI (Cam) & \texttt{ID = 6} & \texttt{B0:3F:D3:5B:44:60} & \texttt{BAY-6} & Nút $8$ (\texttt{C3}) \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -1593,7 +1592,7 @@ Phần mềm nhúng (Firmware) trên mỗi xe tự hành được tổ chức th
   \node[st, fill=gray!15] (init) {1. Khởi tạo MCU: GPIO, PWM 20kHz, Ngắt Encoder,\\Hiệu chuẩn điểm không MPU6050 \& Tải ngưỡng IR từ NVS};
   \node[st, below=0.55cm of init] (esp) {2. Khởi tạo Wi-Fi STA \& ESP-NOW Kênh 1,\\Đăng ký Peer Coordinator (\texttt{38:18:2B:B1:BC:E4})};
   \node[dec, below=0.55cm of esp] (rxq) {Nhận gói lệnh\\\texttt{RobotCmdPacket}?};
-  \node[act, right=1.3cm of rxq] (ping) {Nếu \texttt{MSG\_PING}: Gửi ngay\\\texttt{STATUS\_PONG} (8 byte) về Coord\\Nếu \texttt{MSG\_WAYPOINT}: Nạp đích $(x_d, y_d, \theta_d)$};
+  \node[act, right=1.3cm of rxq] (ping) {Nếu \texttt{MSG\_PING}: Gửi ngay\\\texttt{STATUS\_PONG} (28 byte) về Coord\\Nếu \texttt{MSG\_WAYPOINT}: Nạp đích $(x_d, y_d, \theta_d)$};
   \node[st, below=0.65cm of rxq] (loop200) {3. Vòng lặp thời gian thực $\Delta t = 5\text{ ms}$ ($200\text{ Hz}$):\\Đọc $\Delta N_L, \Delta N_R$, đọc $\omega_z$ MPU6050 $\rightarrow$ Cập nhật $(x, y, \theta)$\\Đọc 5 kênh ADC1 TCRT5000L $\rightarrow$ Tính sai số tâm vạch $e_{\text{line}}$};
   \node[dec, below=0.6cm of loop200] (fsm) {Trạng thái máy\\điều hướng \texttt{NavState}?};
 
@@ -1630,6 +1629,19 @@ Hai cơ chế kỹ thuật then chốt giúp xe tự hành vận hành chính x�
     \end{itemize}
 \end{enumerate}
 
+\noindent\textbf{Các cải tiến firmware xe sau giai đoạn tích hợp thực tế:} Trong quá trình chạy thử nghiệm toàn hệ thống trên sa bàn, nhật ký gói tin UART/ESP-NOW ghi nhận xe thường xuyên phản hồi lỗi \texttt{error\_code\_2} (quá thời gian pha) hoặc \texttt{error\_code\_3} (encoder đứng) ngay sau waypoint đầu tiên, đồng thời xe quay giật tại chỗ hoặc luôn quay về một hướng cố định. Nhóm đã phân tích và khắc phục theo 4 hướng sau:
+\begin{enumerate}
+    \item \textbf{Bù góc lắp ngược $180^\circ$ của MPU6050 và đồng bộ hướng từ camera ArUco:} Trên bản mạch thực tế, mô-đun MPU6050 được hàn quay đầu về phía đuôi xe (lệch $\pi\text{ rad}$ so với chiều tiến và hướng thẻ ArUco trên nóc xe). Firmware bổ sung các hằng số cấu hình \texttt{MPU\_MOUNT\_YAW\_OFFSET\_RAD = $\pi$}, \texttt{MPU\_GYRO\_Z\_SIGN} và \texttt{MPU\_ACCEL\_XY\_SIGN = -1}, đồng thời định nghĩa hàm chuẩn hóa góc \texttt{wrap\_angle\_rad()} về $[-\pi, \pi]$. Góc hướng thực tế của xe được tính bởi:
+    \begin{equation}
+        \theta_{\text{robot}} = \text{wrap}\bigl(\theta_{\text{mpu}} + \pi + \theta_{\text{offset}}\bigr)
+        \label{eq:ch3_heading_mpu_offset}
+    \end{equation}
+    Khi nhận waypoint chỉ số $0$, xe không chỉ cập nhật tọa độ $(x, y)$ mà còn đồng bộ độ lệch $\theta_{\text{offset}} = \text{wrap}\bigl(\theta_{\text{ArUco}} - (\theta_{\text{mpu}} + \pi)\bigr)$ từ góc hướng \texttt{heading\_mrad} mà camera ArUco đo được, nhờ đó hệ tọa độ góc của Gyro luôn khớp với hệ tọa độ bàn cờ (quy ước $0\text{ rad}$ hướng $+X$, $+\pi/2$ hướng $+Y$ xuống dưới) và không bị nhảy vọt tại ranh giới $\pm\pi$.
+    \item \textbf{Tinh chỉnh bộ PID quay tại chỗ chống dao động:} Tắt thành phần tích phân của PID góc ($K_i = 0$), hạ $K_p = 135$, $K_d = 22$, giới hạn công suất quay tối đa \texttt{MAX\_TURN\_PWM = 130}, nới ngưỡng sai số góc $\text{TURN\_TOL\_RAD} = 0,09\text{ rad}$ ($\approx 5,1^\circ$) và thời gian ổn định \texttt{SETTLE\_MS = 80} ms; đồng thời xóa tích phân ngay khi sai số đổi dấu để xe không vọt lố rồi quay ngược lại.
+    \item \textbf{Chống vòng lặp quay đầu tại nút giao và báo lỗi encoder nhầm:} Mở ngưỡng đến đích \texttt{DRIVE\_TOL\_MM = 10 mm}, vùng giảm tốc \texttt{SLOW\_ZONE\_MM = 50 mm}; khi xe đã tới tâm nút hoặc vừa cán qua mặt phẳng vuông góc của đích thì dừng và hoàn tất waypoint thay vì quay ngược $180^\circ$. Ngưỡng phát hiện kẹt bánh \texttt{WAYPOINT\_STALL\_TIMEOUT\_MS} được nâng lên $2500\text{ ms}$ và bộ đếm xung được đặt lại mỗi khi chuyển pha, loại bỏ báo lỗi \texttt{error\_code\_3} nhầm lúc xe giảm tốc hoặc đổi chiều quay.
+    \item \textbf{Giao thức trạng thái 28 byte kèm hàng đợi gửi tin cậy:} Mỗi gói \texttt{RobotStatusPacket} mang theo tọa độ odometry, góc \texttt{yaw\_rad} và số xung Encoder hai bánh; tầng \texttt{comms.cpp} dùng hàng đợi FreeRTOS cho cả chiều nhận và chiều gửi, chờ callback \texttt{on\_sent} và tự động gửi lại tối đa 2 lần ($\text{ESPNOW\_STATUS\_ACK\_TIMEOUT\_MS} = 100\text{ ms}$) trước khi báo thất bại, đồng thời kiểm tra thứ tự \texttt{move\_id}/\texttt{wp\_index} để từ chối waypoint sai thứ tự hoặc trùng lặp.
+\end{enumerate}
+
 \subsection{Phần mềm điều phối đa nhiệm FreeRTOS và ESP-NOW hai chiều trên Coordinator}
 Trong các phiên bản thử nghiệm ban đầu, bộ điều phối Coordinator gặp hai hạn chế lớn: (1) kênh truyền chỉ hoạt động một chiều từ Coordinator xuống xe do các xe chưa biết địa chỉ MAC cố định của Coordinator để gửi gói tin ngược lại, và (2) khi thực hiện lệnh điểm danh (`PING`), hệ thống chỉ đếm tổng số xe phản hồi mà không chỉ rõ xe nào đang trực tuyến (Online) và xe nào bị mất kết nối (Missing), đồng thời gộp chung cờ báo hoàn thành (\texttt{ACK}) và cờ báo lỗi (\texttt{ERR}) vào cùng một bit sự kiện.
 
@@ -1654,7 +1666,7 @@ Trong các phiên bản thử nghiệm ban đầu, bộ điều phối Coordinat
   % Flow 1: Batch Ping
   \draw[arr, blue!80!black] (0, -1.1) -- node[above, font=\scriptsize\ttfamily]{1. Lệnh "PING\textbackslash n" (hoặc SLIP robot\_id=0)} (5.3, -1.3);
   \draw[arr, orange!85!black] (5.3, -1.55) -- node[above, font=\scriptsize\ttfamily]{2. Unicast MSG\_PING (18B) tới Xe 1..6} (10.8, -1.85);
-  \draw[rarr] (10.8, -2.25) -- node[above, font=\scriptsize\ttfamily]{3. Phản hồi MSG\_STATUS (STATUS\_PONG, 8B)} (5.3, -2.55);
+  \draw[rarr] (10.8, -2.25) -- node[above, font=\scriptsize\ttfamily]{3. Phản hồi MSG\_STATUS (STATUS\_PONG, 28B)} (5.3, -2.55);
   \draw[rarr] (5.3, -2.85) -- node[above, font=\scriptsize\ttfamily]{4. JSON \{"event":"pong","online\_ids":[1..6],"missing\_ids":[]\}} (0, -3.15);
 
   % Flow 2: Waypoint & ACK/ERR
@@ -1669,7 +1681,7 @@ Trong các phiên bản thử nghiệm ban đầu, bộ điều phối Coordinat
 
 \begin{enumerate}
     \item \textbf{Khóa cứng địa chỉ MAC Trạm điều phối và đăng ký Peer chiều về trên cả 6 xe:}
-    Tại hàm \texttt{espnow\_init()} của Coordinator (\texttt{espnow\_manager.cpp}), sau khi đưa Wi-Fi về chế độ \texttt{WIFI\_STA} trên kênh cố định \texttt{ESPNOW\_CHANNEL = 1}, hệ thống gọi hàm cấp thấp \texttt{esp\_wifi\_set\_mac(WIFI\_IF\_STA, COORDINATOR\_MAC)} để ấn định cứng địa chỉ MAC \texttt{38:18:2B:B1:BC:E4}. Tương ứng, trên firmware của cả 6 xe (\texttt{espnow\_robot.cpp}), địa chỉ \texttt{COORDINATOR\_MAC} này được đăng ký vào bảng Peer ESP-NOW ngay khi khởi động, cho phép bất kỳ xe nào cũng gửi được gói tin 8 byte \texttt{RobotStatusPacket} trực tiếp về Coordinator với tỷ lệ thành công tầng MAC đạt trên $99,5\%$.
+    Tại hàm \texttt{espnow\_init()} của Coordinator (\texttt{espnow\_manager.cpp}), sau khi đưa Wi-Fi về chế độ \texttt{WIFI\_STA} trên kênh cố định \texttt{ESPNOW\_CHANNEL = 1}, hệ thống gọi hàm cấp thấp \texttt{esp\_wifi\_set\_mac(WIFI\_IF\_STA, COORDINATOR\_MAC)} để ấn định cứng địa chỉ MAC \texttt{38:18:2B:B1:BC:E4}. Tương ứng, trên firmware của cả 6 xe (\texttt{espnow\_robot.cpp}), địa chỉ \texttt{COORDINATOR\_MAC} này được đăng ký vào bảng Peer ESP-NOW ngay khi khởi động, cho phép bất kỳ xe nào cũng gửi được gói tin 28 byte \texttt{RobotStatusPacket} trực tiếp về Coordinator với tỷ lệ thành công tầng MAC đạt trên $99,5\%$.
     \item \textbf{Tách biệt hoàn toàn vùng bit sự kiện \texttt{ROBOT\_ACK\_BIT} và \texttt{ROBOT\_ERR\_BIT}:}
     Trong thanh ghi sự kiện 24-bit của FreeRTOS (\texttt{xRobotEventGroup}), nhóm định nghĩa hai vùng bit độc lập cho 6 xe ($id \in \{1..6\}$):
     \begin{equation}
@@ -1711,6 +1723,15 @@ Nhóm đã giải quyết triệt để cả ba vấn đề trên trong mô-đun
     \item \textbf{Vẽ lớp phủ đồ họa thông tin QR/ArUco đầy đủ chống đè chữ trực tiếp lên luồng \texttt{:8081/video}:}
     Trên bản đồ phẳng $800\times800\text{ px}$ xuất ra luồng MJPEG cho giao diện Web, hệ thống vẽ trực tiếp lưới 9 nút giao (\texttt{A1..C3}), khung 4 thẻ mốc góc màu vàng, khung 6 xe phân biệt màu đội kèm mũi tên chỉ hướng mũi xe và hộp nhãn thông tin đầy đủ (\texttt{Xe \#id | Nút hiện tại | Tọa độ (x,y) mm | Góc hướng deg}). Nhãn của các thẻ góc được tự động đẩy dịch ra phía ngoài đường chéo còn nhãn của xe được đặt lệch lên phía trên, triệt tiêu hoàn toàn hiện tượng chữ đè lên nhau.
 \end{enumerate}
+
+\noindent\textbf{Bù sai số thị sai (Parallax) do chiều cao thẻ ArUco trên nóc xe:} Ma trận Homography $H$ hiệu chuẩn từ 4 thẻ góc dán sát mặt bạt chỉ ánh xạ chính xác các điểm nằm trên mặt phẳng sàn $Z = 0$. Thẻ ArUco gắn trên nóc xe cao hơn mặt sàn $h_{\text{robot}} = 60\text{ mm}$ nên tia nhìn từ camera đặt ở độ cao $H_{\text{cam}}$ đâm xuống sàn tại điểm bị đẩy lệch hướng tâm ra ngoài so với hình chiếu thẳng đứng thật của xe. Với $r$ là khoảng cách từ chân đường vuông góc của camera tới xe, độ lệch xấp xỉ theo tam giác đồng dạng là:
+\begin{equation}
+    \Delta r = r_{\text{thật}} \cdot \frac{h_{\text{robot}}}{H_{\text{cam}} - h_{\text{robot}}}
+    \label{eq:ch3_parallax_error}
+\end{equation}
+Do đó hàm \texttt{compensate\_robot\_height()} trong \texttt{camera\_service.py} co tọa độ thô về phía chân đường vuông góc theo hệ số $1 - h_{\text{robot}}/H_{\text{cam}}$ trước khi so khớp vào 9 nút bàn cờ. Đồng thời, hình học sa bàn thực tế được cập nhật: khoảng cách hai thẻ góc $90 \rightarrow 91$ là $1362\text{ mm}$, $91 \rightarrow 92$ là $1022\text{ mm}$, bước lưới bàn cờ $450\text{ mm}$, nút \texttt{A1} cách thẻ \texttt{ID 90} đoạn $(230, -50)\text{ mm}$ và ô đỗ \texttt{bay\_1} cách \texttt{A1} đoạn $140\text{ mm}$. Góc hướng xe được chuẩn hóa về $[-\pi, \pi]$ theo quy ước $\text{atan2}(\Delta y, \Delta x)$ trùng với firmware, và \texttt{heading\_mrad} của camera được gửi xuống xe ở waypoint $0$.
+
+\noindent\textbf{Mở cổng Serial an toàn tới Coordinator:} Khi Raspberry Pi mở cổng USB (CH340) tới ESP32 Coordinator, các chân điều khiển luồng RTS/DTR mặc định có thể kéo chân \texttt{EN}/\texttt{BOOT} và làm ESP32 khởi động lại. Hàm \texttt{open\_serial\_transport()} do đó mở cổng với \texttt{dsrdtr=False, rtscts=False}, đặt \texttt{rts = False}, \texttt{dtr = False}, chờ $2,5\text{ s}$ cho vi điều khiển ổn định rồi gọi \texttt{reset\_input\_buffer()} để loại bỏ dữ liệu rác trước khi bắt đầu truyền JSON-Lines.
 
 \subsubsection{2. Bộ máy AI Minimax độ sâu $d = 8$, Lượng giá Độ cơ động (Mobility), Luật Hòa 5 lần lặp và Học tăng cường rút kinh nghiệm (\texttt{minimax.py} \& \texttt{morris\_game.py})}
 Để nâng cấp trí tuệ nhân tạo từ mức chỉ nhìn trước 4 nửa nước đi ($d = 4$) lên mức \textbf{bất bại về mặt chiến thuật và biết tự rút kinh nghiệm sau các ván thua}, nhóm đã thiết kế mới ba cơ chế toán học trong mô-đun \texttt{pi/minimax.py} và \texttt{pi/morris\_game.py}:
@@ -1784,6 +1805,7 @@ Giao diện người dùng Web Dashboard được phát triển hoàn chỉnh tr
     \item \textbf{Màn hình Kết nối máy chủ trung tâm (Hình \ref{fig:ch3_web_connect_mode}a):} Cho phép nhập địa chỉ IP của Raspberry Pi 3 (\texttt{192.168.150.107}), kiểm tra trạng thái bắt tay WebSocket và hiển thị thông tin đề tài.
     \item \textbf{Màn hình Điểm danh đội hình xe \& Chọn chế độ đấu (Hình \ref{fig:ch3_web_connect_mode}b):} Tích hợp bảng \textbf{ROBOT CONTROL} với nút \textbf{PING} điểm danh đồng loạt toàn đội hình 6 xe qua ESP-NOW trong $400\text{ ms}$, hiển thị rõ thẻ trạng thái từng xe (\texttt{Xe 1..Xe 6 ONLINE / VẮNG}), nút điều khiển bật/tắt hệ thống đèn LED RGB trên cả 6 xe, và cho phép chọn chế độ \textit{Chơi với Máy (AI Minimax)} hoặc \textit{Chơi 2 Người}.
     \item \textbf{Màn hình Bàn cờ điều phối 6 Robot và Luồng Camera Top-Down thời gian thực (Hình \ref{fig:ch3_web_board_camera}a, b):} Bên trái là đồ thị sa bàn tương tác trực quan hiển thị vị trí thời gian thực của 3 xe Đội Xanh (Xe \#1..3) và 3 xe Đội Cam/AI (Xe \#4..6), số quân đã rút kinh nghiệm của AI và lịch sử nước đi; bên phải là khung hình \textbf{CAMERA STREAM} hiển thị luồng ảnh thực tế từ camera trên cao kèm đầy đủ khung nhận diện thẻ ArUco và góc hướng của từng xe.
+    \item \textbf{Màn hình Technical Monitoring Dashboard (Tab \textit{WEBSOCKET TERMINAL \& LOGS}):} Hiển thị trực tiếp luồng gói JSON-Lines hai chiều (\texttt{TX}/\texttt{RX}) giữa Pi 3 và Coordinator qua UART0 CH340 (\texttt{waypoint}, \texttt{set\_led}, \texttt{ping}, \texttt{ack}, \texttt{robot\_status}, \texttt{system\_info}, \texttt{fault}) cùng nhật ký sự kiện WebSocket. Hai bảng nhật ký có nút \textbf{Copy log UART} và \textbf{Copy nhật ký} sao chép toàn bộ nội dung đang hiển thị (theo bộ lọc TẤT CẢ/TX/RX) dưới dạng \texttt{[giờ] [hướng] [loại] JSON}, hoạt động cả khi truy cập qua HTTP LAN nhờ cơ chế dự phòng \texttt{document.execCommand('copy')}. Các thẻ trạng thái 6 xe hiển thị cường độ tín hiệu RSSI thực tế do Coordinator đo, còn bảng trạng thái hệ thống hiển thị số xe đang kết nối ($n/6$), dung lượng \texttt{Free Heap} của Coordinator và trạng thái WebSocket thực.
 \end{enumerate}
 
 \begin{figure}[H]
@@ -1893,17 +1915,18 @@ Tỷ lệ thành công kịch bản dời xe nhường đường (BFS Stack) & $
 \end{table}
 
 \subsection{Thực nghiệm 4: Kiểm thử đơn vị tự động toàn bộ phần mềm hệ thống (Automated Unit \& Integration Tests)}
-Bên cạnh thực nghiệm trên phần cứng vật lý, nhóm đã xây dựng bộ \textbf{52 bài kiểm thử tự động (Unit Tests \& Integration Tests)} bằng khung kiểm thử \texttt{unittest} của Python và trình kiểm tra kiểu tĩnh TypeScript (\texttt{tsc --noEmit}), bao phủ toàn bộ 4 mô-đun phần mềm cốt lõi:
+Bên cạnh thực nghiệm trên phần cứng vật lý, nhóm đã xây dựng bộ \textbf{59 bài kiểm thử tự động (Unit Tests \& Integration Tests)} bằng khung kiểm thử \texttt{pytest}/\texttt{unittest} của Python và biên dịch kiểm tra kiểu tĩnh TypeScript của giao diện Web (\texttt{vite build}), bao phủ toàn bộ các mô-đun phần mềm cốt lõi trong thư mục \texttt{pi/}:
 \begin{itemize}
-    \item \texttt{pi/tests/test\_coordinator\_protocol.py} (9 bài kiểm thử): Kiểm tra mã hóa/giải mã khung SLIP, kiểm tra mã vòng CRC16-CCITT, đóng gói điểm mốc âm/dương và lệnh điểm danh \texttt{robot\_id = 0}.
-    \item \texttt{pi/tests/test\_board\_planner.py} (10 bài kiểm thử): Kiểm tra đồ thị 9 nút giao, tìm đường ngắn nhất $A^*$ tránh xe cản, sinh chuỗi Waypoint từ bãi đỗ và kiểm tra phát hiện nghẽn đường.
-    \item \texttt{pi/tests/test\_camera\_service.py} (11 bài kiểm thử): Kiểm tra nhận diện ArUco, gom mẫu 4 góc, suy diễn hình học góc thứ 4, cắt phẳng Homography có chừa lề 80 px và bộ nhớ giữ dấu Anti-Flicker.
-    \item \texttt{pi/tests/test\_game\_and\_backend.py} (22 bài kiểm thử): Kiểm tra luật chơi Three Men's Morris, luật Hòa lặp trạng thái 5 lần, luật Hòa 50 nước đi, thuật toán Minimax độ sâu $d = 8$, cơ chế học rút kinh nghiệm \texttt{ExperienceMemory} sau ván thua nhân bản đối xứng $D_4$, thuật toán BFS Stack Evasion và luồng điểm danh \texttt{online\_ids}/\texttt{missing\_ids}.
+    \item \texttt{test\_backend.py} (9 bài): Kiểm tra backend quyền uy lượt chơi, phát sự kiện cho giao diện, chặn nước đi khi xe đang chạy, dời xe nhường cửa bãi đỗ và xử lý lỗi truyền thông.
+    \item \texttt{test\_board\_planner.py} (7 bài): Kiểm tra đồ thị 9 nút giao, tuyến đường bám vạch hợp lệ (không đi cắt chéo qua khoảng trắng), tránh nút bị chiếm và dọn đường nhiều bước theo thứ tự LIFO.
+    \item \texttt{test\_camera\_service.py} (5 bài) và \texttt{test\_robot\_heading.py} (6 bài): Kiểm tra gom mẫu 4 góc, hiệu chuẩn Homography, bù thị sai chiều cao thẻ $60\text{ mm}$ trên sa bàn $1362\times1022\text{ mm}$, hướng ban đầu $0$/$\pi$ của hai đội và chuẩn hóa góc về $[-\pi, \pi]$.
+    \item \texttt{test\_coordinator\_protocol.py} (4 bài), \texttt{test\_serial\_coordinator.py} (6 bài) và \texttt{test\_led\_and\_firmware.py} (3 bài): Kiểm tra mã hóa/giải mã JSON-Lines, điểm danh \texttt{online\_ids}/\texttt{missing\_ids}, lệnh đổi màu LED, kích thước gói ESP-NOW (18/18/28 byte) khớp \texttt{static\_assert} của firmware và việc mở cổng Serial có tắt RTS/DTR.
+    \item \texttt{test\_morris\_game.py} (6 bài), \texttt{test\_minimax.py} (10 bài) và \texttt{test\_websocket\_server.py} (3 bài): Kiểm tra luật chơi, luật Hòa lặp 5 lần và 50 nước, Minimax độ sâu $d = 8$, học rút kinh nghiệm sau ván thua và máy chủ WebSocket.
 \end{itemize}
-Toàn bộ \textbf{52/52 bài kiểm thử Python đều đạt kết quả thành công tuyệt đối (\texttt{OK - 52 passed in 0.85s})} và mã nguồn giao diện TypeScript biên dịch sạch với \textbf{0 lỗi (\texttt{0 errors})}, khẳng định tính đúng đắn, chặt chẽ và ổn định của toàn bộ hệ thống phần mềm.
+Toàn bộ \textbf{59/59 bài kiểm thử Python đều đạt (\texttt{59 passed in 3,34 s})}, firmware xe biên dịch bằng PlatformIO thành công (RAM $13,9\%$, Flash $61,1\%$) và mã nguồn giao diện TypeScript biên dịch sạch với \textbf{0 lỗi}, khẳng định tính đúng đắn và ổn định của toàn bộ hệ thống phần mềm.
 
 \section{Kết luận chương 3}
-Chương 3 đã trình bày trọn vẹn quá trình hiện thực hóa hệ thống ra quyết định và điều phối robot bầy đàn từ bản vẽ thiết kế đến sản phẩm thực tế vận hành trên sa bàn. Về phần cứng, nhóm đã thiết kế hoàn chỉnh sơ đồ nguyên lý, bản vẽ mạch in PCB 2 lớp và chế tạo đồng bộ 6 xe robot tự hành dùng vi điều khiển ESP32-WROOM-32D, cầu H DRV8833, động cơ N20 gắn Encoder, cảm biến quán tính MPU6050 và mảng 5 mắt hồng ngoại TCRT5000L. Về phần mềm, hệ thống đã kết nối thông suốt cả 3 tầng: từ dịch vụ thị giác máy tính OpenCV/ArUco cắt phẳng bản đồ Top-Down, bộ máy AI Minimax độ sâu $d = 8$ tích hợp học tăng cường rút kinh nghiệm đối xứng nhóm $D_4$, thuật toán quy hoạch tránh va chạm BFS Stack Evasion + $A^*$ trên Raspberry Pi 3, qua trạm điều phối FreeRTOS ESP-NOW hai chiều có khả năng điểm danh đích danh từng xe trong $400\text{ ms}$, xuống vòng lặp điều khiển PID + Gyro 200 Hz trên từng xe. Các kết quả đo đạc thực nghiệm và 52/52 bài kiểm thử tự động đã minh chứng hệ thống hoạt động ổn định, chính xác và đáp ứng đầy đủ mọi mục tiêu đề ra của Đồ án tốt nghiệp.
+Chương 3 đã trình bày trọn vẹn quá trình hiện thực hóa hệ thống ra quyết định và điều phối robot bầy đàn từ bản vẽ thiết kế đến sản phẩm thực tế vận hành trên sa bàn. Về phần cứng, nhóm đã thiết kế hoàn chỉnh sơ đồ nguyên lý, bản vẽ mạch in PCB 2 lớp và chế tạo đồng bộ 6 xe robot tự hành dùng vi điều khiển ESP32-WROOM-32D, cầu H DRV8833, động cơ N20 gắn Encoder, cảm biến quán tính MPU6050 và mảng 5 mắt hồng ngoại TCRT5000L. Về phần mềm, hệ thống đã kết nối thông suốt cả 3 tầng: từ dịch vụ thị giác máy tính OpenCV/ArUco cắt phẳng bản đồ Top-Down, bộ máy AI Minimax độ sâu $d = 8$ tích hợp học tăng cường rút kinh nghiệm đối xứng nhóm $D_4$, thuật toán quy hoạch tránh va chạm BFS Stack Evasion + $A^*$ trên Raspberry Pi 3, qua trạm điều phối FreeRTOS ESP-NOW hai chiều có khả năng điểm danh đích danh từng xe trong $400\text{ ms}$, xuống vòng lặp điều khiển PID + Gyro 200 Hz trên từng xe. Các kết quả đo đạc thực nghiệm và 59/59 bài kiểm thử tự động đã minh chứng hệ thống hoạt động ổn định, chính xác và đáp ứng đầy đủ mọi mục tiêu đề ra của Đồ án tốt nghiệp.
 
 % =============================================================================
 %                           KẾT LUẬN VÀ KIẾN NGHỊ
@@ -1924,12 +1947,12 @@ Sau quá trình nghiên cứu lý thuyết, thiết kế chế tạo phần cứ
     \item \textbf{Giải quyết trọn vẹn bài toán quy hoạch đường đi đa robot và thị giác máy tính trên cao:}
     \begin{itemize}
         \item Đã xây dựng thuật toán quy hoạch kết hợp \textbf{BFS Stack Evasion} và \textbf{$A^*$ tránh vật cản động}, cho phép các xe đang chắn tại nút cửa ngõ tự động trượt sang nút trống lân cận để nhường đường cho xe xuất phát từ bãi đỗ và tự động khôi phục lại đội hình theo nguyên tắc ngăn xếp LIFO với tỷ lệ thành công $100\%$.
-        \item Đã hoàn thiện dịch vụ thị giác máy tính OpenCV/ArUco hỗ trợ luồng camera IP không dây, tích hợp quét 2 lớp CLAHE khử lóa đèn, gom mẫu độc lập 4 góc kèm suy diễn hình học góc thứ 4, cắt phẳng bản đồ Top-Down $800\times800\text{ px}$ có chừa lề bãi đỗ và lọc giữ dấu Anti-Flicker EMA giúp định vị ổn định cả 10/10 thẻ ArUco với sai số vị trí $\pm 2,8\text{ mm}$ và sai số góc $\pm 1,4^\circ$.
+        \item Đã hoàn thiện dịch vụ thị giác máy tính OpenCV/ArUco hỗ trợ luồng camera IP không dây, tích hợp quét 2 lớp CLAHE khử lóa đèn, gom mẫu độc lập 4 góc kèm suy diễn hình học góc thứ 4, cắt phẳng bản đồ Top-Down $800\times800\text{ px}$ có chừa lề bãi đỗ, bù sai số thị sai chiều cao thẻ xe $60\text{ mm}$ trên sa bàn $1362\times1022\text{ mm}$ và lọc giữ dấu Anti-Flicker EMA giúp định vị ổn định cả 10/10 thẻ ArUco với sai số vị trí $\pm 2,8\text{ mm}$ và sai số góc $\pm 1,4^\circ$.
     \end{itemize}
     \item \textbf{Thiết kế, chế tạo thành công đội hình 6 robot tự hành và giao thức điều phối ESP-NOW hai chiều:}
     \begin{itemize}
         \item Đã thiết kế mạch nguyên lý, mạch in PCB 2 lớp và lắp ráp hoàn thiện 6 xe robot tự hành tích hợp ESP32-WROOM-32D, nguồn hạ áp kép cách ly MP1584EN + AMS1117-3.3V, cầu H DRV8833, động cơ N20 Encoder, IMU MPU6050, 5 mắt hồng ngoại TCRT5000L tự học ngưỡng lưu NVS và chuỗi 6 LED RGB WS2812B.
-        \item Đã xây dựng thành công kiến trúc đa nhiệm 5 tác vụ FreeRTOS trên ESP32 Coordinator và giao thức ESP-NOW hai chiều hoàn chỉnh, hỗ trợ điểm danh đồng loạt cả 6 xe trong $400\text{ ms}$, phân tách độc lập cờ xác nhận hoàn thành (\texttt{ACK}) và cờ báo lỗi (\texttt{ERR}), hiển thị đích danh từng xe có mặt và xe vắng mặt lên giao diện Web Dashboard thời gian thực.
+        \item Đã xây dựng thành công kiến trúc đa nhiệm 5 tác vụ FreeRTOS trên ESP32 Coordinator và giao thức ESP-NOW hai chiều hoàn chỉnh, hỗ trợ điểm danh đồng loạt cả 6 xe trong $400\text{ ms}$, phân tách độc lập cờ xác nhận hoàn thành (\texttt{ACK}) và cờ báo lỗi (\texttt{ERR}), gói phản hồi 28 byte kèm odometry, bù góc lắp ngược $180^\circ$ của MPU6050 và đồng bộ hướng từ camera, hiển thị đích danh từng xe có mặt và xe vắng mặt lên giao diện Web Dashboard thời gian thực.
     \end{itemize}
 \end{enumerate}
 

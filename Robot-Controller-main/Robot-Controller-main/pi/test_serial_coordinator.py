@@ -166,6 +166,121 @@ class SerialCoordinatorTests(unittest.TestCase):
         self.assertTrue(transport.serial_port.buffer_reset)
         mock_sleep.assert_called_once_with(2.5)
 
+    def test_in_transit_moving_telemetry_and_pose_ack_are_parsed(self):
+        """Moving status packets during waypoint execution stream pose events and ACK returns final pose."""
+        class StreamingSerial:
+            def __init__(self):
+                self.writes = []
+                self.responses = []
+
+            def write(self, data):
+                self.writes.append(data)
+                msg = decode_message(data)
+                idx = msg.payload["index"]
+                if idx == 0:
+                    self.responses.append(
+                        encode_message(
+                            msg.sequence,
+                            "ack",
+                            {
+                                "status": "reached",
+                                "robot_id": 1,
+                                "move_id": msg.payload["move_id"],
+                                "wp_index": 0,
+                                "x_mm": 0.0,
+                                "y_mm": 0.0,
+                                "yaw_rad": 0.0,
+                                "tick_A": 0,
+                                "tick_B": 0,
+                            },
+                        )
+                    )
+                else:
+                    # Emit periodic MOVING telemetry before final ACK
+                    self.responses.append(
+                        encode_message(
+                            36864,
+                            "robot_status",
+                            {
+                                "robot_id": 1,
+                                "status": "moving",
+                                "position": "1",
+                                "move_id": msg.payload["move_id"],
+                                "wp_index": 1,
+                                "x_mm": 55.0,
+                                "y_mm": 1.5,
+                                "yaw_rad": 0.02,
+                                "tick_A": 290,
+                                "tick_B": 288,
+                                "rssi_dbm": -48,
+                            },
+                        )
+                    )
+                    self.responses.append(
+                        encode_message(
+                            msg.sequence,
+                            "ack",
+                            {
+                                "status": "completed",
+                                "robot_id": 1,
+                                "move_id": msg.payload["move_id"],
+                                "wp_index": 1,
+                                "x_mm": 99.2,
+                                "y_mm": 0.8,
+                                "yaw_rad": 0.01,
+                                "tick_A": 530,
+                                "tick_B": 529,
+                            },
+                        )
+                    )
+
+            def readline(self):
+                return self.responses.pop(0) if self.responses else b""
+
+        events = []
+        port = StreamingSerial()
+        transport = SerialCoordinatorTransport(port, ack_timeout_s=0.1, on_event=events.append)
+        result = transport.execute(1, _two_waypoint_path(), move_id=3)
+
+        self.assertEqual(result["status"], "completed")
+        self.assertAlmostEqual(result["ack"]["x_mm"], 99.2)
+        self.assertEqual(result["ack"]["tick_A"], 530)
+        moving_events = [e for e in events if e.get("type") == "robot_status" and e.get("status") == "moving"]
+        self.assertEqual(len(moving_events), 1)
+        self.assertAlmostEqual(moving_events[0]["x_mm"], 55.0)
+        self.assertAlmostEqual(moving_events[0]["yaw_rad"], 0.02)
+
+    def test_in_transit_corridor_deviation_triggers_emergency_stop(self):
+        """If fresh Camera ArUco sees robot deviate > deviation_abort_mm from segment, emergency_stop fires."""
+        class SlowSerial:
+            def __init__(self):
+                self.writes = []
+                self.responses = []
+
+            def write(self, data):
+                self.writes.append(data)
+                msg = decode_message(data)
+                if msg.message_type == "waypoint" and msg.payload["index"] == 0:
+                    self.responses.append(encode_message(msg.sequence, "ack", {"status": "reached"}))
+
+            def readline(self):
+                return self.responses.pop(0) if self.responses else b""
+
+        events = []
+        port = SlowSerial()
+        transport = SerialCoordinatorTransport(
+            port,
+            ack_timeout_s=0.25,
+            on_event=events.append,
+            camera_pose_provider=lambda rid: {"robot_id": rid, "x_mm": 50.0, "y_mm": 180.0, "stale": False},
+            deviation_warn_mm=85.0,
+            deviation_abort_mm=145.0,
+        )
+        res = transport.execute(1, _two_waypoint_path(), move_id=9)
+        self.assertEqual(res["status"], "corridor_deviation_abort")
+        msg_types = [decode_message(w).message_type for w in port.writes]
+        self.assertIn("emergency_stop", msg_types)
+
 
 if __name__ == "__main__":
     unittest.main()

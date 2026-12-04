@@ -235,6 +235,30 @@ bool comms_send_status(uint8_t status, uint8_t move_id, uint8_t wp_index, uint8_
     return false;
 }
 
+bool comms_send_moving_best_effort(uint8_t move_id, uint8_t wp_index, uint8_t error_code) {
+    if (!s_ready) return false;
+    // Neu dang doi callback cua goi tin cay (REACHED/ARRIVED/ERROR/PONG) thi bo qua lan telemetry nay
+    // de callback on_sent khong bi nham giua goi best-effort va goi tin cay.
+    if (s_txActive && s_txWaitingCallback) return false;
+
+    RobotStatusPacket p = {};
+    p.robot_id    = g_robotId;
+    p.status      = ROBOT_STATUS_MOVING;
+    p.move_id     = move_id;
+    p.wp_index    = wp_index;
+    p.battery_pct = ROBOT_BATTERY_UNAVAILABLE;
+    p.rssi_dbm    = s_lastCoordinatorRssiDbm;
+    p.error_code  = error_code;
+    p.x_mm        = g_pose.x_mm;
+    p.y_mm        = g_pose.y_mm;
+    p.yaw_rad     = get_robot_heading_rad();
+    int32_t ticksA = 0, ticksB = 0;
+    drive_encoder_get_ticks(&ticksA, &ticksB);
+    p.encoder_ticks_a = ticksA;
+    p.encoder_ticks_b = ticksB;
+    return esp_now_send(COORDINATOR_MAC, (const uint8_t *)&p, sizeof(p)) == ESP_OK;
+}
+
 void comms_service(void) {
     if (!s_ready || !s_txQueue || !s_sendResultQueue) return;
     const uint32_t now = millis();
