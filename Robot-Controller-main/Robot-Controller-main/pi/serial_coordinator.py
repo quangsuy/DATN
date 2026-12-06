@@ -23,8 +23,8 @@ log = logging.getLogger(__name__)
 
 # Ngưỡng giám sát thời gian thực khi xe đang di chuyển (In-transit monitoring)
 MOVING_WATCHDOG_TIMEOUT_S = 1.2       # 1200 ms không thấy gói moving / ack -> cảnh báo
-SEGMENT_DEVIATION_WARN_MM = 85.0      # Lệch khỏi đoạn thẳng nối 2 waypoint > 85 mm -> cảnh báo
-SEGMENT_DEVIATION_ABORT_MM = 145.0    # Lệch vượt ngưỡng nguy hiểm > 145 mm -> dừng khẩn cấp
+SEGMENT_DEVIATION_WARN_MM = 90.0      # Lệch khỏi đoạn thẳng nối 2 waypoint > 90 mm -> cảnh báo
+SEGMENT_DEVIATION_ABORT_MM = 150.0    # Lệch vượt ngưỡng nguy hiểm > 150 mm -> dừng khẩn cấp
 
 
 def point_to_segment_distance_mm(

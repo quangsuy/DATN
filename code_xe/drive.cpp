@@ -189,16 +189,25 @@ void drive_update(void) {
         float gz;
         if (mpu_read_gz(&gz)) {
             s_gyroReadFailures = 0;
-            // Tu theo doi bias khi xe dung yen >0.4s (chong troi goc khi xe dang dung im)
-            if (s_stillSec > 0.4f && fabsf(gz - s_gyroBias) < 6.0f) {
-                s_gyroBias += 0.02f * (gz - s_gyroBias);
+            // Tu theo doi bias khi xe dung yen:
+            // - 0.4s..1.0s: tinh chinh muot sai lech nho (< 6 dps)
+            // - > 1.0s: mo rong nguong (< 80 dps) de tu phuc hoi neu luc bat nguon bi rung tay
+            if (stationary) {
+                if (s_stillSec > 1.0f && fabsf(gz - s_gyroBias) < 80.0f) {
+                    s_gyroBias += 0.05f * (gz - s_gyroBias);
+                } else if (s_stillSec > 0.4f && fabsf(gz - s_gyroBias) < 6.0f) {
+                    s_gyroBias += 0.02f * (gz - s_gyroBias);
+                }
+                // Khoa tich phan goc khi xe dung yen -> yaw_rad dung yen tuyet doi 0.000 rad/s
+                dth = 0.0f;
+            } else {
+                float rate = gz - s_gyroBias;
+                if (fabsf(rate) < 0.12f) rate = 0.0f; // vung chet chong troi nho
+                // gz>0 = nguoc chieu kim dong ho (truc Z len); khung y xuong -> GYRO_SIGN (-1) va dau chay-thuc s_gyroSignRt
+                float dth_gyro = GYRO_SIGN * s_gyroSignRt * rate * (float)M_PI / 180.0f * dt;
+                s_accGyro += dth_gyro;
+                dth = GYRO_WEIGHT * dth_gyro + (1.0f - GYRO_WEIGHT) * dth_enc;
             }
-            float rate = gz - s_gyroBias;
-            if (fabsf(rate) < 0.12f) rate = 0.0f;                           // vung chet chong troi nho
-            // gz>0 = nguoc chieu kim dong ho (truc Z len); khung y xuong -> GYRO_SIGN (-1) va dau chay-thuc s_gyroSignRt
-            float dth_gyro = GYRO_SIGN * s_gyroSignRt * rate * (float)M_PI / 180.0f * dt;
-            s_accGyro += dth_gyro;
-            dth = GYRO_WEIGHT * dth_gyro + (1.0f - GYRO_WEIGHT) * dth_enc;
         } else if (++s_gyroReadFailures >= GYRO_READ_FAILURE_LIMIT) {
             s_gyroOk = false;
             Serial.println("[IMU] mat ket noi MPU6050, tiep tuc bang encoder");
