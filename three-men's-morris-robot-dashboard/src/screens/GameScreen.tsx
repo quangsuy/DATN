@@ -586,6 +586,22 @@ export const GameScreen: React.FC<GameScreenProps> = ({
 
         {/* Controls */}
         <div className="flex items-center gap-2">
+          {/* Đồng bộ thế cờ từ Camera ArUco */}
+          <button
+            id="sync-board-camera-btn"
+            onClick={() => {
+              sound.playClick();
+              wsService.send({ type: 'sync_board_from_camera' });
+              wsService.addLog('info', '📷 Đã gửi yêu cầu đồng bộ vị trí các xe từ Camera ArUco lên bàn cờ.');
+              setPipelineStatus('ĐANG ĐỒNG BỘ THẾ CỜ TỪ CAMERA...');
+            }}
+            className="p-2.5 rounded-2xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/50 text-cyan-200 text-xs font-bold flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer"
+            title="Cập nhật vị trí hiện tại của các xe trên sa bàn lên bàn cờ Web qua Camera ArUco"
+          >
+            <RefreshCw className="w-4 h-4" />
+            <span className="hidden md:inline">ĐỒNG BỘ THẾ CỜ</span>
+          </button>
+
           {/* Toggle Technical HUD */}
           <button
             id="toggle-hud-btn"

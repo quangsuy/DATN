@@ -95,7 +95,21 @@ class MorrisWebSocketServer:
             return
         if action_type in ("get_camera_roi", "sync_camera_roi"):
             resync_board = bool(action.get("sync_board", False))
-            self.backend.sync_poses_from_camera(self.camera, sync_board_occupancy=resync_board)
+            if resync_board:
+                self.backend.sync_board_from_camera(self.camera)
+            else:
+                self.backend.sync_poses_from_camera(self.camera, sync_board_occupancy=False)
+            return
+        if action_type == "sync_board_from_camera":
+            self.backend.sync_board_from_camera(self.camera)
+            return
+        if action_type == "debug_move_robot":
+            self._ensure_hardware_transport_if_available()
+            self.backend.debug_move_robot(
+                int(action["robot_id"]),
+                int(action["to_node"]),
+                int(action.get("speed", 120)),
+            )
             return
         if action_type == "ping":
             self.backend._emit("pong")

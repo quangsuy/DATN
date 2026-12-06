@@ -640,6 +640,157 @@ class MorrisBackend:
             "robot_poses": dict(self.camera_robot_poses),
         }
 
+    def sync_board_from_camera(self, camera: Any = None) -> Dict[str, Any]:
+        """Đồng bộ toàn bộ thế cờ (9 ô bàn cờ + vị trí 6 xe) từ Camera ArUco lên hệ thống và Web."""
+        res = self.sync_poses_from_camera(camera, sync_board_occupancy=True)
+        cam_board = list(res.get("camera_board") or [None] * 9)
+
+        new_board: List[Optional[Player]] = [None] * 9
+        synced_robots: List[Dict[str, Any]] = []
+
+        # Đặt lại mặc định các xe về bãi đỗ trước khi gán các xe đang đứng trên 9 ô bàn cờ
+        for rid, robot in self.robots.items():
+            robot.current_node = None
+            robot.position = robot.bay_id
+
+        for node_idx in range(9):
+            rid = cam_board[node_idx]
+            if isinstance(rid, int) and rid in self.robots:
+                robot = self.robots[rid]
+                robot.current_node = node_idx
+                robot.position = str(node_idx)
+                if robot.status == "error":
+                    robot.status = "idle"
+                new_board[node_idx] = robot.team
+                synced_robots.append({
+                    "robot_id": rid,
+                    "node_index": node_idx,
+                    "node_name": NODE_LABELS[node_idx],
+                    "x_mm": round(robot.x_mm, 1),
+                    "y_mm": round(robot.y_mm, 1),
+                    "heading_deg": round(math.degrees(robot.heading_rad), 1),
+                })
+
+        p1_on_board = sum(1 for cell in new_board if cell == 1)
+        p2_on_board = sum(1 for cell in new_board if cell == 2)
+        next_phase = "move" if (p1_on_board >= 3 and p2_on_board >= 3) else "drop"
+
+        self.state = GameState(
+            board=tuple(new_board),
+            current_player=self.state.current_player,
+            phase=next_phase,
+            winner=None,
+            winning_line=None,
+            moves_without_progress=0,
+            is_draw=False,
+            draw_reason=None,
+        )
+        self.physical_position_valid = True
+        self._emit("game_state", **self.snapshot())
+        self._emit(
+            "board_synced_from_camera",
+            synced_count=len(synced_robots),
+            synced_robots=synced_robots,
+            camera_board=cam_board,
+        )
+        return {
+            "synced_count": len(synced_robots),
+            "synced_robots": synced_robots,
+            "board": list(new_board),
+            "phase": next_phase,
+        }
+
+    def debug_move_robot(self, robot_id: int, target_node: int, speed: int = 120) -> Dict[str, Any]:
+        """Điều khiển trực tiếp 1 xe bất kỳ tới ô đích trong chế độ Debug (chỉ cần >= 1 xe)."""
+        if robot_id not in self.robots:
+            raise IllegalMove(f"unknown robot_id={robot_id}")
+        if not (0 <= target_node < 9):
+            raise IllegalMove(f"invalid target_node={target_node}")
+
+        # Luôn đồng bộ pose tươi từ Camera ArUco trước khi gửi lệnh để có ô hiện tại + góc hướng đầu xe
+        if self.camera is not None:
+            self.sync_poses_from_camera(self.camera, sync_board_occupancy=False)
+
+        robot = self.robots[robot_id]
+        start_x = float(robot.x_mm)
+        start_y = float(robot.y_mm)
+        start_heading_rad = float(robot.heading_rad)
+        start_heading_mrad = int(round(start_heading_rad * 1000.0))
+        from_node_name = NODE_LABELS[robot.current_node] if isinstance(robot.current_node, int) and 0 <= robot.current_node < 9 else robot.position
+
+        target_x, target_y = DEFAULT_BOARD_NODES_MM[target_node]
+        move_heading_rad = math.atan2(target_y - start_y, target_x - start_x)
+        move_heading_mrad = int(round(move_heading_rad * 1000.0))
+
+        self._move_counter += 1
+        move_id = self._move_counter
+
+        waypoints = [
+            {
+                "index": 0,
+                "count": 2,
+                "x_mm": int(round(start_x)),
+                "y_mm": int(round(start_y)),
+                "heading_mrad": start_heading_mrad,
+                "speed": int(speed),
+                "from_node": from_node_name,
+                "current_heading_deg": round(math.degrees(start_heading_rad), 1),
+            },
+            {
+                "index": 1,
+                "count": 2,
+                "x_mm": int(round(target_x)),
+                "y_mm": int(round(target_y)),
+                "heading_mrad": move_heading_mrad,
+                "speed": int(speed),
+                "to_node": NODE_LABELS[target_node],
+            },
+        ]
+
+        self._emit(
+            "debug_move_started",
+            robot_id=robot_id,
+            move_id=move_id,
+            from_node=from_node_name,
+            to_node=NODE_LABELS[target_node],
+            start_x_mm=round(start_x, 1),
+            start_y_mm=round(start_y, 1),
+            current_heading_deg=round(math.degrees(start_heading_rad), 1),
+        )
+
+        robot.status = "moving"
+        for wp in waypoints:
+            ack = self.transport.send_waypoint(
+                robot_id=robot_id,
+                move_id=move_id,
+                index=wp["index"],
+                count=wp["count"],
+                x_mm=wp["x_mm"],
+                y_mm=wp["y_mm"],
+                heading_mrad=wp["heading_mrad"],
+                speed=wp["speed"],
+            )
+            if ack.get("status") not in ("reached", "completed", "ok"):
+                robot.status = "error"
+                self._emit("fault", robot_id=robot_id, message=f"debug_move_failed:{ack.get('status')}")
+                self._emit("game_state", **self.snapshot())
+                return {"ok": False, "robot_id": robot_id, "ack": ack}
+
+        robot.x_mm = float(target_x)
+        robot.y_mm = float(target_y)
+        robot.heading_rad = float(move_heading_rad)
+        robot.current_node = target_node
+        robot.position = str(target_node)
+        robot.status = "idle"
+        self._emit("game_state", **self.snapshot())
+        return {
+            "ok": True,
+            "robot_id": robot_id,
+            "from_node": from_node_name,
+            "to_node": NODE_LABELS[target_node],
+            "current_heading_deg": round(math.degrees(start_heading_rad), 1),
+        }
+
     def robot_for_move(self, move: Move) -> RobotRuntime:
         if not self.physical_position_valid:
             raise IllegalMove("robot positions require camera resynchronization")

@@ -55,15 +55,22 @@ static const uint8_t COORDINATOR_MAC[6] = {0x38, 0x18, 0x2B, 0xB1, 0xBC, 0xE4};
 #define PWM_MAX 255
 #define MIN_DRIVE_PWM                                                          \
   45 // PWM toi thieu de banh bat dau quay (can do lai sau khi doi PWM_FREQ_HZ)
-#define MIN_TURN_PWM 70
+#define MIN_TURN_PWM 78
 #define MAX_TURN_PWM                                                           \
   130 // gioi han PWM quay tai cho de tranh vot lo qua goc dich
+#define TURN_SLOW_ZONE_RAD 0.45f // ~25 do: giam toc tuyen tinh khi sap cham goc dich
+#define TURN_BRAKE_MS 20         // xung phanh nguoc nhe (ms) triet tieu quan tinh quay
+#define TURN_BRAKE_PWM 65        // luc phanh nguoc nhe khi cham nguong goc dich
 #define LINE_RUN_BASE_PWM 80 // toc do co so khi di thang (nut IO13)
 #define LINE_RUN_MIN_BASE                                                      \
   52 // toc do co so thap nhat khi vao cua gat (tu dong giam tu 80 -> 52)
-#define TURN_TOL_RAD 0.09f // ~5.1 do: tranh dao dong qua lai quanh goc dich
+#define TURN_TOL_RAD 0.05f // ~2.8 do: khoa chat truc vach den, tranh lech duong cheo 45 do
 #define DRIVE_TOL_MM 10.0f // ~10mm: dung muot tai tam nut ban co 450mm
 #define SLOW_ZONE_MM 50.0f // giam toc khi con < 50mm
+#define DRIVE_OVERSHOOT_GUARD_MM 30.0f      // chan cung an toan neu vuot qua leg_target_mm + 30mm
+#define LINE_FOLLOW_CUTOFF_BEFORE_GOAL_MM 80.0f // bam line khi cach dich > 80mm
+#define INTERSECTION_ARM_BEFORE_GOAL_MM 75.0f   // kich hoat phat hien nga tu khi con <= 75mm
+#define ERROR_CODE_OVERSHOOT 9                  // ma loi vuot qua quang duong encoder
 #define KP_TURN 135.0f     // PWM / rad
 #define KP_STEER 105.0f    // PWM / rad (giu huong luc chay thang)
 #define STEER_LIMIT_PWM 45.0f
@@ -104,7 +111,7 @@ static const uint8_t COORDINATOR_MAC[6] = {0x38, 0x18, 0x2B, 0xB1, 0xBC, 0xE4};
 #define TURN_PID_KD 22.0f
 #define TURN_PID_I_LIMIT 25.0f
 #define PHASE_TIMEOUT_MS 12000 // qua han -> bao loi
-#define SETTLE_MS 80
+#define SETTLE_MS 120
 
 // ----- Con quay MPU6050 (lap nguoc dau ve duoi xe 180 do = PI rad so voi QR)
 // ---
@@ -148,5 +155,6 @@ static const uint8_t COORDINATOR_MAC[6] = {0x38, 0x18, 0x2B, 0xB1, 0xBC, 0xE4};
 
 // ----- Khac -----------------------------------------------------
 #define HEARTBEAT_MS 3000
-#define MOVING_TELEMETRY_MS 150 // chu ky gui goi MOVING best-effort (150ms) khi dang chay waypoint
+#define MOVING_TELEMETRY_MS                                                    \
+  150 // chu ky gui goi MOVING best-effort (150ms) khi dang chay waypoint
 #define CMD_QUEUE_LEN 8

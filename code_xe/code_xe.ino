@@ -64,6 +64,23 @@ static bool     s_probeDone = false, s_flippedGyro = false, s_flippedMotor = fal
 static float    s_probeCmd = 0.0f;               // tich luy (huong lenh * thoi gian)
 static uint32_t s_turnStartMs = 0, s_turnLastMs = 0, s_turnPrintMs = 0;
 static float    s_turnAccum = 0.0f, s_turnLastTheta = 0.0f;   // tong goc da quay (rad) trong pha
+static float    s_turnEntryHeading = 0.0f;       // goc truoc pha NAV_TURN de in log chan doan
+static float    s_lastTurnDir = 0.0f;            // chieu quay cuoi cung (+1/-1) de phat xung phanh nguoc nhe
+static uint32_t s_turnBrakeUntil = 0;            // moc thoi gian ket thuc xung phanh nguoc (ms)
+
+// ---- Bo dem quang duong Encoder doc lap cho tung doan (NAV_DRIVE) ----
+static float    s_legTargetMm = 0.0f;            // quang duong muc tieu (450 mm hoac 636.4 mm)
+static int32_t  s_legStartTickA = 0, s_legStartTickB = 0;
+static const char *s_driveStopReason = "STOP_BY_ENCODER";
+
+static float nav_leg_traveled_mm(void) {
+    int32_t ta = 0, tb = 0;
+    drive_encoder_get_ticks(&ta, &tb);
+    const float mmPerTick = (2.0f * (float)M_PI * WHEEL_RADIUS_MM) / ENC_TICKS_PER_REV;
+    const float dA = fabsf((float)(ta - s_legStartTickA));
+    const float dB = fabsf((float)(tb - s_legStartTickB));
+    return 0.5f * (dA + dB) * mmPerTick;
+}
 
 
 // =============================================================
@@ -146,11 +163,21 @@ static void start_phase(NavState st) {
     s_expectTickA = false;
     s_expectTickB = false;
     pid_reset_navigation();
-    // moi pha quay: reset bo chan doan
+    // moi pha quay: reset bo chan doan & xung phanh nguoc
     s_probeDone = false; s_probeCmd = 0.0f;
     s_turnStartMs = s_turnLastMs = millis(); s_turnPrintMs = 0;
-    s_turnAccum = 0.0f; s_turnLastTheta = get_robot_heading_rad();
+    s_turnAccum = 0.0f;
+    s_turnEntryHeading = get_robot_heading_rad();
+    s_turnLastTheta = s_turnEntryHeading;
+    s_lastTurnDir = 0.0f;
+    s_turnBrakeUntil = 0;
     drive_probe_reset();
+
+    if (st == NAV_DRIVE) {
+        s_legTargetMm = hypotf(s_goalX - g_pose.x_mm, s_goalY - g_pose.y_mm);
+        drive_encoder_get_ticks(&s_legStartTickA, &s_legStartTickB);
+        s_driveStopReason = "STOP_BY_ENCODER";
+    }
 }
 
 // -------------------------------------------------------------
@@ -323,19 +350,55 @@ static void run_nav(void) {
     const float err = wrap_angle_rad(targetHeading - curHeading);
 
     if (s_nav == NAV_TURN || s_nav == NAV_FINAL_TURN) {
-        if (fabsf(err) < TURN_TOL_RAD) {
+        const uint32_t nowTurnMs = millis();
+        // Dang phat xung phanh nguoc nhe (active braking 20ms) de triet tieu quan tinh
+        if (s_turnBrakeUntil != 0) {
+            if (nowTurnMs < s_turnBrakeUntil) {
+                nav_drive_set(-s_lastTurnDir * s_turnSign * TURN_BRAKE_PWM,
+                              s_lastTurnDir * s_turnSign * TURN_BRAKE_PWM);
+                return;
+            }
+            s_turnBrakeUntil = 0;
             nav_drive_stop();
-            if (!s_settling) { s_settling = true; s_settleUntil = millis() + SETTLE_MS; return; }
-            if (millis() < s_settleUntil) return;
+            s_settling = true;
+            s_settleUntil = nowTurnMs + SETTLE_MS;
+            return;
+        }
+        if (fabsf(err) < TURN_TOL_RAD) {
+            if (!s_settling) {
+                if (s_lastTurnDir != 0.0f && TURN_BRAKE_MS > 0) {
+                    s_turnBrakeUntil = nowTurnMs + TURN_BRAKE_MS;
+                    nav_drive_set(-s_lastTurnDir * s_turnSign * TURN_BRAKE_PWM,
+                                  s_lastTurnDir * s_turnSign * TURN_BRAKE_PWM);
+                    return;
+                }
+                nav_drive_stop();
+                s_settling = true;
+                s_settleUntil = nowTurnMs + SETTLE_MS;
+                return;
+            }
+            nav_drive_stop();
+            if (nowTurnMs < s_settleUntil) return;
+            Serial.printf("[DIAG] %s DONE: before=%.1fdeg after=%.1fdeg tgt=%.1fdeg err=%.1fdeg\n",
+                          s_nav == NAV_FINAL_TURN ? "NAV_FINAL_TURN" : "NAV_TURN",
+                          s_turnEntryHeading * 57.2958f, curHeading * 57.2958f,
+                          targetHeading * 57.2958f, err * 57.2958f);
             if (s_nav == NAV_FINAL_TURN) finish_waypoint();
             else start_phase(NAV_DRIVE);
             return;
         }
         s_settling = false;
         const float pid = pid_turn_output(err);
-        const float maxTurnPwm = fminf((float)MAX_TURN_PWM, fmaxf((float)MIN_TURN_PWM, s_speed * 0.8f));
+        float maxTurnPwm = fminf((float)MAX_TURN_PWM, fmaxf((float)MIN_TURN_PWM, s_speed * 0.8f));
+        // Vung giam toc goc quay (TURN_SLOW_ZONE_RAD = 0.45 rad ~ 25 do): giam tuyen tinh xuong MIN_TURN_PWM
+        const float absErr = fabsf(err);
+        if (absErr < TURN_SLOW_ZONE_RAD) {
+            const float ratio = absErr / TURN_SLOW_ZONE_RAD;
+            maxTurnPwm = (float)MIN_TURN_PWM + (maxTurnPwm - (float)MIN_TURN_PWM) * ratio;
+        }
         const float pwm = clampf(fabsf(pid), MIN_TURN_PWM, maxTurnPwm);
         const float dir = pid > 0 ? 1.0f : -1.0f;
+        s_lastTurnDir = dir;
 
         // --- bo bao ve 1: quay qua 1,1 vong ma khong hoi tu -> bao loi 8 ngay (khong cho het timeout) ---
         const uint32_t nowMs = millis();
@@ -391,11 +454,42 @@ static void run_nav(void) {
         return;
     }
 
-    const float along = dx * cosf(curHeading) + dy * sinf(curHeading);
-    if (dist <= DRIVE_TOL_MM || along <= 0.0f) {
+    const float legTraveledMm = nav_leg_traveled_mm();
+    // 1. Chan cung an toan chong lao khoi ban co khi Encoder vuot qua leg_target_mm + 30 mm
+    if (s_legTargetMm > 1.0f && legTraveledMm >= s_legTargetMm + DRIVE_OVERSHOOT_GUARD_MM) {
         nav_drive_stop();
-        if (!s_settling) { s_settling = true; s_settleUntil = millis() + SETTLE_MS; return; }
+        Serial.printf("[DIAG] NAV_DRIVE STOP_BY_OVERSHOOT_GUARD: target=%.1fmm traveled=%.1fmm pose=(%.0f,%.0f)\n",
+                      s_legTargetMm, legTraveledMm, g_pose.x_mm, g_pose.y_mm);
+        fail(ERROR_CODE_OVERSHOOT);
+        return;
+    }
+
+    // 2. Phat hien tam nut giao bang 5 mat TCRT5000L khi da vao vung lan can dich (>= leg_target_mm - 75 mm)
+    uint8_t activeEyes = 0;
+    const bool intersectionArmed = (s_legTargetMm >= 150.0f) &&
+                                   (legTraveledMm >= s_legTargetMm - INTERSECTION_ARM_BEFORE_GOAL_MM);
+    const bool hitIntersection = intersectionArmed && pid_line_is_intersection(&activeEyes);
+
+    const float along = dx * cosf(curHeading) + dy * sinf(curHeading);
+    const bool hitEncoder = (dist <= DRIVE_TOL_MM) || (along <= 0.0f) ||
+                            (s_legTargetMm > 1.0f && legTraveledMm >= s_legTargetMm);
+    if (hitIntersection || hitEncoder) {
+        nav_drive_stop();
+        if (!s_settling) {
+            if (hitIntersection) {
+                s_driveStopReason = "STOP_BY_LINE_CROSS";
+                drive_set_position(s_goalX, s_goalY);
+            } else {
+                s_driveStopReason = "STOP_BY_ENCODER";
+            }
+            s_settling = true;
+            s_settleUntil = millis() + SETTLE_MS;
+            return;
+        }
         if (millis() < s_settleUntil) return;
+        Serial.printf("[DIAG] NAV_DRIVE %s: target=%.1fmm traveled=%.1fmm eyes=%u pose=(%.0f,%.0f)\n",
+                      s_driveStopReason, s_legTargetMm, legTraveledMm,
+                      (unsigned)activeEyes, g_pose.x_mm, g_pose.y_mm);
         const bool isLastWp = (s_wpIndex + 1 >= s_wpCount);
         if (isLastWp && fabsf(wrap_angle_rad(s_goalHeading - curHeading)) > TURN_TOL_RAD * 1.5f) {
             start_phase(NAV_FINAL_TURN);
@@ -413,7 +507,9 @@ static void run_nav(void) {
     float steer;
     float lineErr;
     uint16_t lineSum = 0;
-    if (pid_line_read_error(&lineErr, &lineSum)) {
+    const bool allowLineFollow = (s_legTargetMm <= 1.0f) ||
+                                 (legTraveledMm < s_legTargetMm - LINE_FOLLOW_CUTOFF_BEFORE_GOAL_MM);
+    if (allowLineFollow && pid_line_read_error(&lineErr, &lineSum)) {
         steer = pid_line_output(lineErr);
     } else {
         steer = KP_STEER * err;

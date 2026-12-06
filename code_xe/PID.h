@@ -11,6 +11,7 @@ void pid_set_line_run(bool enabled);
 void pid_set_status_led(bool enabled);
 
 bool pid_line_read_error(float *error, uint16_t *sumOut);
+bool pid_line_is_intersection(uint8_t *activeCountOut);
 void pid_reset_navigation(void);
 void pid_reset_line_tracking(void);
 float pid_turn_output(float error);

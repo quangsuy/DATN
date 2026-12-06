@@ -532,6 +532,31 @@ bool pid_line_read_error(float *error, uint16_t *sumOut) {
 #endif
 }
 
+bool pid_line_is_intersection(uint8_t *activeCountOut) {
+#if !USE_LINE_FOLLOW
+    if (activeCountOut) *activeCountOut = 0;
+    return false;
+#else
+    static const uint8_t pins[5] = {PIN_LINE_1, PIN_LINE_2, PIN_LINE_3, PIN_LINE_4, PIN_LINE_5};
+    uint8_t activeCount = 0;
+    bool eyeActive[5] = {false, false, false, false, false};
+    for (uint8_t i = 0; i < 5; i++) {
+        uint32_t raw = analogRead(pins[i]);
+        bool active = false;
+        if (s_lineCal) {
+            active = line_level(i, raw) > 0;
+        } else {
+            active = LINE_DARK_HIGH ? (raw >= LINE_THRESHOLD) : (raw <= LINE_THRESHOLD);
+        }
+        eyeActive[i] = active;
+        if (active) activeCount++;
+    }
+    if (activeCountOut) *activeCountOut = activeCount;
+    // Cham tam nut giao khi >= 3 mat thay vach den HOAC dong thoi ca 2 mat ngoai cung (trai & phai)
+    return (activeCount >= 3) || (eyeActive[0] && eyeActive[4]);
+#endif
+}
+
 // -------------------------------------------------------------
 // pid_dt: tính dt (giây) từ lần gọi trước, kẹp [1ms, 50ms].
 // -------------------------------------------------------------

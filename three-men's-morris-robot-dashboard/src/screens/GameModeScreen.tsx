@@ -946,19 +946,20 @@ export const GameModeScreen: React.FC<GameModeScreenProps> = ({ onStartGame, onB
                 </button>
               </div>
 
-              <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+              <div className="flex items-center gap-2 w-full sm:w-auto justify-end flex-wrap">
                 {!allHardwareReady && (
                   <button
                     type="button"
+                    disabled={onlineCount < 1 && camDetectedCount < 1}
                     onClick={() => {
                       sound.playClick();
                       setShowPreFlightModal(false);
                       onStartGame(selectedMode, selectedColor, firstPlayer, { team1: team1Color, team2: team2Color });
                     }}
-                    className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-slate-200 cursor-pointer"
-                    title="Cho phép vào bàn cờ ngay cả khi mới bật 1-2 xe để phục vụ debug từng phần"
+                    className="px-4 py-2.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 disabled:bg-slate-800 disabled:text-slate-500 border border-cyan-400/50 text-xs font-extrabold text-cyan-200 cursor-pointer transition-all"
+                    title="Chế độ Debug xe: chỉ cần tối thiểu 1 xe kết nối là có thể vào điều khiển và kiểm thử từng xe"
                   >
-                    BỎ QUA & VÀO DEBUG
+                    CHẾ ĐỘ DEBUG XE ({Math.max(onlineCount, camDetectedCount)}/6 XE)
                   </button>
                 )}
 
