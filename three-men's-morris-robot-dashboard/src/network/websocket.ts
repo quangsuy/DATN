@@ -987,11 +987,16 @@ class WebSocketService {
             this.broadcast(data);
             return;
           }
-          if (data.type === 'game_state' || data.type === 'hardware_check_result' || data.type === 'system_telemetry') {
+          if (
+            data.type === 'game_state' ||
+            data.type === 'board_synced_from_camera' ||
+            data.type === 'hardware_check_result' ||
+            data.type === 'system_telemetry'
+          ) {
             if (Array.isArray(data.camera_board) && data.camera_board.length === 9) {
               this.cameraBoard = [...data.camera_board];
             }
-            if (data.robot_poses) {
+            if ('robot_poses' in data && data.robot_poses) {
               this.cameraRobotPoses = { ...data.robot_poses };
             }
             if (data.type === 'hardware_check_result') {
@@ -1032,6 +1037,7 @@ class WebSocketService {
           if (
             this.isSimulated &&
             data.type !== 'hardware_check_result' &&
+            data.type !== 'board_synced_from_camera' &&
             data.type !== 'team_color_applied' &&
             data.type !== 'led_applied' &&
             data.type !== 'pong'
@@ -1184,12 +1190,34 @@ class WebSocketService {
       return;
     }
 
+    // Các lệnh đồng bộ Camera / kiểm tra phần cứng luôn ưu tiên đẩy xuống Pi 3
+    if (
+      action.type === 'hardware_check' ||
+      action.type === 'get_camera_roi' ||
+      action.type === 'sync_board_from_camera'
+    ) {
+      if (!this.socket || this.socket.readyState === WebSocket.CLOSED) {
+        this.connect();
+      }
+      if (this.socket && this.socket.readyState === WebSocket.OPEN) {
+        this.socket.send(JSON.stringify(action));
+      } else if (this.socket && this.socket.readyState === WebSocket.CONNECTING) {
+        this.pendingActions.push(action);
+      } else {
+        this.addLog('warn', `Không thể gửi [${action.type}]: WebSocket chưa kết nối tới Raspberry Pi 3.`);
+      }
+      return;
+    }
+
     // Chế độ MÔ PHỎNG DEMO: chạy hoàn toàn độc lập trên LocalSimulationEngine
-    if (this.isSimulated && action.type !== 'hardware_check' && action.type !== 'get_camera_roi') {
+    if (this.isSimulated) {
       this.handleLocalSimulatedAction(action);
       return;
     }
 
+    if (!this.socket || this.socket.readyState === WebSocket.CLOSED) {
+      this.connect();
+    }
     if (this.socket && this.socket.readyState === WebSocket.OPEN) {
       this.socket.send(JSON.stringify(action));
     } else if (this.socket && this.socket.readyState === WebSocket.CONNECTING) {

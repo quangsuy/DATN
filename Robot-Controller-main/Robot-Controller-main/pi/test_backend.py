@@ -377,6 +377,71 @@ class BackendTests(unittest.TestCase):
         self.assertEqual(backend.robots[1].status, "error")
         self.assertFalse(backend.physical_position_valid)
 
+    def test_sync_board_from_camera_updates_virtual_board_and_present_robots(self):
+        """sync_board_from_camera maps detected ArUco robots onto board nodes & staging bays and emits full snapshot."""
+
+        class OneRobotOnBoardOneInBayCamera:
+            online = True
+            calibrated = True
+
+            def status(self):
+                cam_board = [None] * 9
+                cam_board[4] = 1  # Xe #1 đang đứng ở tâm B2 (node 4)
+                return {
+                    "online": True,
+                    "calibrated": True,
+                    "fps": 24.0,
+                    "camera_board": cam_board,
+                    "robot_poses": {
+                        "1": {
+                            "robot_id": 1,
+                            "team": 1,
+                            "x_mm": 448.0,
+                            "y_mm": 452.0,
+                            "heading_rad": 0.0,
+                            "heading_deg": 90.0,
+                            "node_index": 4,
+                            "node_name": "B2",
+                            "zone": "B2",
+                            "stale": False,
+                        },
+                        "4": {
+                            "robot_id": 4,
+                            "team": 2,
+                            "x_mm": 1038.0,
+                            "y_mm": 449.0,
+                            "heading_rad": 3.1416,
+                            "heading_deg": 270.0,
+                            "node_index": None,
+                            "node_name": "bay_5",
+                            "zone": "BAY-5",
+                            "stale": False,
+                        },
+                    },
+                }
+
+        backend = MorrisBackend(camera=OneRobotOnBoardOneInBayCamera())
+        events = []
+        backend.subscribe(events.append)
+
+        res = backend.sync_board_from_camera()
+
+        self.assertEqual(res["board"][4], 1)
+        self.assertEqual(backend.robots[1].current_node, 4)
+        self.assertEqual(backend.robots[1].position, "4")
+        self.assertIsNone(backend.robots[4].current_node)
+        self.assertEqual(backend.robots[4].position, "BAY-5")
+        self.assertEqual(res["present_robot_ids"], [1, 4])
+
+        game_states = [e for e in events if e.get("type") == "game_state"]
+        self.assertTrue(len(game_states) >= 1)
+        last_gs = game_states[-1]
+        self.assertEqual(last_gs["board"][4], 1)
+        self.assertEqual(last_gs["present_robot_ids"], [1, 4])
+        r1_snap = next(r for r in last_gs["robots"] if r["robot_id"] == 1)
+        self.assertEqual(r1_snap["current_node"], 4)
+        self.assertTrue(r1_snap["present"])
+
 
 if __name__ == "__main__":
     unittest.main()

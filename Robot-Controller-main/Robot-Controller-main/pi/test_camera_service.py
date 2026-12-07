@@ -130,6 +130,158 @@ class CameraServiceTests(unittest.TestCase):
         self.assertAlmostEqual(x_true, 0.0, places=3)
         self.assertAlmostEqual(y_true, 0.0, places=3)
 
+    def test_rectangular_warp_is_isotropic_and_cam_height_is_1400mm(self) -> None:
+        from .camera_service import (
+            CAM_HEIGHT_MM,
+            CAMERA_HEIGHT_MM,
+            WARP_HEIGHT,
+            WARP_WIDTH,
+            board_mm_to_warped_px,
+        )
+
+        self.assertEqual(CAM_HEIGHT_MM, 1400.0)
+        self.assertEqual(CAMERA_HEIGHT_MM, 1400.0)
+        self.assertEqual((WARP_WIDTH, WARP_HEIGHT), (1040, 800))
+
+        # Ô vuông A1(0,0) -> B2(450,450) phải có cạnh pixel ngang bằng đúng cạnh pixel dọc (không dãn dọc)
+        ax, ay = board_mm_to_warped_px(0.0, 0.0)
+        bx, by = board_mm_to_warped_px(450.0, 450.0)
+        dx_px = bx - ax
+        dy_px = by - ay
+        self.assertAlmostEqual(dx_px, dy_px, delta=0.5)
+
+    def test_8_image_lens_calibration_and_3d_ray_plane_projection_at_1400mm(self) -> None:
+        """Hiệu chuẩn 8 ảnh bàn cờ caro xung quanh sa bàn + giải solvePnP + chiếu tia 3D lên nóc xe (Z = -60mm)
+        ở độ cao treo camera H_cam = 1400.0 mm khử sạch thị sai ở cột rìa C1(900, 0) và bãi đỗ BAY-1(-140, 8).
+        """
+        from .calibrate_camera import calibrate_from_frames
+        from .camera_service import CORNER_3D_FLOOR_MM, CORNER_IDS, ROBOT_MARKER_HEIGHT_MM
+
+        img_w, img_h = 960, 540
+        K_true = np.array([[720.0, 0.0, 480.0], [0.0, 720.0, 270.0], [0.0, 0.0, 1.0]], dtype=np.float64)
+        dist_true = np.array([-0.14, 0.04, 0.0, 0.0, 0.0], dtype=np.float64)
+
+        # Tạo 8 ảnh tổng hợp bàn cờ caro 7x5 (8x6 ô đen trắng) ở 8 tư thế nghiêng/xoay quanh bàn cờ
+        cols, rows, sq = 7, 5, 25.0
+        board_w_px, board_h_px = (cols + 1) * 60, (rows + 1) * 60
+        chess_tex = np.full((board_h_px + 80, board_w_px + 80, 3), 255, dtype=np.uint8)
+        for r in range(rows + 1):
+            for c in range(cols + 1):
+                if (r + c) % 2 == 0:
+                    x0, y0 = 40 + c * 60, 40 + r * 60
+                    chess_tex[y0 : y0 + 60, x0 : x0 + 60] = 0
+
+        # Tọa độ 4 góc ngoài của mặt phẳng bàn cờ caro (có mép trắng ngoài) tương ứng trong không gian 3D:
+        # Góc trong đầu tiên (0,0) nằm tại pixel (100, 100) của texture, góc trong cuối (cols-1, rows-1)
+        # nằm tại pixel (40 + cols*60, 40 + rows*60) -> 4 góc (40,40)..(40+board_w_px, 40+board_h_px)
+        # tương ứng với [-sq, -sq] .. [cols*sq, rows*sq]!
+        tex_quad_px = np.float32(
+            [
+                [100, 100],
+                [40 + cols * 60, 100],
+                [40 + cols * 60, 40 + rows * 60],
+                [100, 40 + rows * 60],
+            ]
+        )
+        obj_quad_3d = np.float32(
+            [
+                [0.0, 0.0, 0.0],
+                [(cols - 1) * sq, 0.0, 0.0],
+                [(cols - 1) * sq, (rows - 1) * sq, 0.0],
+                [0.0, (rows - 1) * sq, 0.0],
+            ]
+        )
+
+        # Render 8 ảnh bị méo ống kính thực dist_true bằng cv2.initUndistortRectifyMap với lưới tọa độ méo:
+        # Lưu ý: undistortPoints(dist_pts) nhận điểm ĐÃ MÉO và trả về điểm KHÔNG MÉO, nên để dựng ảnh ĐÃ MÉO
+        # từ ảnh pinhole, tại mỗi pixel (u_d, v_d) ta cần map tới (u_p, v_p) = projectPoints(ray_p, dist=0)
+        # với ray_p là nghiệm của projectPoints(ray_p, dist_true) == (u_d, v_d) — tức chính là undistortPoints!
+        # Còn các pose_8 cần rải rộng khắp 4 góc và giữa khung hình 960x540 (như 8 ảnh chụp quanh bàn cờ)
+        # để OpenCV tách biệt hoàn toàn tiêu cự f và hệ số méo radial k1, k2!
+        poses_8 = [
+            ([0.40, -0.18, 0.05], [-210.0, -110.0, 460.0]),  # Góc trên-trái
+            ([-0.36, 0.24, -0.15], [55.0, -110.0, 465.0]),   # Góc trên-phải
+            ([0.34, 0.28, 0.22], [45.0, 10.0, 460.0]),       # Góc dưới-phải
+            ([-0.32, -0.32, -0.25], [-205.0, 10.0, 455.0]),  # Góc dưới-trái
+            ([0.44, 0.05, 0.32], [-80.0, -115.0, 470.0]),    # Cạnh trên giữa
+            ([-0.42, -0.08, 0.12], [-85.0, 15.0, 465.0]),    # Cạnh dưới giữa
+            ([0.12, -0.44, -0.20], [-215.0, -50.0, 460.0]),  # Cạnh trái giữa
+            ([-0.15, 0.42, 0.38], [50.0, -50.0, 465.0]),     # Cạnh phải giữa
+        ]
+        # Dựng map làm méo ảnh chuẩn: tại mỗi pixel ảnh méo (u_d, v_d), tra điểm ảnh pinhole (u_p, v_p)
+        # sao cho projectPoints((u_p, v_p), dist_true) == (u_d, v_d).
+        # Hàm cv2.initUndistortRectifyMap(K, dist) trả về map1, map2 mà tại (u_p, v_p) cho ra (u_d, v_d).
+        # Còn để đi từ (u_d, v_d) -> (u_p, v_p), ta giải bằng projectPoints lặp 4 bước:
+        grid_x, grid_y = np.meshgrid(np.arange(img_w, dtype=np.float32), np.arange(img_h, dtype=np.float32))
+        target_uv = np.stack([grid_x, grid_y], axis=-1).reshape(-1, 2)
+        est_up_vp = target_uv.copy()
+        zero_vec = np.zeros((3, 1), dtype=np.float64)
+        for _ in range(4):
+            rays = np.column_stack(
+                [
+                    (est_up_vp[:, 0] - K_true[0, 2]) / K_true[0, 0],
+                    (est_up_vp[:, 1] - K_true[1, 2]) / K_true[1, 1],
+                    np.ones(len(est_up_vp), dtype=np.float32),
+                ]
+            ).astype(np.float64)
+            proj_uv, _ = cv2.projectPoints(rays, zero_vec, zero_vec, K_true, dist_true)
+            est_up_vp += target_uv - proj_uv.reshape(-1, 2).astype(np.float32)
+        map_x = est_up_vp[:, 0].reshape(img_h, img_w)
+        map_y = est_up_vp[:, 1].reshape(img_h, img_w)
+
+        calib_frames = []
+        for rv_list, tv_list in poses_8:
+            rv = np.array(rv_list, dtype=np.float64).reshape(3, 1)
+            tv = np.array(tv_list, dtype=np.float64).reshape(3, 1)
+            proj_undist, _ = cv2.projectPoints(obj_quad_3d, rv, tv, K_true, np.zeros(5))
+            H = cv2.getPerspectiveTransform(tex_quad_px, proj_undist.reshape(4, 2).astype(np.float32))
+            pinhole_img = cv2.warpPerspective(chess_tex, H, (img_w, img_h), borderValue=(235, 235, 235))
+            distorted_img = cv2.remap(pinhole_img, map_x, map_y, cv2.INTER_LINEAR, borderValue=(235, 235, 235))
+            calib_frames.append(distorted_img)
+
+        intrinsics_file = os.path.join(self.tmp, "camera_intrinsics.json")
+        cal_res = calibrate_from_frames(
+            calib_frames,
+            pattern_size=(cols, rows),
+            square_size_mm=sq,
+            output_path=intrinsics_file,
+        )
+        self.assertEqual(cal_res["num_images_used"], 8)
+        self.assertLess(float(cal_res["rms_error"]), 1.0)
+        self.assertTrue(os.path.exists(intrinsics_file))
+
+        # Đặt camera ảo ở độ cao 1400.0 mm hơi lệch tâm và nghiêng nhẹ (X_c=420, Y_c=510, Z_c=-1400 mm)
+        R_cam, _ = cv2.Rodrigues(np.array([0.04, -0.03, 0.02], dtype=np.float64))
+        C_cam = np.array([[420.0], [510.0], [-1400.0]], dtype=np.float64)
+        t_cam = -R_cam @ C_cam
+        rvec_cam, _ = cv2.Rodrigues(R_cam)
+
+        corner_3d = np.array([CORNER_3D_FLOOR_MM[cid] for cid in CORNER_IDS], dtype=np.float64)
+        corner_px, _ = cv2.projectPoints(corner_3d, rvec_cam, t_cam, K_true, dist_true)
+
+        svc = CameraService(
+            source=lambda: self.frame.copy(),
+            width=img_w,
+            height=img_h,
+            calib_path=os.path.join(self.tmp, "calib_3d.json"),
+            intrinsics_path=intrinsics_file,
+        )
+        self.assertTrue(svc.intrinsics_loaded)
+        svc._finish_calibration(custom_points=corner_px.reshape(4, 2).astype(np.float32), is_estimated=False)
+        self.assertIsNotNone(svc._cam_center_3d)
+        self.assertAlmostEqual(abs(float(svc._cam_center_3d[2])), 1400.0, delta=25.0)
+
+        # Kiểm tra định vị 3D cho xe ở cột rìa C1(900, 0) và bãi đỗ BAY-1(-140, 8) có nóc cao 60mm (Z = -60mm)
+        for true_x, true_y in [(900.0, 0.0), (-140.0, 8.0), (0.0, 900.0)]:
+            roof_3d = np.array([[true_x, true_y, -ROBOT_MARKER_HEIGHT_MM]], dtype=np.float64)
+            roof_px, _ = cv2.projectPoints(roof_3d, rvec_cam, t_cam, K_true, dist_true)
+            u, v = float(roof_px[0, 0, 0]), float(roof_px[0, 0, 1])
+            est_xy = svc.project_pixel_to_plane_3d(u, v, ROBOT_MARKER_HEIGHT_MM)
+            self.assertIsNotNone(est_xy)
+            assert est_xy is not None
+            err_mm = float(np.hypot(est_xy[0] - true_x, est_xy[1] - true_y))
+            self.assertLess(err_mm, 5.0)
+
 
 if __name__ == "__main__":
     unittest.main()

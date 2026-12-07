@@ -1,5 +1,16 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { GameMode, PlayerColor, RobotInfo, GamePhase, MoveStep, AStarLog, MinimaxLog, TeamColors } from '../types';
+import {
+  GameMode,
+  PlayerColor,
+  RobotInfo,
+  GamePhase,
+  MoveStep,
+  AStarLog,
+  MinimaxLog,
+  TeamColors,
+  CameraRobotPose,
+  ServerRobotSnapshot,
+} from '../types';
 import { Board } from '../components/Board';
 import { CameraStream } from '../components/CameraStream';
 import { VictoryModal } from '../components/VictoryModal';
@@ -28,6 +39,8 @@ interface GameScreenProps {
   firstPlayer: 1 | 2;
   soundEnabled: boolean;
   teamColors: TeamColors;
+  isDebugMode?: boolean;
+  initialPresentRobotIds?: number[];
   onToggleSound: () => void;
   onBackToMenu: () => void;
   onOpenDashboard: () => void;
@@ -39,6 +52,8 @@ export const GameScreen: React.FC<GameScreenProps> = ({
   firstPlayer,
   soundEnabled,
   teamColors,
+  isDebugMode = false,
+  initialPresentRobotIds = [],
   onToggleSound,
   onBackToMenu,
   onOpenDashboard,
@@ -78,6 +93,14 @@ export const GameScreen: React.FC<GameScreenProps> = ({
   const [pipelineStatus, setPipelineStatus] = useState<string>('Hệ thống sẵn sàng');
   const [aiLessonsLearned, setAiLessonsLearned] = useState<number>(0);
   const [aiUsedExperience, setAiUsedExperience] = useState<boolean>(false);
+  const [presentRobotIds, setPresentRobotIds] = useState<number[]>(() => {
+    const initial = new Set<number>(initialPresentRobotIds);
+    (wsService.telemetry.onlineIds || []).forEach((id) => initial.add(id));
+    Object.values(wsService.cameraRobotPoses || {}).forEach((p) => {
+      if (p && !p.stale && typeof p.robot_id === 'number') initial.add(p.robot_id);
+    });
+    return Array.from(initial).sort((a, b) => a - b);
+  });
 
   const animationTimerRef = useRef<any>(null);
   const robotsRef = useRef<RobotInfo[]>(robots);
@@ -85,6 +108,107 @@ export const GameScreen: React.FC<GameScreenProps> = ({
   useEffect(() => {
     robotsRef.current = robots;
   }, [robots]);
+
+  // Hàm ánh xạ trực tiếp trạng thái xe từ Backend / Camera lên bàn cờ ảo bên trái
+  const applyCameraAndServerRobots = (
+    serverRobots?: ServerRobotSnapshot[],
+    cameraBoard?: (number | null)[],
+    robotPoses?: Record<string, CameraRobotPose>,
+    serverPresentIds?: number[],
+    forceReplaceNodes: boolean = false,
+  ) => {
+    const seenSet = new Set<number>(serverPresentIds || []);
+    (wsService.telemetry.onlineIds || []).forEach((id) => seenSet.add(id));
+    if (robotPoses) {
+      Object.entries(robotPoses).forEach(([k, p]) => {
+        if (p && !p.stale) {
+          const rid = typeof p.robot_id === 'number' ? p.robot_id : Number(k);
+          if (!Number.isNaN(rid)) seenSet.add(rid);
+        }
+      });
+    }
+    if (Array.isArray(cameraBoard)) {
+      cameraBoard.forEach((rid) => {
+        if (typeof rid === 'number') seenSet.add(rid);
+      });
+    }
+    if (Array.isArray(serverRobots)) {
+      serverRobots.forEach((sr) => {
+        if (sr.present || sr.qr_seen) seenSet.add(sr.robot_id);
+      });
+    }
+    if (seenSet.size > 0) {
+      setPresentRobotIds(Array.from(seenSet).sort((a, b) => a - b));
+    }
+
+    setRobots((prev) =>
+      prev.map((r) => {
+        const sr = serverRobots?.find((item) => item.robot_id === r.id);
+        const cp = robotPoses?.[String(r.id)];
+        const camNodeIdx = Array.isArray(cameraBoard) ? cameraBoard.findIndex((rid) => rid === r.id) : -1;
+
+        let nextNode = r.currentNode;
+        if (sr) {
+          nextNode = typeof sr.current_node === 'number' ? sr.current_node : null;
+        } else if (forceReplaceNodes) {
+          if (camNodeIdx >= 0) {
+            nextNode = camNodeIdx;
+          } else if (cp && !cp.stale && typeof cp.node_index === 'number') {
+            nextNode = cp.node_index;
+          } else {
+            nextNode = null;
+          }
+        }
+
+        const nextX =
+          cp && !cp.stale && typeof cp.x_mm === 'number'
+            ? cp.x_mm
+            : typeof sr?.x_mm === 'number'
+            ? sr.x_mm
+            : r.xMm;
+        const nextY =
+          cp && !cp.stale && typeof cp.y_mm === 'number'
+            ? cp.y_mm
+            : typeof sr?.y_mm === 'number'
+            ? sr.y_mm
+            : r.yMm;
+        const nextYaw =
+          cp && !cp.stale && typeof cp.heading_rad === 'number'
+            ? cp.heading_rad
+            : typeof sr?.yaw_rad === 'number'
+            ? sr.yaw_rad
+            : r.yawRad;
+        const nextHeadingDeg =
+          cp && !cp.stale && typeof cp.heading_deg === 'number'
+            ? cp.heading_deg
+            : typeof sr?.heading_deg === 'number'
+            ? sr.heading_deg
+            : r.headingDeg;
+
+        return {
+          ...r,
+          status: sr?.status ?? r.status,
+          currentNode: nextNode,
+          xMm: nextX,
+          yMm: nextY,
+          yawRad: nextYaw,
+          headingDeg: nextHeadingDeg,
+          zoneLabel: cp && !cp.stale ? cp.zone ?? r.zoneLabel : r.zoneLabel,
+          qrSeen: Boolean((cp && !cp.stale) || sr?.qr_seen),
+          presentOnTable: seenSet.has(r.id) || r.presentOnTable,
+        };
+      }),
+    );
+
+    if (forceReplaceNodes && !serverRobots && Array.isArray(cameraBoard) && cameraBoard.length === 9) {
+      setBoard(
+        cameraBoard.map((rid) => {
+          if (typeof rid !== 'number') return null;
+          return rid <= 3 ? 1 : 2;
+        }),
+      );
+    }
+  };
 
   // Check how many pieces placed
   // Phase tu backend la nguon chinh xac, khong tu dem quan
@@ -103,40 +227,84 @@ export const GameScreen: React.FC<GameScreenProps> = ({
         setWinningLine(event.winning_line);
         setIsDraw(Boolean(event.is_draw));
         setDrawReason(event.draw_reason ?? null);
-        if (event.winner || event.is_draw) {
+        if (!isDebugMode && (event.winner || event.is_draw)) {
           setTimeout(() => setShowVictoryModal(true), 1500);
         } else {
           setShowVictoryModal(false);
         }
         setIsAiThinking(false);
         setPipelineStatus(
-          event.is_draw
+          isDebugMode
+            ? 'CHẾ ĐỘ DEBUG XE SẴN SÀNG — CHỌN XE HIỆN DIỆN VÀ Ô ĐÍCH ĐỂ TEST'
+            : event.is_draw
             ? 'VÁN CỜ HÒA - ĐÃ DỪNG ĐIỀU PHỐI XE'
             : event.winner
             ? 'VÁN CỜ ĐÃ KẾT THÚC'
             : 'HỆ THỐNG SẴN SÀNG',
         );
-        // Re-derive robots currentNode from authoritative board so frontend
-        // and backend stay in sync even after evasion / restore sequences.
-        setRobots((prev) => {
-          // Build a map: board node -> team that owns it
-          const nodeTeam: Record<number, number> = {};
-          if (Array.isArray(event.board)) {
-            event.board.forEach((cell, idx) => {
-              if (cell !== null) nodeTeam[idx] = cell as number;
-            });
-          }
-          return prev.map((r) => {
-            // If the robot is currently on a node that still has its team's piece,
-            // keep currentNode; otherwise we may need to wait for robot_status.
-            if (r.currentNode !== null && nodeTeam[r.currentNode] === r.team) {
-              return r; // unchanged
+        if (Array.isArray(event.robots) && event.robots.length > 0) {
+          applyCameraAndServerRobots(
+            event.robots,
+            event.camera_board,
+            event.robot_poses,
+            event.present_robot_ids,
+            true,
+          );
+        } else {
+          setRobots((prev) => {
+            const nodeTeam: Record<number, number> = {};
+            if (Array.isArray(event.board)) {
+              event.board.forEach((cell, idx) => {
+                if (cell !== null) nodeTeam[idx] = cell as number;
+              });
             }
-            // Robot moved away or position is stale — keep as-is, robot_status
-            // events will provide the authoritative update.
-            return r;
+            return prev.map((r) => {
+              if (r.currentNode !== null && nodeTeam[r.currentNode] === r.team) {
+                return r;
+              }
+              return r;
+            });
           });
-        });
+        }
+      }
+
+      if (event.type === 'board_synced_from_camera') {
+        if (Array.isArray(event.board) && event.board.length === 9) {
+          setBoard(event.board);
+        }
+        if (event.phase) {
+          setPhase(event.phase);
+        }
+        applyCameraAndServerRobots(
+          event.robots,
+          event.camera_board,
+          wsService.cameraRobotPoses,
+          event.present_robot_ids,
+          true,
+        );
+        setSelectedRobotId(null);
+        setValidDestinations([]);
+        setPipelineStatus(
+          `📷 ĐÃ ĐỒNG BỘ THẾ CỜ TỪ CAMERA (${event.synced_count} XE TRÊN BÀN)`,
+        );
+        sound.playSelect();
+      }
+
+      if (event.type === 'camera_roi_state') {
+        applyCameraAndServerRobots(
+          undefined,
+          event.camera_board,
+          event.robot_poses,
+          undefined,
+          false,
+        );
+      }
+
+      if (event.type === 'system_info' || event.type === 'hardware_check_result') {
+        const online = event.online_ids || [];
+        if (online.length > 0) {
+          setPresentRobotIds((prev) => Array.from(new Set([...prev, ...online])).sort((a, b) => a - b));
+        }
       }
 
       if (event.type === 'game_over') {
@@ -305,15 +473,12 @@ export const GameScreen: React.FC<GameScreenProps> = ({
         }
         setRobots((previous) => previous.map((robot) => {
           if (robot.id !== event.robot_id) return robot;
-          // position is a node number string ("0".."8"), "BAY", or "MOVING"/"UNKNOWN"
+          // position is a node number string ("0".."8"), "BAY"/"BAY-1".."BAY-6", or "MOVING"/"UNKNOWN"
           const parsedNode = /^\d+$/.test(event.position) ? Number(event.position) : null;
-          const isOnBay = event.position === 'BAY';
+          const isOnBay = event.position === 'BAY' || event.position.startsWith('BAY-');
           return {
             ...robot,
             status: event.status,
-            // If position is explicitly "BAY" → null (off board).
-            // If position is a digit → that node.
-            // If "MOVING" / "UNKNOWN" → keep previous currentNode.
             currentNode: isOnBay ? null : parsedNode !== null ? parsedNode : robot.currentNode,
             targetNode: event.status === 'moving' ? robot.targetNode : null,
             battery: event.battery ?? robot.battery,
@@ -384,10 +549,15 @@ export const GameScreen: React.FC<GameScreenProps> = ({
       }
     });
 
-    if (!wsService.isSimulated) {
+    if (!wsService.isSimulated || isDebugMode) {
       wsService.connect();
     }
-    wsService.send({ type: 'join_game', mode: gameMode, player_team: humanTeam, first_player: firstPlayer });
+    if (isDebugMode) {
+      // Ở chế độ Debug phần cứng, tự động đồng bộ thế cờ thực tế từ Camera ngay khi mở màn hình
+      wsService.send({ type: 'sync_board_from_camera' });
+    } else {
+      wsService.send({ type: 'join_game', mode: gameMode, player_team: humanTeam, first_player: firstPlayer });
+    }
 
     // Gửi màu LED cho cả 2 đội ngay khi bắt đầu game
     const hexToRgb = (hex: string) => {
@@ -408,7 +578,70 @@ export const GameScreen: React.FC<GameScreenProps> = ({
       wsService.disconnect();
       if (animationTimerRef.current) clearInterval(animationTimerRef.current);
     };
-  }, [gameMode, humanTeam, firstPlayer]);
+  }, [gameMode, humanTeam, firstPlayer, isDebugMode]);
+
+  // Định kỳ đọc trạng thái Camera HTTP (:8080/status) để cập nhật danh sách xe hiện diện thật trên bàn
+  useEffect(() => {
+    if (wsService.isSimulated && !isDebugMode) return;
+    const pollCameraPresence = async () => {
+      const camBase = `http://${window.location.hostname || '127.0.0.1'}:8080`;
+      try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 900);
+        const res = await fetch(`${camBase}/status`, { signal: ctrl.signal });
+        clearTimeout(timer);
+        if (res.ok) {
+          const data = await res.json();
+          if (data.robot_poses || data.camera_board) {
+            applyCameraAndServerRobots(undefined, data.camera_board, data.robot_poses, undefined, false);
+          }
+        }
+      } catch {
+        // Bỏ qua nếu camera HTTP không chạy local
+      }
+    };
+    pollCameraPresence();
+    const timer = setInterval(pollCameraPresence, 1500);
+    return () => clearInterval(timer);
+  }, [isDebugMode]);
+
+  const handleSyncBoardFromCamera = async () => {
+    sound.playClick();
+    wsService.send({ type: 'sync_board_from_camera' });
+    wsService.addLog('info', '📷 Đã gửi yêu cầu đồng bộ vị trí các xe từ Camera ArUco lên bàn cờ.');
+    setPipelineStatus('ĐANG ĐỒNG BỘ THẾ CỜ TỪ CAMERA...');
+
+    // Đồng thời đọc trực tiếp snapshot Camera HTTP (:8080/status) nếu có để cập nhật tức thì lên bàn cờ ảo
+    const camBase = `http://${window.location.hostname || '127.0.0.1'}:8080`;
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 1200);
+      const res = await fetch(`${camBase}/status`, { signal: ctrl.signal });
+      clearTimeout(timer);
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data.camera_board)) {
+          applyCameraAndServerRobots(undefined, data.camera_board, data.robot_poses || {}, undefined, true);
+          const count = data.camera_board.filter((x: unknown) => typeof x === 'number').length;
+          setPipelineStatus(`📷 ĐÃ ĐỒNG BỘ THẾ CỜ TỪ CAMERA (${count} XE TRÊN BÀN CỜ)`);
+        }
+      }
+    } catch {
+      // Nếu không truy cập trực tiếp được cổng 8080, chờ bản tin board_synced_from_camera từ WebSocket Pi
+    }
+  };
+
+  // Ở chế độ Debug Xe: chỉ hiển thị những xe thực sự có mặt (Camera thấy, ESP-NOW online, hoặc đang ở trên ô bàn cờ/đang chạy)
+  const visibleRobots: RobotInfo[] = isDebugMode
+    ? robots.filter(
+        (r) =>
+          presentRobotIds.includes(r.id) ||
+          Boolean(r.qrSeen) ||
+          Boolean(r.presentOnTable) ||
+          r.currentNode !== null ||
+          activeMoveStep?.robotId === r.id,
+      )
+    : robots;
 
   // Clean up animation on unmount
   useEffect(() => {
@@ -419,13 +652,28 @@ export const GameScreen: React.FC<GameScreenProps> = ({
 
   // Handle clicking on a Robot Piece
   const handleRobotClick = (robotId: number) => {
-    if (activeMoveStep !== null || isAiThinking || winner !== null || isDraw) return;
+    if (activeMoveStep !== null || isAiThinking || (!isDebugMode && (winner !== null || isDraw))) return;
+
+    const robot = visibleRobots.find((r) => r.id === robotId);
+    if (!robot) return;
+
+    // Chế độ Debug Xe: cho phép chọn bất kỳ xe hiện diện nào (kể cả ở bãi đỗ hay trên ô cờ) để đi tới mọi ô trống
+    if (isDebugMode) {
+      sound.playSelect();
+      setSelectedRobotId(robotId);
+      const occupiedNodes = new Set<number>(
+        visibleRobots
+          .filter((r) => r.id !== robotId && r.currentNode !== null)
+          .map((r) => r.currentNode as number),
+      );
+      const emptyTargets = BOARD_NODES.map((n) => n.id).filter((id) => !occupiedNodes.has(id));
+      setValidDestinations(emptyTargets);
+      setPipelineStatus(`DEBUG: ĐÃ CHỌN XE #${robotId} — CHỌN Ô ĐÍCH ĐỂ CHẠY THỬ`);
+      return;
+    }
 
     // Check if it's AI's turn in PVA
     if (gameMode === 'pva' && currentPlayer !== humanTeam) return;
-
-    const robot = robots.find((r) => r.id === robotId);
-    if (!robot) return;
 
     // Only allow selecting robots of current player
     if (robot.team !== currentPlayer) {
@@ -464,7 +712,34 @@ export const GameScreen: React.FC<GameScreenProps> = ({
 
   // Handle clicking on a Board Node
   const handleNodeClick = (nodeId: number) => {
-    if (activeMoveStep !== null || isAiThinking || winner !== null || isDraw) return;
+    if (activeMoveStep !== null || isAiThinking || (!isDebugMode && (winner !== null || isDraw))) return;
+
+    // Luồng điều khiển trực tiếp trong Chế độ Debug Xe (chỉ cần >= 1 xe)
+    if (isDebugMode) {
+      const robotAtNode = visibleRobots.find((r) => r.currentNode === nodeId);
+      if (robotAtNode) {
+        handleRobotClick(robotAtNode.id);
+        return;
+      }
+      const targetRobot =
+        (selectedRobotId !== null ? visibleRobots.find((r) => r.id === selectedRobotId) : undefined) ??
+        (visibleRobots.length === 1 ? visibleRobots[0] : undefined);
+      if (!targetRobot) {
+        sound.playError();
+        setPipelineStatus('DEBUG: HÃY CHỌN XE MUỐN CHẠY THỬ TRƯỚC');
+        return;
+      }
+      sound.playSelect();
+      setSelectedRobotId(targetRobot.id);
+      wsService.send({
+        type: 'debug_move_robot',
+        robot_id: targetRobot.id,
+        to_node: nodeId,
+      });
+      setPipelineStatus(`DEBUG: ĐÃ GỬI LỆNH XE #${targetRobot.id} -> ${BOARD_NODES[nodeId]?.label ?? `Ô #${nodeId}`}`);
+      return;
+    }
+
     if (gameMode === 'pva' && currentPlayer !== humanTeam) return;
 
     // Nếu người chơi click vào một ô đang có xe của chính đội mình -> chọn xe đó
@@ -570,19 +845,29 @@ export const GameScreen: React.FC<GameScreenProps> = ({
           <div className="flex items-center gap-2 bg-slate-900/90 border border-slate-800 px-3.5 py-1.5 rounded-2xl">
             <div
               className={`w-3 h-3 rounded-full ${
-                currentPlayer === 1 ? 'bg-cyan-400 ring-4 ring-cyan-500/20' : 'bg-orange-400 ring-4 ring-orange-500/20'
+                isDebugMode
+                  ? 'bg-emerald-400 ring-4 ring-emerald-500/20'
+                  : currentPlayer === 1
+                  ? 'bg-cyan-400 ring-4 ring-cyan-500/20'
+                  : 'bg-orange-400 ring-4 ring-orange-500/20'
               }`}
             />
             <span className="text-xs font-bold font-mono">
-              LƯỢT:{' '}
-              {currentPlayer === 1
-                ? 'ĐỘI XANH (P1)'
-                : gameMode === 'pva'
-                ? 'ĐỘI CAM (AI)'
-                : 'ĐỘI CAM (P2)'}
+              {isDebugMode ? (
+                `CHẾ ĐỘ DEBUG XE (${visibleRobots.length} XE HIỆN DIỆN)`
+              ) : (
+                <>
+                  LƯỢT:{' '}
+                  {currentPlayer === 1
+                    ? 'ĐỘI XANH (P1)'
+                    : gameMode === 'pva'
+                    ? 'ĐỘI CAM (AI)'
+                    : 'ĐỘI CAM (P2)'}
+                </>
+              )}
             </span>
             <span className="text-[10px] text-slate-400 ml-1">
-              ({isDropPhase ? 'Đặt xe vào ô' : 'Di chuyển xe'})
+              {isDebugMode ? '(Điều khiển thử từng xe)' : `(${isDropPhase ? 'Đặt xe vào ô' : 'Di chuyển xe'})`}
             </span>
           </div>
         </div>
@@ -592,12 +877,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
           {/* Đồng bộ thế cờ từ Camera ArUco */}
           <button
             id="sync-board-camera-btn"
-            onClick={() => {
-              sound.playClick();
-              wsService.send({ type: 'sync_board_from_camera' } as any);
-              wsService.addLog('info', '📷 Đã gửi yêu cầu đồng bộ vị trí các xe từ Camera ArUco lên bàn cờ.');
-              setPipelineStatus('ĐANG ĐỒNG BỘ THẾ CỜ TỪ CAMERA...');
-            }}
+            onClick={handleSyncBoardFromCamera}
             className="p-2.5 rounded-2xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/50 text-cyan-200 text-xs font-bold flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer"
             title="Cập nhật vị trí hiện tại của các xe trên sa bàn lên bàn cờ Web qua Camera ArUco"
           >
@@ -720,7 +1000,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
         <section className="min-w-0 flex flex-col items-center justify-center">
           <Board
             board={board}
-            robots={robots}
+            robots={visibleRobots}
             selectedRobotId={selectedRobotId}
             validDestinations={validDestinations}
             activeMoveStep={activeMoveStep}
@@ -775,7 +1055,9 @@ export const GameScreen: React.FC<GameScreenProps> = ({
               💡
             </div>
             <span className="text-slate-300 font-medium">
-              {isDropPhase
+              {isDebugMode
+                ? 'Chế độ Debug: Chỉ hiển thị xe thật có mặt trên bàn. Bấm Đồng Bộ Thế Cờ hoặc chọn xe rồi bấm ô đích để chạy thử.'
+                : isDropPhase
                 ? 'Giai đoạn 1: Chạm vào xe trong bãi đỗ, sau đó chạm vào ô trống trên bàn cờ.'
                 : 'Giai đoạn 2: Chạm vào quân cờ của bạn, sau đó chạm vào ô nối liền kề để xe di chuyển.'}
             </span>

@@ -17,6 +17,7 @@ from .board_model import (
     Board,
     GraphNode,
     NODE_LABELS,
+    Player,
     PointMm,
     initial_heading_rad,
 )
@@ -91,6 +92,10 @@ class RobotRuntime:
             self.x_mm = float(bay[0])
             self.y_mm = float(bay[1])
             self.heading_rad = initial_heading_rad(self.robot_id)
+
+    @property
+    def bay_id(self) -> str:
+        return f"BAY-{self.robot_id}"
 
 
 class SimulationTransport:
@@ -521,6 +526,50 @@ class MorrisBackend:
             sink(event)
         return event
 
+    def _present_robot_ids(self) -> List[int]:
+        """Danh sách ID xe thực sự hiện diện trên bàn (Camera ArUco thấy không stale hoặc ESP-NOW online)."""
+        present: Set[int] = set()
+        for rid_key, p in self.camera_robot_poses.items():
+            if isinstance(p, dict) and not bool(p.get("stale", False)):
+                try:
+                    present.add(int(p.get("robot_id", rid_key)))
+                except (TypeError, ValueError):
+                    pass
+        if not isinstance(self.transport, SimulationTransport):
+            for rid, r in self.robots.items():
+                if r.status not in ("offline",):
+                    # Nếu xe đã nhận phản hồi RSSI thực hoặc đang ở trên bàn cờ
+                    if r.rssi_dbm is not None or r.current_node is not None:
+                        present.add(rid)
+        return sorted(present)
+
+    def _robots_snapshot_list(self) -> List[Dict[str, Any]]:
+        present_set = set(self._present_robot_ids())
+        items: List[Dict[str, Any]] = []
+        for rid in sorted(self.robots.keys()):
+            r = self.robots[rid]
+            cam_pose = self.camera_robot_poses.get(str(rid))
+            qr_seen = isinstance(cam_pose, dict) and not bool(cam_pose.get("stale", False))
+            items.append(
+                {
+                    "robot_id": r.robot_id,
+                    "team": r.team,
+                    "status": r.status,
+                    "position": r.position,
+                    "current_node": r.current_node,
+                    "x_mm": round(r.x_mm, 1),
+                    "y_mm": round(r.y_mm, 1),
+                    "yaw_rad": round(r.heading_rad, 4),
+                    "heading_rad": round(r.heading_rad, 4),
+                    "heading_deg": round((math.degrees(r.heading_rad) + 90.0) % 360.0, 1),
+                    "battery": r.battery,
+                    "rssi_dbm": r.rssi_dbm,
+                    "qr_seen": qr_seen,
+                    "present": rid in present_set,
+                }
+            )
+        return items
+
     def snapshot(self) -> Event:
         return self._emit(
             "game_state",
@@ -535,6 +584,8 @@ class MorrisBackend:
             draw_reason=self.state.draw_reason,
             camera_board=list(self.camera_board),
             robot_poses=dict(self.camera_robot_poses),
+            robots=self._robots_snapshot_list(),
+            present_robot_ids=self._present_robot_ids(),
         )
 
     def reset(
@@ -641,35 +692,66 @@ class MorrisBackend:
         }
 
     def sync_board_from_camera(self, camera: Any = None) -> Dict[str, Any]:
-        """Đồng bộ toàn bộ thế cờ (9 ô bàn cờ + vị trí 6 xe) từ Camera ArUco lên hệ thống và Web."""
+        """Đồng bộ toàn bộ thế cờ (9 ô bàn cờ + vị trí 6 xe ở ô cờ hoặc bãi đỗ) từ Camera ArUco lên hệ thống và Web."""
         res = self.sync_poses_from_camera(camera, sync_board_occupancy=True)
         cam_board = list(res.get("camera_board") or [None] * 9)
+        raw_poses = res.get("robot_poses") or {}
 
         new_board: List[Optional[Player]] = [None] * 9
         synced_robots: List[Dict[str, Any]] = []
 
-        # Đặt lại mặc định các xe về bãi đỗ trước khi gán các xe đang đứng trên 9 ô bàn cờ
+        # 1. Đặt lại mặc định các xe về bãi đỗ (hoặc đúng bãi đỗ BAY-1..6 mà camera nhìn thấy)
         for rid, robot in self.robots.items():
             robot.current_node = None
-            robot.position = robot.bay_id
+            p = raw_poses.get(str(rid)) or raw_poses.get(rid)
+            zone = str(p.get("zone", "")) if isinstance(p, dict) and not bool(p.get("stale", False)) else ""
+            if zone.startswith("BAY-"):
+                robot.position = zone
+            else:
+                robot.position = "BAY"
 
+        # 2. Gán các xe đang đứng trên 9 ô bàn cờ (A1..C3)
         for node_idx in range(9):
             rid = cam_board[node_idx]
             if isinstance(rid, int) and rid in self.robots:
                 robot = self.robots[rid]
                 robot.current_node = node_idx
                 robot.position = str(node_idx)
-                if robot.status == "error":
+                if robot.status in ("error", "offline"):
                     robot.status = "idle"
                 new_board[node_idx] = robot.team
                 synced_robots.append({
                     "robot_id": rid,
+                    "team": robot.team,
                     "node_index": node_idx,
                     "node_name": NODE_LABELS[node_idx],
+                    "zone": NODE_LABELS[node_idx],
                     "x_mm": round(robot.x_mm, 1),
                     "y_mm": round(robot.y_mm, 1),
-                    "heading_deg": round(math.degrees(robot.heading_rad), 1),
+                    "heading_rad": round(robot.heading_rad, 4),
+                    "heading_deg": round((math.degrees(robot.heading_rad) + 90.0) % 360.0, 1),
                 })
+
+        # 3. Ghi nhận cả các xe được camera thấy đang đỗ ở BAY-1..BAY-6 vào danh sách synced_robots & phát robot_status
+        on_board_rids = {item["robot_id"] for item in synced_robots}
+        for rid, robot in self.robots.items():
+            p = raw_poses.get(str(rid)) or raw_poses.get(rid)
+            if rid not in on_board_rids and isinstance(p, dict) and not bool(p.get("stale", False)):
+                zone = str(p.get("zone", robot.position))
+                if robot.status == "error":
+                    robot.status = "idle"
+                synced_robots.append({
+                    "robot_id": rid,
+                    "team": robot.team,
+                    "node_index": None,
+                    "node_name": p.get("node_name"),
+                    "zone": zone,
+                    "x_mm": round(robot.x_mm, 1),
+                    "y_mm": round(robot.y_mm, 1),
+                    "heading_rad": round(robot.heading_rad, 4),
+                    "heading_deg": round((math.degrees(robot.heading_rad) + 90.0) % 360.0, 1),
+                })
+            self._emit_robot_status(robot)
 
         p1_on_board = sum(1 for cell in new_board if cell == 1)
         p2_on_board = sum(1 for cell in new_board if cell == 2)
@@ -679,25 +761,33 @@ class MorrisBackend:
             board=tuple(new_board),
             current_player=self.state.current_player,
             phase=next_phase,
+            turn_count=self.state.turn_count,
             winner=None,
             winning_line=None,
-            moves_without_progress=0,
             is_draw=False,
             draw_reason=None,
+            move_count=0,
+            history=(),
         )
         self.physical_position_valid = True
-        self._emit("game_state", **self.snapshot())
+        snap = self.snapshot()
         self._emit(
             "board_synced_from_camera",
             synced_count=len(synced_robots),
             synced_robots=synced_robots,
+            board=list(new_board),
+            phase=next_phase,
             camera_board=cam_board,
+            robots=snap["robots"],
+            present_robot_ids=snap["present_robot_ids"],
         )
         return {
             "synced_count": len(synced_robots),
             "synced_robots": synced_robots,
             "board": list(new_board),
             "phase": next_phase,
+            "robots": snap["robots"],
+            "present_robot_ids": snap["present_robot_ids"],
         }
 
     def debug_move_robot(self, robot_id: int, target_node: int, speed: int = 120) -> Dict[str, Any]:
@@ -712,40 +802,25 @@ class MorrisBackend:
             self.sync_poses_from_camera(self.camera, sync_board_occupancy=False)
 
         robot = self.robots[robot_id]
+        prev_node = robot.current_node
         start_x = float(robot.x_mm)
         start_y = float(robot.y_mm)
         start_heading_rad = float(robot.heading_rad)
         start_heading_mrad = int(round(start_heading_rad * 1000.0))
-        from_node_name = NODE_LABELS[robot.current_node] if isinstance(robot.current_node, int) and 0 <= robot.current_node < 9 else robot.position
+        from_node_name = (
+            NODE_LABELS[prev_node]
+            if isinstance(prev_node, int) and 0 <= prev_node < 9
+            else robot.position
+        )
 
-        target_x, target_y = DEFAULT_BOARD_NODES_MM[target_node]
+        target_x, target_y = self.board_nodes_mm[target_node]
         move_heading_rad = math.atan2(target_y - start_y, target_x - start_x)
         move_heading_mrad = int(round(move_heading_rad * 1000.0))
 
-        self._move_counter += 1
-        move_id = self._move_counter
-
-        waypoints = [
-            {
-                "index": 0,
-                "count": 2,
-                "x_mm": int(round(start_x)),
-                "y_mm": int(round(start_y)),
-                "heading_mrad": start_heading_mrad,
-                "speed": int(speed),
-                "from_node": from_node_name,
-                "current_heading_deg": round(math.degrees(start_heading_rad), 1),
-            },
-            {
-                "index": 1,
-                "count": 2,
-                "x_mm": int(round(target_x)),
-                "y_mm": int(round(target_y)),
-                "heading_mrad": move_heading_mrad,
-                "speed": int(speed),
-                "to_node": NODE_LABELS[target_node],
-            },
-        ]
+        self.move_id += 1
+        move_id = self.move_id
+        dist_mm = math.hypot(target_x - start_x, target_y - start_y)
+        est_dur_s = max(0.35, dist_mm / max(50.0, MOTION_SPEED_MM_S))
 
         self._emit(
             "debug_move_started",
@@ -757,32 +832,117 @@ class MorrisBackend:
             start_y_mm=round(start_y, 1),
             current_heading_deg=round(math.degrees(start_heading_rad), 1),
         )
+        self._emit(
+            "move_start",
+            robot_id=robot_id,
+            start=prev_node if isinstance(prev_node, int) else f"BAY-{robot_id}",
+            goal=target_node,
+            path=[from_node_name, target_node],
+            waypoints=[
+                {
+                    "x": start_x,
+                    "y": start_y,
+                    "heading_mrad": start_heading_mrad,
+                    "label": str(from_node_name),
+                },
+                {
+                    "x": target_x,
+                    "y": target_y,
+                    "heading_mrad": move_heading_mrad,
+                    "label": NODE_LABELS[target_node],
+                },
+            ],
+            duration_ms=int(round(est_dur_s * 1000)),
+        )
 
         robot.status = "moving"
-        for wp in waypoints:
-            ack = self.transport.send_waypoint(
-                robot_id=robot_id,
-                move_id=move_id,
-                index=wp["index"],
-                count=wp["count"],
-                x_mm=wp["x_mm"],
-                y_mm=wp["y_mm"],
-                heading_mrad=wp["heading_mrad"],
-                speed=wp["speed"],
+        robot.position = "MOVING"
+        self._emit_robot_status(robot, move_id=move_id, wp_index=0)
+
+        send_wp_fn = getattr(self.transport, "send_waypoint", None)
+        if callable(send_wp_fn):
+            waypoints = [
+                {
+                    "index": 0,
+                    "count": 2,
+                    "x_mm": int(round(start_x)),
+                    "y_mm": int(round(start_y)),
+                    "heading_mrad": start_heading_mrad,
+                    "speed": int(speed),
+                },
+                {
+                    "index": 1,
+                    "count": 2,
+                    "x_mm": int(round(target_x)),
+                    "y_mm": int(round(target_y)),
+                    "heading_mrad": move_heading_mrad,
+                    "speed": int(speed),
+                },
+            ]
+            for wp in waypoints:
+                ack = send_wp_fn(
+                    robot_id=robot_id,
+                    move_id=move_id,
+                    index=wp["index"],
+                    count=wp["count"],
+                    x_mm=wp["x_mm"],
+                    y_mm=wp["y_mm"],
+                    heading_mrad=wp["heading_mrad"],
+                    speed=wp["speed"],
+                )
+                if ack.get("status") not in ("reached", "completed", "ok"):
+                    robot.status = "error"
+                    self._emit("fault", robot_id=robot_id, message=f"debug_move_failed:{ack.get('status')}")
+                    self.snapshot()
+                    return {"ok": False, "robot_id": robot_id, "ack": ack}
+        else:
+            motion_path = MotionPath(
+                node_ids=(prev_node if prev_node is not None else bay_node_name(robot_id), target_node),
+                waypoints=(
+                    (start_x, start_y, start_heading_rad, 0.0),
+                    (target_x, target_y, move_heading_rad, est_dur_s),
+                ),
+                cost_mm=dist_mm,
             )
+            ack = self.transport.execute(robot_id, motion_path, move_id)
             if ack.get("status") not in ("reached", "completed", "ok"):
                 robot.status = "error"
                 self._emit("fault", robot_id=robot_id, message=f"debug_move_failed:{ack.get('status')}")
-                self._emit("game_state", **self.snapshot())
+                self.snapshot()
                 return {"ok": False, "robot_id": robot_id, "ack": ack}
+
+        # Cập nhật trạng thái bàn cờ & pose xe sau khi chạy Debug xong
+        new_board = list(self.state.board)
+        if isinstance(prev_node, int) and 0 <= prev_node < 9 and new_board[prev_node] == robot.team:
+            new_board[prev_node] = None
+        new_board[target_node] = robot.team
+        self.state = GameState(
+            board=tuple(new_board),
+            current_player=self.state.current_player,
+            phase=self.state.phase,
+            turn_count=self.state.turn_count,
+            winner=None,
+            winning_line=None,
+            is_draw=False,
+            draw_reason=None,
+            move_count=self.state.move_count,
+            history=self.state.history,
+        )
 
         robot.x_mm = float(target_x)
         robot.y_mm = float(target_y)
         robot.heading_rad = float(move_heading_rad)
         robot.current_node = target_node
         robot.position = str(target_node)
-        robot.status = "idle"
-        self._emit("game_state", **self.snapshot())
+        robot.status = "arrived"
+        self._emit_robot_status(robot, move_id=move_id, wp_index=1)
+        self._emit(
+            "move_complete",
+            robot_id=robot_id,
+            goal=target_node,
+            board=list(self.state.board),
+        )
+        self.snapshot()
         return {
             "ok": True,
             "robot_id": robot_id,

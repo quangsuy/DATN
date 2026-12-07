@@ -22,6 +22,9 @@ interface RobotQrTelemetry {
 interface CameraStatus {
   online: boolean;
   fps: number;
+  warp_size?: [number, number];
+  intrinsics_loaded?: boolean;
+  pose_3d_ready?: boolean;
   calibrated: boolean;
   calibrating: boolean;
   estimated_fourth_corner?: boolean;
@@ -117,8 +120,18 @@ export const CameraStream: React.FC = () => {
 
       <div
         className={`relative overflow-hidden rounded-2xl border border-slate-800 bg-slate-950 ${
-          status?.calibrated && viewMode === 'warped' ? 'aspect-square max-h-[430px] mx-auto' : 'aspect-video'
+          status?.calibrated && viewMode === 'warped' ? 'w-full max-h-[460px] mx-auto' : 'aspect-video'
         }`}
+        style={
+          status?.calibrated && viewMode === 'warped'
+            ? {
+                aspectRatio:
+                  Array.isArray(status.warp_size) && status.warp_size.length === 2
+                    ? `${status.warp_size[0]} / ${status.warp_size[1]}`
+                    : '1040 / 800',
+              }
+            : undefined
+        }
       >
         {hasError ? (
           isSimulated ? (

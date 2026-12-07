@@ -1,4 +1,4 @@
-import type { CameraRobotPose, GameMode, GamePhase, RobotStatusType } from '../types';
+import type { CameraRobotPose, GameMode, GamePhase, RobotStatusType, ServerRobotSnapshot } from '../types';
 // WebSocket Protocol Types and Packet Payloads for Raspberry Pi 3 & ESP32 Coordinator
 // Three Men's Morris Autonomous Vehicle System
 
@@ -6,11 +6,13 @@ export type WSClientAction =
   | { type: 'hello' }
   | { type: 'join_game'; mode: GameMode; player_team: 1 | 2; first_player: 1 | 2 }
   | { type: 'select_move'; player: 1 | 2; robot_id: number; from_node: number | null; to_node: number }
+  | { type: 'debug_move_robot'; robot_id: number; to_node: number; speed?: number }
   | { type: 'reset_game' }
   | { type: 'ping' }
   | { type: 'emergency_stop' }
   | { type: 'calibrate_camera' }
   | { type: 'get_camera_roi'; sync_board?: boolean }
+  | { type: 'sync_board_from_camera' }
   | { type: 'set_team_color'; team: 1 | 2; r: number; g: number; b: number; brightness: number; hex?: string }
   | { type: 'set_team_colors'; team1?: string; team2?: string; brightness?: number }
   | { type: 'set_led'; robot_id: number; r: number; g: number; b: number; brightness?: number; hex?: string }
@@ -33,6 +35,38 @@ export type WSServerEvent =
       draw_reason?: string | null;
       camera_board?: (number | null)[];
       robot_poses?: Record<string, CameraRobotPose>;
+      robots?: ServerRobotSnapshot[];
+      present_robot_ids?: number[];
+    }
+  | {
+      type: 'board_synced_from_camera';
+      synced_count: number;
+      synced_robots: {
+        robot_id: number;
+        team?: 1 | 2;
+        node_index: number | null;
+        node_name: string | null;
+        zone?: string;
+        x_mm: number;
+        y_mm: number;
+        heading_rad?: number;
+        heading_deg: number;
+      }[];
+      board?: (number | null)[];
+      phase?: GamePhase;
+      camera_board: (number | null)[];
+      robots?: ServerRobotSnapshot[];
+      present_robot_ids?: number[];
+    }
+  | {
+      type: 'debug_move_started';
+      robot_id: number;
+      move_id: number;
+      from_node: string;
+      to_node: string;
+      start_x_mm: number;
+      start_y_mm: number;
+      current_heading_deg: number;
     }
   | {
       type: 'camera_roi_state';

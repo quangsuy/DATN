@@ -14,6 +14,8 @@ export default function App() {
   const [firstPlayer, setFirstPlayer] = useState<1 | 2>(1);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
   const [teamColors, setTeamColors] = useState<TeamColors>({ team1: '#00ffff', team2: '#f97316' });
+  const [isDebugMode, setIsDebugMode] = useState<boolean>(false);
+  const [debugPresentRobotIds, setDebugPresentRobotIds] = useState<number[]>([]);
 
   const toggleSound = () => {
     const next = !soundEnabled;
@@ -21,11 +23,20 @@ export default function App() {
     sound.enabled = next;
   };
 
-  const handleStartGame = (mode: GameMode, color: PlayerColor, first: 1 | 2, colors: TeamColors) => {
+  const handleStartGame = (
+    mode: GameMode,
+    color: PlayerColor,
+    first: 1 | 2,
+    colors: TeamColors,
+    debugMode: boolean = false,
+    presentRobotIds: number[] = [],
+  ) => {
     setGameMode(mode);
     setPlayerColor(color);
     setFirstPlayer(first);
     setTeamColors(colors);
+    setIsDebugMode(debugMode);
+    setDebugPresentRobotIds(presentRobotIds);
     setCurrentScreen('game');
   };
 
@@ -53,6 +64,8 @@ export default function App() {
           firstPlayer={firstPlayer}
           soundEnabled={soundEnabled}
           teamColors={teamColors}
+          isDebugMode={isDebugMode}
+          initialPresentRobotIds={debugPresentRobotIds}
           onToggleSound={toggleSound}
           onBackToMenu={() => setCurrentScreen('home')}
           onOpenDashboard={() => setCurrentScreen('dashboard')}

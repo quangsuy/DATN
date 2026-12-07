@@ -144,6 +144,9 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onBack, onPlay
         if (event.camera_board || event.robot_poses) {
           applyCameraSnapshot(event.camera_board, event.robot_poses);
         }
+        if (event.type === 'hardware_check_result') {
+          setTelemetry({ ...wsService.telemetry });
+        }
       } else if (event.type === 'coordinator_packet') {
         setCoordPackets([...wsService.coordinatorPackets]);
         setEventLogs([...wsService.eventLogs]);
@@ -196,7 +199,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onBack, onPlay
         setEventLogs([...wsService.eventLogs]);
       } else if (event.type === 'transit_warning') {
         setEventLogs([...wsService.eventLogs]);
-      } else if (event.type === 'system_info' || event.type === 'hardware_check_result') {
+      } else if (event.type === 'system_info') {
         setTelemetry({ ...wsService.telemetry });
       }
     });

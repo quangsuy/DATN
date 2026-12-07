@@ -44,7 +44,26 @@ export interface RobotInfo {
   yawRad?: number | null;
   headingDeg?: number | null;
   zoneLabel?: string | null;
+  qrSeen?: boolean;
+  presentOnTable?: boolean;
   lastVerifyStatus?: 'CAMERA+ODOM OK' | 'ODOM ONLY' | 'CORRECTING' | 'VERIFY FAILED' | null;
+}
+
+export interface ServerRobotSnapshot {
+  robot_id: number;
+  team: 1 | 2;
+  status: RobotStatusType;
+  position: string;
+  current_node: number | null;
+  x_mm?: number;
+  y_mm?: number;
+  yaw_rad?: number;
+  heading_rad?: number;
+  heading_deg?: number;
+  battery?: number | null;
+  rssi_dbm?: number | null;
+  qr_seen?: boolean;
+  present?: boolean;
 }
 
 export interface CameraRobotPose {
