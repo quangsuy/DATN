@@ -6,6 +6,7 @@
 
 Pose g_pose = {0, 0, 0};
 float g_yaw_offset = 0.0f;
+float g_path_mm = 0.0f;
 
 // Goc yaw tich luy tho (rad) trong khung ban co (+Y xuong) truoc khi cong MPU_MOUNT_YAW_OFFSET_RAD va g_yaw_offset
 static float s_mpuRawYaw = 0.0f;
@@ -177,6 +178,7 @@ void drive_update(void) {
     float dR = MOTOR_A_IS_LEFT ? dB : dA;
 
     float ds = 0.5f * (dL + dR);
+    g_path_mm += fabsf(ds);
     float dth_enc = (dL - dR) / WHEEL_BASE_MM;      // khung y xuong: trai nhanh hon -> xoay cung chieu kim dong ho (+)
     s_accEnc += dth_enc;
     float dth = dth_enc;

@@ -55,7 +55,8 @@ static const uint8_t COORDINATOR_MAC[6] = {0x38, 0x18, 0x2B, 0xB1, 0xBC, 0xE4};
 #define PWM_MAX 255
 #define MIN_DRIVE_PWM                                                          \
   68 // PWM toi thieu thang ma sat mat bat khi chay thang/giam toc vao nut
-#define MIN_TURN_PWM 90 // PWM toi thieu thang vung chet dong co N20 khi quay tai cho
+#define MIN_TURN_PWM                                                           \
+  90 // PWM toi thieu thang vung chet dong co N20 khi quay tai cho
 #define MAX_TURN_PWM                                                           \
   130 // gioi han PWM quay tai cho de tranh vot lo qua goc dich
 #define TURN_SLOW_ZONE_RAD                                                     \
@@ -65,7 +66,6 @@ static const uint8_t COORDINATOR_MAC[6] = {0x38, 0x18, 0x2B, 0xB1, 0xBC, 0xE4};
 #define LINE_RUN_BASE_PWM 80 // toc do co so khi di thang (nut IO13)
 #define LINE_RUN_MIN_BASE                                                      \
   52 // toc do co so thap nhat khi vao cua gat (tu dong giam tu 80 -> 52)
-#define TURN_TOL_RAD 0.09f // ~5.1 do: tranh dao dong qua lai quanh goc dich
 #define TURN_TOL_RAD                                                           \
   0.05f // ~2.8 do: khoa chat truc vach den, tranh lech duong cheo 45 do
 #define DRIVE_TOL_MM 10.0f // ~10mm: dung muot tai tam nut ban co 450mm
@@ -116,7 +116,6 @@ static const uint8_t COORDINATOR_MAC[6] = {0x38, 0x18, 0x2B, 0xB1, 0xBC, 0xE4};
 #define TURN_PID_KD 22.0f
 #define TURN_PID_I_LIMIT 25.0f
 #define PHASE_TIMEOUT_MS 12000 // qua han -> bao loi
-#define SETTLE_MS 80
 #define SETTLE_MS 120
 
 // ----- Con quay MPU6050 (lap nguoc dau ve duoi xe 180 do = PI rad so voi QR)
@@ -164,3 +163,38 @@ static const uint8_t COORDINATOR_MAC[6] = {0x38, 0x18, 0x2B, 0xB1, 0xBC, 0xE4};
 #define MOVING_TELEMETRY_MS                                                    \
   150 // chu ky gui goi MOVING best-effort (150ms) khi dang chay waypoint
 #define CMD_QUEUE_LEN 8
+
+// ----- Mang 5 cam bien line TCRT5000L (cho line.cpp & localize.cpp) -----
+#define PIN_SENSOR_1 36 // SENSOR_VP (ngoai cung)
+#define PIN_SENSOR_2 39 // SENSOR_VN
+#define PIN_SENSOR_3 34 // giua
+#define PIN_SENSOR_4 35
+#define PIN_SENSOR_5 32 // ngoai cung doi dien (tat ca la ADC1, chay duoc cung WiFi)
+
+#define SENSOR_PITCH_MM 17.78f   // PCB: 700 mil giua 2 cam bien lien tiep
+#define SENSOR1_IS_RIGHT 1       // cam bien 1 o BEN PHAI xe (nhin tu tren xuong)
+#define SENSOR_FORWARD_MM 40.0f  // khoang cach tu truc banh toi mang cam bien
+#define LINE_IS_DARK 1           // 1 = vach TOI tren nen SANG; 0 = nguoc lai
+#define SENSOR_MIN_CONTRAST 300  // chenh lech ADC toi thieu giua vach va nen
+#define SENSOR_ADAPT_RATE 0.0002f
+#define SENSOR_FIXED_CAL 0
+#define SENSOR_FIXED_LO 500
+#define SENSOR_FIXED_HI 2800
+#define SENSOR_DEBUG 0
+
+// ----- Hieu chinh vi tri bang vach (luoi chuan 450 mm, duong cheo 636.4 mm) -----
+#define BOARD_NODE_SPACING_MM 450.0f
+#define LINE_WIDTH_MM 30.0f
+#define LINE_NODE_RADIUS_MM 60.0f
+#define SNAP_RADIUS_MM 75.0f
+#define SNAP_MAX_MM 80.0f
+#define SNAP_GAIN 0.85f
+#define CROSS_MIN_SENSORS 3
+#define CROSS_FULL_SENSORS 5
+#define CROSS_CAPTURE_RATIO 0.85f
+#define CROSS_MAX_LEN_MM 65.0f
+#define LINE_POS_BLEND 0.03f
+#define LINE_HEADING_GAIN 0.0001f
+#define LINE_DEADBAND_MM 4.0f
+#define LINE_MAX_CORR_MM 3.0f
+#define LINE_NODE_GUARD_MM 45.0f

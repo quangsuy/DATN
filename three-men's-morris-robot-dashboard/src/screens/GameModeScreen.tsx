@@ -950,7 +950,7 @@ export const GameModeScreen: React.FC<GameModeScreenProps> = ({ onStartGame, onB
                 {!allHardwareReady && (
                   <button
                     type="button"
-                    disabled={onlineCount < 1 && camDetectedCount < 1}
+                    disabled={espnowReadyCount < 1 && qrSeenCount < 1}
                     onClick={() => {
                       sound.playClick();
                       setShowPreFlightModal(false);
@@ -959,7 +959,7 @@ export const GameModeScreen: React.FC<GameModeScreenProps> = ({ onStartGame, onB
                     className="px-4 py-2.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 disabled:bg-slate-800 disabled:text-slate-500 border border-cyan-400/50 text-xs font-extrabold text-cyan-200 cursor-pointer transition-all"
                     title="Chế độ Debug xe: chỉ cần tối thiểu 1 xe kết nối là có thể vào điều khiển và kiểm thử từng xe"
                   >
-                    CHẾ ĐỘ DEBUG XE ({Math.max(onlineCount, camDetectedCount)}/6 XE)
+                    CHẾ ĐỘ DEBUG XE ({Math.max(espnowReadyCount, qrSeenCount)}/6 XE)
                   </button>
                 )}
 

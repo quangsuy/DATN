@@ -8,6 +8,7 @@ import { wsService } from '../network/websocket';
 import { sound } from '../utils/sound';
 import {
   RotateCcw,
+  RefreshCw,
   ArrowLeft,
   Bot,
   User,
@@ -120,9 +121,11 @@ export const GameScreen: React.FC<GameScreenProps> = ({
         setRobots((prev) => {
           // Build a map: board node -> team that owns it
           const nodeTeam: Record<number, number> = {};
-          event.board.forEach((cell, idx) => {
-            if (cell !== null) nodeTeam[idx] = cell as number;
-          });
+          if (Array.isArray(event.board)) {
+            event.board.forEach((cell, idx) => {
+              if (cell !== null) nodeTeam[idx] = cell as number;
+            });
+          }
           return prev.map((r) => {
             // If the robot is currently on a node that still has its team's piece,
             // keep currentNode; otherwise we may need to wait for robot_status.
@@ -591,7 +594,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
             id="sync-board-camera-btn"
             onClick={() => {
               sound.playClick();
-              wsService.send({ type: 'sync_board_from_camera' });
+              wsService.send({ type: 'sync_board_from_camera' } as any);
               wsService.addLog('info', '📷 Đã gửi yêu cầu đồng bộ vị trí các xe từ Camera ArUco lên bàn cờ.');
               setPipelineStatus('ĐANG ĐỒNG BỘ THẾ CỜ TỪ CAMERA...');
             }}

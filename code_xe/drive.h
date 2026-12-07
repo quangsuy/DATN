@@ -11,6 +11,7 @@ typedef struct {
 
 extern Pose g_pose;
 extern float g_yaw_offset;
+extern float g_path_mm;
 
 void drive_init(void);
 // left/right: -255..255 (am = lui). Ap dung dao chieu theo config.
