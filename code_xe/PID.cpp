@@ -11,8 +11,8 @@ static bool s_navigationIdle = true;
 // ---------------- Trạng thái PID ----------------
 static float    s_lineIntegral = 0, s_linePrevError = 0;  // PID bám line
 static float    s_turnIntegral = 0, s_turnPrevError = 0;  // PID quay tại chỗ
-static uint32_t s_lastPidUs = 0;                          // mốc thời gian để tính dt
-static bool     s_pidFirst = true;                        // mẫu đầu: bỏ thành phần D (tránh "derivative kick")
+static uint32_t s_lastTurnPidUs = 0, s_lastLinePidUs = 0;                          // mốc thời gian để tính dt
+static bool     s_turnPidFirst = true, s_linePidFirst = true;                        // mẫu đầu: bỏ thành phần D (tránh "derivative kick")
 
 // Kẹp giá trị v vào [lo, hi]. PHẢI khai báo trước các hàm dùng nó.
 static float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
@@ -242,10 +242,16 @@ static void line_debug_print(void) {
 #define LINE_RUN_DIR          1                      // đặt -1 nếu xe bẻ lái NGƯỢC (chạy xa khỏi line)
 #endif
 
-static bool     s_run = false;
-static bool     s_runFirst = true, s_runLost = false;
-static float    s_runInt = 0, s_runPrev = 0, s_runLastSteer = 0;
-static uint32_t s_runStart = 0, s_runLastUs = 0, s_runLostMs = 0, s_runPrintMs = 0;
+struct LineRunState {
+    bool first = true;
+    bool lost = false;
+    bool stopped = false;
+    float integral = 0, previous = 0, lastSteer = 0;
+    uint32_t lastUs = 0, lostMs = 0, printMs = 0;
+};
+static bool s_run = false;
+static uint32_t s_runStart = 0;
+static LineRunState s_localLine, s_serverLine;
 
 // line_run_base: tốc độ cơ sở tối đa khi đi thẳng sau khi kẹp.
 static float line_run_base(void) {
@@ -272,9 +278,9 @@ static void line_run_start(void) {
     }
     if (!s_lineCal) Serial.println("[RUN] CANH BAO: chua hoc line, dang dung LINE_THRESHOLD co dinh");
     drive_stop();
-    s_runInt = s_runPrev = s_runLastSteer = 0;
-    s_runFirst = true; s_runLost = false;
-    s_runStart = millis(); s_runLastUs = micros(); s_runPrintMs = 0;
+    s_localLine = {};
+    s_localLine.lastUs = micros();
+    s_runStart = millis();
     s_ledOffAt = 0;                         // không để hẹn giờ tắt LED của lần học trước tắt nhầm
     s_run = true;
     status_led(true);                       // LED IO2 sáng liên tục: đang chạy
@@ -283,7 +289,72 @@ static void line_run_start(void) {
                   (double)LINE_RUN_KI, (double)LINE_RUN_KD, (double)LINE_RUN_STEER_LIMIT);
 }
 
-// line_run_update: gọi mỗi vòng loop().
+static float line_run_steer(float error, float dt, float &integral, float &previous, bool &first) {
+    if (fabsf(error) < LINE_RUN_DEADBAND) error = 0;
+    const float weight = LINE_RUN_P_CENTER + (1.0f - LINE_RUN_P_CENTER) * fabsf(error);
+    integral = clampf(integral + error * dt, -(float)LINE_RUN_I_LIMIT, (float)LINE_RUN_I_LIMIT);
+    const float derivative = first ? 0.0f : (error - previous) / dt;
+    first = false;
+    previous = error;
+    return LINE_RUN_DIR * (LINE_RUN_KP * error * weight + LINE_RUN_KI * integral + LINE_RUN_KD * derivative);
+}
+
+// Shared steering and line-loss behavior for the local run and web control.
+static uint8_t line_run_step(LineRunState &state, float &left, float &right, bool print) {
+    left = right = 0;
+    if (state.stopped) return 0;
+    const float maxBase = line_run_base();
+    const float minBase = clampf((float)LINE_RUN_MIN_BASE, (float)MIN_DRIVE_PWM, maxBase);
+    float error = 0;
+    uint16_t sum = 0;
+    const uint32_t now = millis();
+    if (!pid_line_read_error(&error, &sum)) {
+        if (!state.lost) {
+            state.lost = true;
+            state.lostMs = now;
+        }
+        if (now - state.lostMs > (uint32_t)LINE_RUN_LOST_MS) {
+            state.stopped = true;
+            return 0;
+        }
+        float rescueSteer = state.lastSteer;
+        if (fabsf(state.previous) > 0.25f) {
+            const float dir = state.previous > 0.0f ? 1.0f : -1.0f;
+            rescueSteer = LINE_RUN_DIR * dir * (float)LINE_RUN_STEER_LIMIT;
+        }
+        left = minBase + rescueSteer;
+        right = minBase - rescueSteer;
+        return 1;
+    }
+    state.lost = false;
+
+    const uint32_t nowUs = micros();
+    const float dt = state.lastUs ? (nowUs - state.lastUs) * 1e-6f : 0.005f;
+    state.lastUs = nowUs;
+    if (fabsf(error) < LINE_RUN_DEADBAND) error = 0;
+    const float steer = clampf(
+        line_run_steer(error, clampf(dt, 0.001f, 0.05f), state.integral, state.previous, state.first),
+        -(float)LINE_RUN_STEER_LIMIT, (float)LINE_RUN_STEER_LIMIT);
+    state.lastSteer = steer;
+    const float base = maxBase - (maxBase - minBase) * fabsf(error);
+    left = base + steer;
+    right = base - steer;
+    if (print && now - state.printMs >= 200) {
+        state.printMs = now;
+        Serial.printf("[RUN] err=%.2f base=%.0f steer=%.0f L=%.0f R=%.0f sum=%u\n",
+                      error, base, steer, left, right, sum);
+    }
+    return 2;
+}
+
+void pid_reset_server_line(void) {
+    s_serverLine = {};
+}
+
+uint8_t pid_server_line_step(float &left, float &right) {
+    return line_run_step(s_serverLine, left, right, false);
+}
+
 static void line_run_update(void) {
     if (!s_run) return;
     if (LINE_RUN_TIMEOUT_MS && millis() - s_runStart > (uint32_t)LINE_RUN_TIMEOUT_MS) {
@@ -291,63 +362,13 @@ static void line_run_update(void) {
         line_run_stop();
         return;
     }
-
-    float maxBase = line_run_base();
-    float minBase = clampf((float)LINE_RUN_MIN_BASE, (float)MIN_DRIVE_PWM, maxBase);
-    float e = 0; uint16_t sum = 0;
-    bool seen = pid_line_read_error(&e, &sum);
-
-    if (!seen) {                                            // mất line (thường xảy ra ở đỉnh góc cua nhọn < 90 độ)
-        if (!s_runLost) { s_runLost = true; s_runLostMs = millis(); }
-        if (millis() - s_runLostMs > (uint32_t)LINE_RUN_LOST_MS) {
-            Serial.println("[RUN] MAT LINE -> dung");
-            line_run_stop();
-            return;
-        }
-        // Hạ tốc độ nền xuống minBase và ép kịch lái về phía vừa lệch trước khi mất vạch để kéo đầu xe lại
-        float rescueSteer = s_runLastSteer;
-        if (fabsf(s_runPrev) > 0.25f) {
-            float dir = (s_runPrev > 0.0f) ? 1.0f : -1.0f;
-            rescueSteer = LINE_RUN_DIR * dir * (float)LINE_RUN_STEER_LIMIT;
-        }
-        drive_set(minBase + rescueSteer, minBase - rescueSteer);
+    float left, right;
+    if (!line_run_step(s_localLine, left, right, true)) {
+        Serial.println("[RUN] MAT LINE -> dung");
+        line_run_stop();
         return;
     }
-    s_runLost = false;
-
-    uint32_t nowUs = micros();
-    float dt = s_runLastUs ? (nowUs - s_runLastUs) * 1e-6f : 0.005f;
-    s_runLastUs = nowUs;
-    dt = clampf(dt, 0.001f, 0.05f);
-
-    if (fabsf(e) < LINE_RUN_DEADBAND) e = 0;
-    float absE = fabsf(e);
-
-    // 1. P phi tuyến: giảm độ nhạy quanh tâm line để đi thẳng êm, bung 100% lực ở hai biên cua
-    float pWeight = LINE_RUN_P_CENTER + (1.0f - LINE_RUN_P_CENTER) * absE;
-    float errP    = e * pWeight;
-
-    // 2. Tích phân (anti-windup) & Đạo hàm theo dt
-    s_runInt = clampf(s_runInt + e * dt, -(float)LINE_RUN_I_LIMIT, (float)LINE_RUN_I_LIMIT);
-    float d = s_runFirst ? 0.0f : (e - s_runPrev) / dt;
-    s_runFirst = false;
-    s_runPrev  = e;
-
-    float steer = LINE_RUN_DIR * (LINE_RUN_KP * errP + LINE_RUN_KI * s_runInt + LINE_RUN_KD * d);
-    steer = clampf(steer, -(float)LINE_RUN_STEER_LIMIT, (float)LINE_RUN_STEER_LIMIT);
-    s_runLastSteer = steer;
-
-    // 3. Tự động giảm BASE_PWM tỷ lệ theo độ gắt của góc cua (từ maxBase xuống minBase)
-    float dynamicBase = maxBase - (maxBase - minBase) * absE;
-
-    // steer>0 (line lệch phải): tăng bánh trái, giảm bánh phải -> rẽ phải
-    drive_set(dynamicBase + steer, dynamicBase - steer);
-
-    if (millis() - s_runPrintMs >= 200) {
-        s_runPrintMs = millis();
-        Serial.printf("[RUN] err=%.2f base=%.0f steer=%.0f L=%.0f R=%.0f sum=%u\n",
-                      e, dynamicBase, steer, dynamicBase + steer, dynamicBase - steer, sum);
-    }
+    drive_set(left, right);
 }
 
 // line_motor_test: lệnh Serial 'M' - cho cả hai bánh chạy TIẾN ở tốc độ cơ sở 0.5s để kiểm tra động cơ.
@@ -454,6 +475,8 @@ void pid_set_status_led(bool enabled) {
 }
 
 #else   // !USE_LINE_FOLLOW: bỏ trống để không ảnh hưởng biên dịch
+void pid_reset_server_line(void) {}
+uint8_t pid_server_line_step(float &left, float &right) { left = right = 0; return 0; }
 static void line_cal_load(void) {}
 static void line_learn_cancel(void) {}
 static void line_learn_update(void) {}
@@ -475,8 +498,8 @@ static void line_run_button_poll(void) {}
 void pid_reset_navigation(void) {
     s_lineIntegral = s_linePrevError = 0;
     s_turnIntegral = s_turnPrevError = 0;
-    s_lastPidUs = micros();
-    s_pidFirst = true;
+    s_lastTurnPidUs = s_lastLinePidUs = micros();
+    s_turnPidFirst = s_linePidFirst = true;
 }
 
 // -------------------------------------------------------------
@@ -560,10 +583,10 @@ bool pid_line_is_intersection(uint8_t *activeCountOut) {
 // -------------------------------------------------------------
 // pid_dt: tính dt (giây) từ lần gọi trước, kẹp [1ms, 50ms].
 // -------------------------------------------------------------
-static float pid_dt(void) {
+static float pid_dt(uint32_t &lastUs) {
     uint32_t nowUs = micros();
-    float dt = s_lastPidUs ? (nowUs - s_lastPidUs) * 1e-6f : 0.005f;
-    s_lastPidUs = nowUs;
+    float dt = lastUs ? (nowUs - lastUs) * 1e-6f : 0.005f;
+    lastUs = nowUs;
     return clampf(dt, 0.001f, 0.05f);
 }
 
@@ -590,27 +613,28 @@ void pid_stop_line_run(void) { line_run_stop(); }
 
 void pid_reset_line_tracking(void) {
     s_lineIntegral = s_linePrevError = 0;
-    s_pidFirst = true;
+    s_lastLinePidUs = 0;
+    s_linePidFirst = true;
 }
 
 float pid_turn_output(float error) {
-    float dt = pid_dt();
+    float dt = pid_dt(s_lastTurnPidUs);
     if ((error > 0.0f && s_turnPrevError < 0.0f) || (error < 0.0f && s_turnPrevError > 0.0f)) {
         s_turnIntegral = 0.0f; // Xoa tich phan ngay khi qua tam goc dich de chong vot lo
     }
     s_turnIntegral = clampf(s_turnIntegral + error * dt, -TURN_PID_I_LIMIT, TURN_PID_I_LIMIT);
-    float derivative = s_pidFirst ? 0.0f : (error - s_turnPrevError) / dt;
-    s_pidFirst = false;
+    float derivative = s_turnPidFirst ? 0.0f : (error - s_turnPrevError) / dt;
+    s_turnPidFirst = false;
     s_turnPrevError = error;
     return TURN_PID_KP * error + TURN_PID_KI * s_turnIntegral + TURN_PID_KD * derivative;
 }
 
 float pid_line_output(float error) {
-    float dt = pid_dt();
+    float dt = pid_dt(s_lastLinePidUs);
     if (fabsf(error) < LINE_PID_DEADZONE) error = 0;
     s_lineIntegral = clampf(s_lineIntegral + error * dt, -LINE_PID_I_LIMIT, LINE_PID_I_LIMIT);
-    float derivative = s_pidFirst ? 0.0f : (error - s_linePrevError) / dt;
-    s_pidFirst = false;
+    float derivative = s_linePidFirst ? 0.0f : (error - s_linePrevError) / dt;
+    s_linePidFirst = false;
     s_linePrevError = error;
     return LINE_PID_KP * error + LINE_PID_KI * s_lineIntegral + LINE_PID_KD * derivative;
 }

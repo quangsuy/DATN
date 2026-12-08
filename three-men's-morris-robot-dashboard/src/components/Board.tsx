@@ -126,9 +126,9 @@ export const Board: React.FC<BoardProps> = ({
         {/* Left Bays: Team 1 (Rovers 1, 2, 3) */}
         <div className="absolute left-1.5 top-0 bottom-0 flex flex-col justify-around py-8 z-10">
           {[1, 2, 3].map((id) => {
-            const rover = robots.find((r) => r.id === id);
+            const rover = robots.find((r) => (r.bayId ?? r.id) === id && r.currentNode === null);
             const t1Color = teamColors?.team1 || '#06b6d4';
-            if (!rover || rover.currentNode !== null || (activeMoveStep?.robotId === id && rover.status === 'moving')) {
+            if (!rover || (activeMoveStep?.robotId === rover.id && rover.status === 'moving')) {
               return (
                 <div
                   key={`bay-${id}`}
@@ -143,13 +143,13 @@ export const Board: React.FC<BoardProps> = ({
               <div key={`bay-${id}`} id={`staging-bay-${id}`} className="relative">
                 <RobotPiece
                   robot={rover}
-                  isSelected={selectedRobotId === id}
+                  isSelected={selectedRobotId === rover.id}
                   size="sm"
-                  teamColor={t1Color}
-                  onClick={() => onRobotClick(id)}
+                  teamColor={rover.team === 1 ? t1Color : teamColors?.team2 || '#f97316'}
+                  onClick={() => onRobotClick(rover.id)}
                 />
                 <span className="absolute -bottom-3 left-1/2 -translate-x-1/2 text-[9px] font-bold font-mono" style={{ color: t1Color }}>
-                  XE #{id}
+                  XE #{rover.id}
                 </span>
               </div>
             );
@@ -159,9 +159,9 @@ export const Board: React.FC<BoardProps> = ({
         {/* Right Bays: Team 2 (Rovers 4, 5, 6) */}
         <div className="absolute right-1.5 top-0 bottom-0 flex flex-col justify-around py-8 z-10">
           {[4, 5, 6].map((id) => {
-            const rover = robots.find((r) => r.id === id);
+            const rover = robots.find((r) => (r.bayId ?? r.id) === id && r.currentNode === null);
             const t2Color = teamColors?.team2 || '#f97316';
-            if (!rover || rover.currentNode !== null || (activeMoveStep?.robotId === id && rover.status === 'moving')) {
+            if (!rover || (activeMoveStep?.robotId === rover.id && rover.status === 'moving')) {
               return (
                 <div
                   key={`bay-${id}`}
@@ -176,13 +176,13 @@ export const Board: React.FC<BoardProps> = ({
               <div key={`bay-${id}`} id={`staging-bay-${id}`} className="relative">
                 <RobotPiece
                   robot={rover}
-                  isSelected={selectedRobotId === id}
+                  isSelected={selectedRobotId === rover.id}
                   size="sm"
-                  teamColor={t2Color}
-                  onClick={() => onRobotClick(id)}
+                  teamColor={rover.team === 2 ? t2Color : teamColors?.team1 || '#06b6d4'}
+                  onClick={() => onRobotClick(rover.id)}
                 />
                 <span className="absolute -bottom-3 left-1/2 -translate-x-1/2 text-[9px] font-bold font-mono" style={{ color: t2Color }}>
-                  XE #{id}
+                  XE #{rover.id}
                 </span>
               </div>
             );

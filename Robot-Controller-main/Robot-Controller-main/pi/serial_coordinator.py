@@ -2,10 +2,13 @@
 
 import json
 import logging
+import logging
 import math
+import secrets
 import time
 from dataclasses import dataclass, field
 from time import monotonic
+from threading import Event
 from typing import Any, Callable, Dict, List, Optional, Tuple, Union
 
 from .board_planner import MotionPath
@@ -72,7 +75,10 @@ class SerialCoordinatorTransport:
         }
     )
     robot_states: Dict[int, Dict[str, Any]] = field(default_factory=dict)
+    turn_reports: Dict[int, Dict[str, Any]] = field(default_factory=dict)
     last_fault: Optional[Dict[str, Any]] = None
+    camera_control: bool = False
+    motion_cancel: Event = field(default_factory=Event)
 
     def _next_sequence(self) -> int:
         value = self.sequence
@@ -130,6 +136,8 @@ class SerialCoordinatorTransport:
             rid = int(payload.get("robot_id", 0))
             if 1 <= rid <= 6:
                 self.robot_states[rid] = payload
+                if payload.get("turn_state") in ("turning", "done", "failed"):
+                    self.turn_reports[rid] = payload
                 status_str = str(payload.get("status", "idle"))
                 online_set = set(self.last_roster.get("online_ids", []))
                 if status_str == "offline":
@@ -390,8 +398,192 @@ class SerialCoordinatorTransport:
             "ack": res1.get("ack", {}),
         }
 
+    def _drive(self, robot_id: int, left: int, right: int, *, line: bool = False, lease_ms: int = 350) -> None:
+        self._write_packet(encode_message(self._next_sequence(), "drive", {
+            "robot_id": robot_id, "left": left, "right": right, "line": line, "lease_ms": lease_ms,
+        }))
+
+    def _read_drive_telemetry(self) -> None:
+        # A partial UART line can wait for the serial timeout. Bound that
+        # wait to one read per camera iteration so motor leases stay timely.
+        if not getattr(self.serial_port, "in_waiting", 0):
+            return
+        line = self.serial_port.readline()
+        try:
+            message = decode_message(line)
+        except ProtocolError:
+            return
+        self._emit_packet_trace("RX", line)
+        if message.message_type in ("robot_status", "system_info", "fault"):
+            self._handle_async_message(message)
+
+    def _execute_camera_path(self, robot_id: int, path: MotionPath) -> dict:
+        if self.camera_pose_provider is None or len(path.waypoints) < 2:
+            return {"status": "camera_or_path_unavailable"}
+        last_frame = 0.0
+        for index, (origin, target) in enumerate(zip(path.waypoints, path.waypoints[1:]), 1):
+            ax, ay, bx, by = origin[0], origin[1], target[0], target[1]
+            segment_heading = math.atan2(by - ay, bx - ax)
+            along_x, along_y = math.cos(segment_heading), math.sin(segment_heading)
+            approaching = False
+            driving = False
+            deadline = monotonic() + 35.0
+            last_seen_at = monotonic()
+            stopped_at = None
+            turn = None
+            turn_deadline = 0.0
+            turn_done_at = None
+            turn_aligned_frames = 0
+            turn_heading = None
+            turn_start_heading = None
+            best_distance = math.inf
+            progress_at = monotonic()
+            try:
+                while monotonic() < deadline:
+                    if self.motion_cancel.is_set():
+                        return {"status": "emergency_stop"}
+                    self._read_drive_telemetry()
+                    pose = self.camera_pose_provider(robot_id)
+                    now = monotonic()
+                    stamp = pose.get("last_seen", 0) if pose else 0
+                    if not pose or not last_frame < stamp <= now or now - stamp > 0.35:
+                        if now - last_seen_at >= 0.50:
+                            return {
+                                "status": "camera_tracking_lost",
+                                "wp_index": index,
+                                "camera_gap_ms": round(1000 * (now - last_seen_at)),
+                                "camera_pose": "missing" if not pose else
+                                               "repeated" if stamp <= last_frame else "invalid_timestamp",
+                            }
+                        time.sleep(0.015)
+                        continue
+                    last_frame = stamp
+                    last_seen_at = now
+                    heading = pose.get("heading_rad")
+                    x, y = pose["x_mm"], pose["y_mm"]
+                    if heading is None or not all(math.isfinite(v) for v in (heading, x, y)):
+                        return {"status": "camera_pose_invalid"}
+                    if point_to_segment_distance_mm(x, y, ax, ay, bx, by) > 90:
+                        return {"status": "camera_corridor_deviation"}
+                    distance = math.hypot(bx - x, by - y)
+                    if stopped_at is not None:
+                        # Verify from an image captured after the previous motor lease has expired.
+                        if stamp < stopped_at + 0.38:
+                            continue
+                        if distance > 35:
+                            return {"status": "camera_stopped_outside_target"}
+                        if self.on_event:
+                            self.on_event({
+                                "type": "waypoint_verified", "robot_id": robot_id, "wp_index": index,
+                                "wp_count": len(path.waypoints), "verified_by": "camera", "status": "CAMERA OK",
+                                "target_x_mm": bx, "target_y_mm": by, "x_mm": x, "y_mm": y,
+                                "cam_error_mm": round(distance, 1),
+                            })
+                        break
+                    remaining = (bx - x) * along_x + (by - y) * along_y
+                    if turn is None and (distance <= 28 or (approaching and remaining <= 0)):
+                        self._drive(robot_id, 0, 0)
+                        stopped_at = monotonic()
+                        continue
+                    approaching = approaching or remaining < 115
+                    lateral = (x - ax) * -along_y + (y - ay) * along_x
+                    # Follow the segment axis even close to the goal, where a
+                    # small lateral offset can rotate the direct bearing sharply.
+                    correction = math.atan2(-lateral, max(100.0, remaining))
+                    correction = max(-math.radians(12), min(math.radians(12), correction))
+                    desired = segment_heading + correction
+                    clockwise = (desired - heading) % math.tau
+                    heading_gap = min(clockwise, math.tau - clockwise)
+                    if turn is not None:
+                        report = self.turn_reports.get(robot_id, {})
+                        if report.get("turn_id") == turn["turn_id"]:
+                            if report.get("turn_state") == "failed":
+                                return {"status": "relative_turn_failed", "turn_degrees": report.get("turn_degrees")}
+                            if report.get("turn_state") == "done" and turn_done_at is None:
+                                turn_done_at = now
+                        if now >= turn_deadline:
+                            return {"status": "relative_turn_timeout"}
+                        if turn_done_at is not None and stamp > turn_done_at:
+                            residual = math.degrees(math.remainder(heading - turn_heading, math.tau))
+                            camera_turn = math.degrees((heading - turn_start_heading) % math.tau)
+                            requested = math.degrees(turn["angle_mrad"] / 1000.0)
+                            details = {
+                                "turn_id": turn["turn_id"],
+                                "target_deg": round(requested, 1),
+                                "robot_turn_deg": report.get("turn_degrees"),
+                                "camera_turn_deg": round(camera_turn, 1),
+                                "heading_error_deg": round(residual, 1),
+                            }
+                            log.info("Camera turn check for robot %s: %s", robot_id, details)
+                            if abs(residual) <= 10.0:
+                                turn_aligned_frames += 1
+                            else:
+                                turn_aligned_frames = 0
+                            if turn_aligned_frames >= 2:
+                                turn = None
+                                turn_done_at = None
+                                driving = True
+                                best_distance = distance
+                                progress_at = now
+                            elif now - turn_done_at >= 0.35:
+                                return {"status": "camera_turn_mismatch", **details}
+                        if turn is not None:
+                            if turn_done_at is None:
+                                self._write_packet(encode_message(self._next_sequence(), "turn", turn))
+                            time.sleep(0.015)
+                            continue
+
+                    segment_error_deg = math.degrees(math.remainder(heading - segment_heading, math.tau))
+                    if driving and abs(segment_error_deg) > 20.0:
+                        # A large heading change after starting forward can mean
+                        # the local follower picked the wrong branch at a junction.
+                        return {"status": "camera_line_heading_deviation",
+                                "heading_error_deg": round(segment_error_deg, 1), "wp_index": index}
+
+                    if not driving and heading_gap > math.radians(14):
+                        driving = False
+                        turn = {"robot_id": robot_id, "turn_id": secrets.randbelow(65536),
+                                "direction": "right", "angle_mrad": round(clockwise * 1000)}
+                        self.turn_reports.pop(robot_id, None)
+                        turn_heading = desired
+                        turn_aligned_frames = 0
+                        turn_start_heading = heading
+                        turn_deadline = now + 4.0 + 12.0 * clockwise / math.tau
+                        deadline = max(deadline, turn_deadline + 15.0)
+                        self._write_packet(encode_message(self._next_sequence(), "turn", turn))
+                    else:
+                        driving = True
+                        if distance < best_distance - 8:
+                            progress_at = now
+                            best_distance = distance
+                        if now - progress_at > 2.5:
+                            return {"status": "camera_forward_stalled"}
+                        # Limit cruise speed to reduce motion blur while
+                        # ArUco supplies the control feedback.
+                        pwm = 58 if approaching else 75
+                        # Steering ownership is exclusive: TCRT mid-segment,
+                        # bounded camera steering during the final approach.
+                        steer = round(max(-9, min(9, 35 * math.sin(clockwise)))) if approaching else 0
+                        self._drive(robot_id, pwm + steer, pwm - steer,
+                                    line=not approaching, lease_ms=150 if approaching else 350)
+                    time.sleep(0.015)
+                else:
+                    return {"status": "camera_waypoint_timeout"}
+            finally:
+                self._drive(robot_id, 0, 0)
+        return {"status": "completed", "ack": {
+            "x_mm": x, "y_mm": y, "yaw_rad": heading,
+        }}
+
     def execute(self, robot_id: int, path: MotionPath, move_id: int = 0) -> dict:
         """Send each waypoint in the path, monitor in-transit pose, and verify closed-loop after each waypoint."""
+        if self.camera_control:
+            result = self._execute_camera_path(robot_id, path)
+            if result["status"] != "completed":
+                logging.getLogger(__name__).warning(
+                    "Camera motion stopped for robot %s: %s", robot_id, result
+                )
+            return result
         last_ack_payload: Dict[str, Any] = {}
         verifications: List[Dict[str, Any]] = []
 
@@ -522,6 +714,7 @@ class SerialCoordinatorTransport:
         return {"status": "completed", **self.last_roster}
 
     def emergency_stop(self) -> None:
+        self.motion_cancel.set()
         sequence = self._next_sequence()
         try:
             self._write_packet(encode_message(sequence, "emergency_stop", {"scope": "all"}))
@@ -538,9 +731,11 @@ def open_serial_transport(device: str, baudrate: int = 115200, timeout_s: float 
         import serial
     except ImportError as error:
         raise RuntimeError("install the optional 'pyserial' package for hardware mode") from error
-    ser = serial.Serial(device, baudrate=baudrate, timeout=timeout_s, dsrdtr=False, rtscts=False)
+    ser = serial.Serial(port=None, baudrate=baudrate, timeout=timeout_s, dsrdtr=False, rtscts=False)
     ser.rts = False
     ser.dtr = False
+    ser.port = device
+    ser.open()
     time.sleep(2.5)
     ser.reset_input_buffer()
-    return SerialCoordinatorTransport(ser)
+    return SerialCoordinatorTransport(ser, camera_control=True)

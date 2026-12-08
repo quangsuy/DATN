@@ -7,6 +7,7 @@
 #include <esp_wifi.h>
 #include <esp_mac.h>
 #include <string.h>
+#include <atomic>
 #include <freertos/FreeRTOS.h>
 #include <freertos/queue.h>
 
@@ -21,6 +22,7 @@ static bool s_txWaitingCallback = false;
 static uint8_t s_txAttempts = 0;
 static uint32_t s_txSentAt = 0, s_txRetryAt = 0;
 static bool s_ready = false;
+static std::atomic<bool> s_stopPending{false};
 static volatile int8_t s_lastCoordinatorRssiDbm = ROBOT_RSSI_UNAVAILABLE;
 
 static void delete_queues(void) {
@@ -47,6 +49,8 @@ static void handle_rx(const uint8_t *mac, const uint8_t *data, int len, int8_t r
         return;
     }
     switch (data[0]) {
+        case ROBOT_CMD_TURN:
+        case ROBOT_CMD_DRIVE:
         case ROBOT_CMD_WAYPOINT:
         case ROBOT_CMD_EMERGENCY_STOP:
         case ROBOT_CMD_PING:
@@ -59,6 +63,10 @@ static void handle_rx(const uint8_t *mac, const uint8_t *data, int len, int8_t r
             return;
     }
     s_lastCoordinatorRssiDbm = rssiDbm;
+    if (data[0] == ROBOT_CMD_EMERGENCY_STOP) {
+        s_stopPending.store(true);
+        return;
+    }
     if (!s_rxQueue) {
         Serial.println("[ESPNOW] bo qua: hang doi RX chua san sang");
         return;
@@ -206,7 +214,14 @@ bool comms_init(void) {
 }
 
 bool comms_poll(RxFrame *out) {
-    return s_ready && out && xQueueReceive(s_rxQueue, out, 0) == pdTRUE;
+    if (!s_ready || !out) return false;
+    if (s_stopPending.exchange(false)) {
+        *out = {};
+        out->raw[0] = ROBOT_CMD_EMERGENCY_STOP;
+        out->raw[1] = g_robotId;
+        return true;
+    }
+    return xQueueReceive(s_rxQueue, out, 0) == pdTRUE;
 }
 
 void comms_flush(void) {
@@ -235,7 +250,7 @@ bool comms_send_status(uint8_t status, uint8_t move_id, uint8_t wp_index, uint8_
     return false;
 }
 
-bool comms_send_moving_best_effort(uint8_t move_id, uint8_t wp_index, uint8_t error_code) {
+bool comms_send_moving_best_effort(uint8_t move_id, uint8_t wp_index, uint8_t error_code, uint8_t line_state, uint8_t status) {
     if (!s_ready) return false;
     // Neu dang doi callback cua goi tin cay (REACHED/ARRIVED/ERROR/PONG) thi bo qua lan telemetry nay
     // de callback on_sent khong bi nham giua goi best-effort va goi tin cay.
@@ -243,12 +258,13 @@ bool comms_send_moving_best_effort(uint8_t move_id, uint8_t wp_index, uint8_t er
 
     RobotStatusPacket p = {};
     p.robot_id    = g_robotId;
-    p.status      = ROBOT_STATUS_MOVING;
+    p.status      = status;
     p.move_id     = move_id;
     p.wp_index    = wp_index;
     p.battery_pct = ROBOT_BATTERY_UNAVAILABLE;
     p.rssi_dbm    = s_lastCoordinatorRssiDbm;
     p.error_code  = error_code;
+    p.reserved = line_state;
     p.x_mm        = g_pose.x_mm;
     p.y_mm        = g_pose.y_mm;
     p.yaw_rad     = get_robot_heading_rad();

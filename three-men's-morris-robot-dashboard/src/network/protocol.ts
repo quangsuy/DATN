@@ -4,8 +4,10 @@ import type { CameraRobotPose, GameMode, GamePhase, RobotStatusType } from '../t
 
 export type WSClientAction =
   | { type: 'hello' }
-  | { type: 'join_game'; mode: GameMode; player_team: 1 | 2; first_player: 1 | 2 }
+  | { type: 'join_game'; mode: GameMode; player_team: 1 | 2; first_player: 1 | 2; debug?: boolean }
   | { type: 'select_move'; player: 1 | 2; robot_id: number; from_node: number | null; to_node: number }
+  | { type: 'debug_move_robot'; robot_id: number; to_node: number }
+  | { type: 'sync_board_from_camera' }
   | { type: 'reset_game' }
   | { type: 'ping' }
   | { type: 'emergency_stop' }
@@ -80,8 +82,8 @@ export type WSServerEvent =
       robot_id: number;
       wp_index: number;
       wp_count: number;
-      status: 'CAMERA+ODOM OK' | 'ODOM ONLY' | 'CORRECTING' | 'VERIFY FAILED';
-      verified_by: 'camera+odom' | 'odom_only' | 'correcting' | 'failed';
+      status: 'CAMERA OK' | 'CAMERA+ODOM OK' | 'ODOM ONLY' | 'CORRECTING' | 'VERIFY FAILED';
+      verified_by: 'camera' | 'camera+odom' | 'odom_only' | 'correcting' | 'failed';
       corrected?: boolean;
       target_x_mm: number;
       target_y_mm: number;

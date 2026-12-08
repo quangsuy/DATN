@@ -69,6 +69,41 @@ bool uart_pi_parse(const char *buf, uint16_t len, PiCommand *out_cmd) {
     const char *msg_type   = doc["type"];
     JsonObject  payload    = doc["payload"];
 
+    if (strcmp(msg_type, MSG_TURN) == 0) {
+        const int id = payload["robot_id"] | 0;
+        const int turnId = payload["turn_id"] | -1;
+        const int angle = payload["angle_mrad"] | 0;
+        const char *direction = payload["direction"] | "";
+        const bool right = strcmp(direction, "right") == 0;
+        if (id < 1 || id > MAX_ROBOTS || turnId < 0 || turnId > 65535 ||
+            angle < 1 || angle > 6283 || !right) return false;
+        out_cmd->type = CMD_TURN;
+        out_cmd->waypoint = {};
+        out_cmd->waypoint.seq = turnId;
+        out_cmd->waypoint.robot_id = id;
+        out_cmd->waypoint.wp_count = 1;
+        out_cmd->waypoint.x_mm = angle;
+        return true;
+    }
+
+    if (strcmp(msg_type, MSG_DRIVE) == 0) {
+        const int id = payload["robot_id"] | 0;
+        const int left = payload["left"] | 256;
+        const int right = payload["right"] | 256;
+        const int lease = payload["lease_ms"] | 0;
+        if (id < 1 || id > MAX_ROBOTS || left < -100 || left > 100 ||
+            right < -100 || right > 100 || lease < 50 || lease > 350) return false;
+        out_cmd->type = CMD_DRIVE;
+        out_cmd->waypoint = {};
+        out_cmd->waypoint.seq = seq;
+        out_cmd->waypoint.robot_id = id;
+        out_cmd->waypoint.x_mm = left;
+        out_cmd->waypoint.y_mm = right;
+        out_cmd->waypoint.heading_mrad = lease;
+        out_cmd->waypoint.wp_count = (payload["line"] | false) ? 1 : 0;
+        return true;
+    }
+
     // --- waypoint ---
     if (strcmp(msg_type, MSG_WAYPOINT) == 0) {
         out_cmd->type               = CMD_WAYPOINT;
@@ -171,6 +206,14 @@ static void _fill_pose(JsonObject p, const RobotInfo *ri) {
     p["yaw_rad"]  = (int)lroundf(ri->yaw_rad * 1000.0f) / 1000.0f;
     p["tick_A"]   = ri->tick_a;
     p["tick_B"]   = ri->tick_b;
+    if (ri->last_status >= ROBOT_STATUS_TURNING && ri->last_status <= ROBOT_STATUS_TURN_FAILED) {
+        p["turn_id"] = (uint16_t(ri->last_move_id) << 8) | ri->last_wp_index;
+        p["turn_state"] = ri->last_status == ROBOT_STATUS_TURNING ? "turning" :
+                          ri->last_status == ROBOT_STATUS_TURN_DONE ? "done" : "failed";
+        p["turn_degrees"] = 2 * ri->line_state;
+    } else {
+        p["line_state"] = ri->line_state;
+    }
 }
 
 // ─── ACK kem pose (REACHED / ARRIVED / ERROR) ────────────────

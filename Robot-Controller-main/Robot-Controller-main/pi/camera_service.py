@@ -31,6 +31,9 @@ from typing import Callable, Dict, List, Optional, Sequence, Tuple, Union
 import cv2
 import numpy as np
 
+from .board_model import A1_FROM_TAG90_MM, BAY1_FROM_TAG90_MM, PHYSICAL_BAYS_MM
+from .camera_geometry import BoardProjection, CameraIntrinsics
+
 log = logging.getLogger(__name__)
 
 CORNER_IDS: Tuple[int, ...] = (90, 91, 92, 93)  # TL, TR, BR, BL
@@ -48,26 +51,24 @@ EMA_ALPHA = 0.60         # Hệ số làm mượt tọa độ & góc quay
 # Kích thước bàn cờ (A1->C1, A1->A3): 90x90 cm (900x900 mm), bước lưới A1->B1 = 450 mm
 # Độ rộng đường line đen: 3 cm (30 mm)
 # Trong hệ quy chiếu gốc tại mã góc 90 (trục +X sang phải 90->91, trục -Y đi xuống 90->93):
-#   - Nút A1 tại (230, -50) mm
-#   - Tâm hình vuông đặt xe ban đầu (bay_1) tại (90, -58) mm (cách A1 140 mm về bên trái)
+#   - Nút A1 tại (230, -60) mm
+#   - Tâm hình vuông đặt xe ban đầu (bay_1) tại (90, -60) mm (cách A1 140 mm về bên trái)
 ARENA_LENGTH_MM = 1362.0        # Khoảng cách tâm mã 90 -> 91 (mm)
 ARENA_WIDTH_MM = 1022.0         # Khoảng cách tâm mã 91 -> 92 (mm)
 BOARD_GRID_STEP_MM = 450.0      # Tâm A1 đến B1 = 450 mm (bàn cờ 900x900 mm)
 BOARD_SPAN_MM = 900.0           # Tâm A1 đến C1 = A1 đến A3 = 900 mm (90 cm)
 LINE_WIDTH_MM = 30.0            # Độ rộng đường line = 3 cm (30 mm)
-A1_FROM_TAG90_X_MM = 230.0      # Hoành độ A1 so với mã góc 90 (mm)
-A1_FROM_TAG90_Y_MM = -50.0      # Tung độ A1 so với mã góc 90 (mm, dấu âm là đi xuống từ cạnh 90-91)
-BAY1_FROM_TAG90_X_MM = 90.0     # Hoành độ tâm ô đặt xe ban đầu (bay_1) so với mã 90 (mm)
-BAY1_FROM_TAG90_Y_MM = -58.0    # Tung độ tâm ô đặt xe ban đầu (bay_1) so với mã 90 (mm)
+A1_FROM_TAG90_X_MM, A1_FROM_TAG90_Y_MM = A1_FROM_TAG90_MM
+BAY1_FROM_TAG90_X_MM, BAY1_FROM_TAG90_Y_MM = BAY1_FROM_TAG90_MM
 BAY_OFFSET_FROM_BOARD_X_MM = A1_FROM_TAG90_X_MM - BAY1_FROM_TAG90_X_MM  # 230 - 90 = 140 mm
 
 # ─── Thông số bù trừ sai số thị sai chiều cao thẻ xe (3D -> 2D Parallax) ─────
 # Độ cao từ mặt đất đến mã QR trên nóc xe = 6 cm (60 mm)
 ROBOT_TAG_HEIGHT_MM = float(os.environ.get("MORRIS_ROBOT_TAG_HEIGHT_MM", "60.0"))
-CAMERA_HEIGHT_MM = float(os.environ.get("MORRIS_CAMERA_HEIGHT_MM", "1050.0"))
-# Tọa độ hình chiếu thẳng đứng của ống kính xuống mặt bàn cờ (mặc định tại tâm B2 = (450, 450) mm trong hệ gốc A1)
-CAMERA_NADIR_X_MM = float(os.environ.get("MORRIS_CAMERA_NADIR_X_MM", "450.0"))
-CAMERA_NADIR_Y_MM = float(os.environ.get("MORRIS_CAMERA_NADIR_Y_MM", "450.0"))
+CAMERA_HEIGHT_MM = float(os.environ.get("MORRIS_CAMERA_HEIGHT_MM", "nan"))
+CAMERA_NADIR_X_MM = float(os.environ.get("MORRIS_CAMERA_NADIR_X_MM", "nan"))
+CAMERA_NADIR_Y_MM = float(os.environ.get("MORRIS_CAMERA_NADIR_Y_MM", "nan"))
+DEFAULT_INTRINSICS_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "camera_intrinsics.json")
 
 NODE_CAPTURE_RADIUS_MM = 95.0   # Bán kính Euclidean (mm) nhận diện xe tại nút trên lưới 450 mm
 DEFAULT_CALIB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "camera_calibration.json")
@@ -75,21 +76,21 @@ DEFAULT_CALIB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "c
 BOARD_NODE_NAMES: Tuple[str, ...] = ("A1", "B1", "C1", "A2", "B2", "C2", "A3", "B3", "C3")
 # Hệ tọa độ điều khiển bàn cờ (gốc A1 = (0, 0) mm, +X sang phải, +Y xuống dưới):
 BOARD_NODES_MM: Dict[int, Tuple[float, float]] = {
-    0: (0.0, 0.0),                                      # A1: (230, -50) từ G90
-    1: (BOARD_GRID_STEP_MM, 0.0),                       # B1: (680, -50) từ G90
-    2: (BOARD_SPAN_MM, 0.0),                            # C1: (1130, -50) từ G90
-    3: (0.0, BOARD_GRID_STEP_MM),                       # A2: (230, -500) từ G90
-    4: (BOARD_GRID_STEP_MM, BOARD_GRID_STEP_MM),        # B2: (680, -500) từ G90
-    5: (BOARD_SPAN_MM, BOARD_GRID_STEP_MM),             # C2: (1130, -500) từ G90
-    6: (0.0, BOARD_SPAN_MM),                            # A3: (230, -950) từ G90
-    7: (BOARD_GRID_STEP_MM, BOARD_SPAN_MM),             # B3: (680, -950) từ G90
-    8: (BOARD_SPAN_MM, BOARD_SPAN_MM),                  # C3: (1130, -950) từ G90
+    0: (0.0, 0.0),                                      # A1: (230, -60) từ G90
+    1: (BOARD_GRID_STEP_MM, 0.0),                       # B1: (680, -60) từ G90
+    2: (BOARD_SPAN_MM, 0.0),                            # C1: (1130, -60) từ G90
+    3: (0.0, BOARD_GRID_STEP_MM),                       # A2: (230, -510) từ G90
+    4: (BOARD_GRID_STEP_MM, BOARD_GRID_STEP_MM),        # B2: (680, -510) từ G90
+    5: (BOARD_SPAN_MM, BOARD_GRID_STEP_MM),             # C2: (1130, -510) từ G90
+    6: (0.0, BOARD_SPAN_MM),                            # A3: (230, -960) từ G90
+    7: (BOARD_GRID_STEP_MM, BOARD_SPAN_MM),             # B3: (680, -960) từ G90
+    8: (BOARD_SPAN_MM, BOARD_SPAN_MM),                  # C3: (1130, -960) từ G90
 }
 BAY_NODES_MM: Dict[str, Tuple[float, float]] = {
-    "bay_1": (-BAY_OFFSET_FROM_BOARD_X_MM, 8.0),                         # (90, -58) từ G90
-    "bay_2": (-BAY_OFFSET_FROM_BOARD_X_MM, BOARD_GRID_STEP_MM),          # (90, -500) từ G90
-    "bay_3": (-BAY_OFFSET_FROM_BOARD_X_MM, BOARD_SPAN_MM),               # (90, -950) từ G90
-    "bay_4": (BOARD_SPAN_MM + BAY_OFFSET_FROM_BOARD_X_MM, 8.0),          # (1270, -58) từ G90
+    "bay_1": PHYSICAL_BAYS_MM[1],                                       # (90, -60) từ G90
+    "bay_2": (-BAY_OFFSET_FROM_BOARD_X_MM, BOARD_GRID_STEP_MM),          # (90, -510) từ G90
+    "bay_3": (-BAY_OFFSET_FROM_BOARD_X_MM, BOARD_SPAN_MM),               # (90, -960) từ G90
+    "bay_4": PHYSICAL_BAYS_MM[4],                                       # (1270, -60) từ G90
     "bay_5": (BOARD_SPAN_MM + BAY_OFFSET_FROM_BOARD_X_MM, BOARD_GRID_STEP_MM),
     "bay_6": (BOARD_SPAN_MM + BAY_OFFSET_FROM_BOARD_X_MM, BOARD_SPAN_MM),
 }
@@ -135,7 +136,8 @@ def compensate_robot_height(
         x_true = CAMERA_NADIR_X_MM + (x_raw_mm - CAMERA_NADIR_X_MM) * scale
         y_true = CAMERA_NADIR_Y_MM + (y_raw_mm - CAMERA_NADIR_Y_MM) * scale
     """
-    if camera_height_mm <= robot_tag_height_mm or robot_tag_height_mm <= 0.0:
+    if (not all(math.isfinite(v) for v in (camera_height_mm, nadir_x_mm, nadir_y_mm))
+            or camera_height_mm <= robot_tag_height_mm or robot_tag_height_mm <= 0.0):
         return float(x_raw_mm), float(y_raw_mm)
     scale = 1.0 - (float(robot_tag_height_mm) / float(camera_height_mm))
     x_true = float(nadir_x_mm) + (float(x_raw_mm) - float(nadir_x_mm)) * scale
@@ -154,7 +156,7 @@ def estimate_camera_nadir_from_b2_sample(
     """Tính nhanh tọa độ chân đường vuông góc (CAMERA_NADIR_X_MM, CAMERA_NADIR_Y_MM)
     khi đặt xe (cao 60mm) tại đúng tâm B2 và đọc tọa độ thô (x_b2_raw_mm, y_b2_raw_mm).
     """
-    if robot_tag_height_mm <= 0.0 or camera_height_mm <= robot_tag_height_mm:
+    if not math.isfinite(camera_height_mm) or robot_tag_height_mm <= 0.0 or camera_height_mm <= robot_tag_height_mm:
         return b2_true_x_mm, b2_true_y_mm
     ratio = (camera_height_mm - robot_tag_height_mm) / robot_tag_height_mm
     dx_raw = x_b2_raw_mm - b2_true_x_mm
@@ -164,7 +166,7 @@ def estimate_camera_nadir_from_b2_sample(
 
 def board_mm_to_tag90_mm(mm_x: float, mm_y: float) -> Tuple[float, float]:
     """Chuyển tọa độ từ hệ bàn cờ (gốc A1 = (0,0), +Y xuống dưới) sang hệ gốc mã góc 90
-    (gốc G90 = (0,0), A1 = (230, -50) mm, bay_1 = (90, -58) mm).
+    (gốc G90 = (0,0), A1 = (230, -60) mm, bay_1 = (90, -60) mm).
     """
     tag90_x = A1_FROM_TAG90_X_MM + float(mm_x)
     tag90_y = A1_FROM_TAG90_Y_MM - float(mm_y)
@@ -175,7 +177,7 @@ def board_mm_to_warped_px(mm_x: float, mm_y: float, board_size: int = BOARD_SIZE
     """Ánh xạ tọa độ mặt sàn (mm_x, mm_y) trong hệ gốc A1(0,0) sang tọa độ pixel trên ảnh cắt phẳng."""
     span_px = float(board_size - 2 * corner_pad)
     x_from_90 = A1_FROM_TAG90_X_MM + float(mm_x)
-    y_down_from_90 = float(mm_y) - A1_FROM_TAG90_Y_MM  # A1_FROM_TAG90_Y_MM = -50 -> +50mm xuống từ cạnh 90-91
+    y_down_from_90 = float(mm_y) - A1_FROM_TAG90_Y_MM  # A1_FROM_TAG90_Y_MM = -60 -> +60mm xuống từ cạnh 90-91
     bx = float(corner_pad) + (x_from_90 / ARENA_LENGTH_MM) * span_px
     by = float(corner_pad) + (y_down_from_90 / ARENA_WIDTH_MM) * span_px
     return bx, by
@@ -186,7 +188,7 @@ def warped_px_to_raw_board_mm(board_x: float, board_y: float, board_size: int = 
     sang tọa độ milimét thô (x_raw_mm, y_raw_mm) trên mặt phẳng Z = 0 (chưa bù chiều cao xe):
       - G90 -> G91 = 1362 mm
       - G91 -> G92 = 1022 mm
-      - A1 cách G90 (230, -50) mm -> gốc A1 = (0, 0) mm
+      - A1 cách G90 (230, -60) mm -> gốc A1 = (0, 0) mm
     """
     span_px = float(board_size - 2 * corner_pad)
     frac_x = (float(board_x) - float(corner_pad)) / span_px
@@ -194,7 +196,7 @@ def warped_px_to_raw_board_mm(board_x: float, board_y: float, board_size: int = 
     x_from_90 = frac_x * ARENA_LENGTH_MM
     y_down_from_90 = frac_y * ARENA_WIDTH_MM
     x_raw_mm = x_from_90 - A1_FROM_TAG90_X_MM
-    y_raw_mm = y_down_from_90 + A1_FROM_TAG90_Y_MM  # vì A1_FROM_TAG90_Y_MM = -50.0
+    y_raw_mm = y_down_from_90 + A1_FROM_TAG90_Y_MM  # vì A1_FROM_TAG90_Y_MM = -60.0
     return x_raw_mm, y_raw_mm
 
 
@@ -292,7 +294,7 @@ class CameraService:
         fps: int = 30,
         jpeg_quality: int = 75,
         stream_fps: int = 15,
-        detect_every: int = 2,
+        detect_every: int = 1,
         calib_path: str = DEFAULT_CALIB_PATH,
         device_index: Optional[Union[int, str]] = None,
         allow_three_corner_fallback: bool = False,
@@ -323,6 +325,14 @@ class CameraService:
         self._frame_seq = 0
         self._stop = threading.Event()
         self._thread: Optional[threading.Thread] = None
+        self._capture_thread: Optional[threading.Thread] = None
+        self._latest_frame = None
+        self._capture_seq = 0
+        self._detection_seq = 0
+        self._processing_latency_ms = 0
+        self._frame_shape = None
+        self._calibration_shape = None
+        self._control_poses: Dict[int, Dict[str, object]] = {}
 
         self.online = False
         self.measured_fps = 0.0
@@ -332,6 +342,44 @@ class CameraService:
         self._tracked_robots: Dict[int, Dict[str, object]] = {}
         self._tracked_corners: Dict[int, Dict[str, float]] = {}
         self._matrix: Optional[np.ndarray] = None
+        self._intrinsics: Optional[CameraIntrinsics] = None
+        self._projection: Optional[BoardProjection] = None
+        self._allow_measured_planar = (all(math.isfinite(v) for v in
+            (CAMERA_HEIGHT_MM, CAMERA_NADIR_X_MM, CAMERA_NADIR_Y_MM))
+            and CAMERA_HEIGHT_MM > ROBOT_TAG_HEIGHT_MM)
+        profile = os.environ.get("MORRIS_CAMERA_INTRINSICS", DEFAULT_INTRINSICS_PATH)
+        try:
+            self._intrinsics = CameraIntrinsics.load(profile)
+        except FileNotFoundError:
+            log.info("Chưa có hồ sơ nội tại camera: %s", profile)
+        except (OSError, ValueError, TypeError, KeyError) as error:
+            log.warning("Không đọc được hồ sơ nội tại camera %s: %s", profile, error)
+        self._alignment_path = os.environ.get("MORRIS_PLANAR_ALIGNMENT")
+        self._alignment = None
+        self._alignment_anchors = None
+        self._alignment_shape = None
+        self._alignment_mapping = None
+        self._alignment_active = False
+        if self._alignment_path:
+            try:
+                with open(self._alignment_path, encoding="utf-8") as handle:
+                    alignment = json.load(handle)
+                coefficients = np.asarray(alignment["matrix"], dtype=np.float64)
+                anchors = np.asarray(alignment["corner_pixels"], dtype=np.float64)
+                mapping = np.asarray(alignment["homography_samples"], dtype=np.float64)
+                if (coefficients.shape != (2, 3) or anchors.shape != (4, 2)
+                        or not np.isfinite(coefficients).all() or not np.isfinite(anchors).all()
+                        or mapping.shape != (4, 2, 2) or not np.isfinite(mapping).all()
+                        or alignment["camera_geometry_mm"] != [
+                            CAMERA_HEIGHT_MM, CAMERA_NADIR_X_MM, CAMERA_NADIR_Y_MM, ROBOT_TAG_HEIGHT_MM
+                        ]):
+                    raise ValueError("Hồ sơ không khớp các thông số camera hiện tại")
+                self._alignment = coefficients
+                self._alignment_anchors = anchors
+                self._alignment_shape = tuple(alignment["frame_shape"])
+                self._alignment_mapping = mapping
+            except (OSError, ValueError, TypeError, KeyError) as error:
+                log.warning("Không áp dụng được hiệu chỉnh sa bàn: %s", error)
         self._samples: List[np.ndarray] = []
         self._corner_samples: Dict[int, List[np.ndarray]] = {cid: [] for cid in CORNER_IDS}
         self._calib_attempts = 0
@@ -345,6 +393,32 @@ class CameraService:
         return self._matrix is not None
 
     @property
+    def control_calibrated(self) -> bool:
+        return self.calibrated and not self._using_three_corner_est and (
+            self._projection is not None or (
+                self._intrinsics is None and self._allow_measured_planar
+                and (not self._alignment_path or self._alignment_active)
+            )
+        )
+
+    def _fit_projection(self, corner_pixels: Optional[np.ndarray]) -> None:
+        self._projection = None
+        if (self._intrinsics is None or self._calibration_shape is None
+                or self._using_three_corner_est or corner_pixels is None):
+            return
+        if corner_pixels.shape != (4, 2) or not np.isfinite(corner_pixels).all():
+            return
+        left, top = -A1_FROM_TAG90_X_MM, A1_FROM_TAG90_Y_MM
+        right, bottom = left + ARENA_LENGTH_MM, top + ARENA_WIDTH_MM
+        board = np.float64([(left, top), (right, top), (right, bottom), (left, bottom)])
+        try:
+            self._projection = self._intrinsics.fit_board(corner_pixels, board, self._calibration_shape)
+            if self._projection is not None and self._projection.camera[2] <= ROBOT_TAG_HEIGHT_MM:
+                self._projection = None
+        except cv2.error as error:
+            log.warning("Không dựng được vị trí camera 3D: %s", error)
+
+    @property
     def calibrating(self) -> bool:
         return self._calibrating
 
@@ -353,8 +427,14 @@ class CameraService:
             with open(self.calib_path, "r", encoding="utf-8") as handle:
                 data = json.load(handle)
             matrix = np.array(data["matrix"], dtype=np.float64)
-            if matrix.shape == (3, 3) and data.get("board_size") == BOARD_SIZE:
+            if (matrix.shape == (3, 3) and np.isfinite(matrix).all()
+                    and data.get("board_size") == BOARD_SIZE):
                 self._matrix = matrix
+                self._using_three_corner_est = bool(data.get("estimated_fourth_corner", False))
+                shape = data.get("frame_shape")
+                self._calibration_shape = tuple(shape) if shape else None
+                points = data.get("corner_pixels")
+                self._fit_projection(np.asarray(points, dtype=np.float64) if points is not None else None)
                 return True
         except (OSError, ValueError, KeyError):
             pass
@@ -368,6 +448,10 @@ class CameraService:
             self._calib_attempts = 0
             self._using_three_corner_est = False
             self._matrix = None
+            self._projection = None
+            self._alignment_active = False
+            self._calibration_shape = None
+            self._control_poses = {}
             self._calibrating = True
         log.info("Bắt đầu hiệu chỉnh camera (gom mẫu độc lập cho 4 góc 90..93)")
 
@@ -380,7 +464,9 @@ class CameraService:
             pts_list = [np.median(np.stack(self._corner_samples[cid]), axis=0) for cid in CORNER_IDS]
             points = np.float32(pts_list)
         self._matrix = cv2.getPerspectiveTransform(points, self._dst)
+        self._calibration_shape = self._frame_shape
         self._using_three_corner_est = is_estimated
+        self._fit_projection(points.astype(np.float64))
         if not is_estimated:
             self._calibrating = False
             self._samples = []
@@ -390,6 +476,8 @@ class CameraService:
                 json.dump(
                     {
                         "board_size": BOARD_SIZE,
+                        "frame_shape": self._calibration_shape,
+                        "corner_pixels": points.tolist(),
                         "corner_pad": CORNER_PAD,
                         "corner_ids": list(CORNER_IDS),
                         "estimated_fourth_corner": is_estimated,
@@ -477,40 +565,45 @@ class CameraService:
                 "image_heading_deg": float(img_heading),
                 "stale": False,
             }
-            if already_warped:
-                raw_bx, raw_by = float(center[0]), float(center[1])
-                b_heading = float(img_heading)
-                b_heading_rad = self._board_heading_rad(dx_img, dy_img)
+            if already_warped or matrix is not None:
+                board_quad = pts if already_warped else cv2.perspectiveTransform(
+                    np.float32([pts]), matrix
+                )[0]
+                board_center = board_quad.mean(axis=0)
+                board_top = (board_quad[0] + board_quad[1]) / 2.0
+                raw_bx, raw_by = map(float, board_center)
+                # The square preview uses a different mm-per-pixel scale on each axis.
+                wdx, wdy = board_top - board_center
+                metric_dx = float(wdx) * ARENA_LENGTH_MM
+                metric_dy = float(wdy) * ARENA_WIDTH_MM
                 raw_mm_x, raw_mm_y = warped_px_to_raw_board_mm(raw_bx, raw_by)
-                zone, mm_x, mm_y, node_idx, node_name = _classify_board_zone(raw_bx, raw_by)
-                true_bx, true_by = board_mm_to_warped_px(mm_x, mm_y)
-                tag90_x, tag90_y = board_mm_to_tag90_mm(mm_x, mm_y)
-                pose["raw_board_x"] = raw_bx
-                pose["raw_board_y"] = raw_by
-                pose["raw_mm_x"] = round(raw_mm_x, 1)
-                pose["raw_mm_y"] = round(raw_mm_y, 1)
-                pose["board_x"] = true_bx
-                pose["board_y"] = true_by
-                pose["heading_deg"] = b_heading
-                pose["heading_rad"] = round(b_heading_rad, 4)
-                pose["heading_mrad"] = int(round(b_heading_rad * 1000.0))
-                pose["zone"] = zone
-                pose["mm_x"] = mm_x
-                pose["mm_y"] = mm_y
-                pose["tag90_x_mm"] = tag90_x
-                pose["tag90_y_mm"] = tag90_y
-                pose["node_index"] = node_idx
-                pose["node_name"] = node_name
-            elif matrix is not None:
-                warped = cv2.perspectiveTransform(np.float32([[center, top]]), matrix)[0]
-                raw_bx = float(warped[0][0])
-                raw_by = float(warped[0][1])
-                wdx = float(warped[1][0] - warped[0][0])
-                wdy = float(warped[1][1] - warped[0][1])
-                b_heading = self._heading_deg(wdx, wdy)
-                b_heading_rad = self._board_heading_rad(wdx, wdy)
-                raw_mm_x, raw_mm_y = warped_px_to_raw_board_mm(raw_bx, raw_by)
-                zone, mm_x, mm_y, node_idx, node_name = _classify_board_zone(raw_bx, raw_by)
+                if self._projection is not None:
+                    image_quad = pts
+                    if already_warped:
+                        image_quad = cv2.perspectiveTransform(
+                            np.float64([pts]), np.linalg.inv(matrix)
+                        )[0]
+                    world = self._projection.project(image_quad, ROBOT_TAG_HEIGHT_MM)
+                    if world is None:
+                        continue
+                    center_world = world.mean(axis=0)
+                    edge_vector = (world[0] + world[1]) / 2.0 - center_world
+                    metric_dx, metric_dy = edge_vector[:2]
+                    px, py = board_mm_to_warped_px(*center_world[:2])
+                    zone, mm_x, mm_y, node_idx, node_name = _classify_board_zone(px, py, False)
+                    pose["pose_source"] = "3d"
+                    pose["tag_z_mm"] = ROBOT_TAG_HEIGHT_MM
+                else:
+                    zone, mm_x, mm_y, node_idx, node_name = _classify_board_zone(raw_bx, raw_by)
+                    pose["pose_source"] = "measured_planar" if self._allow_measured_planar else "preview"
+                    if self._alignment_active:
+                        position = self._alignment @ [mm_x, mm_y, 1.0]
+                        metric_dx, metric_dy = self._alignment[:, :2] @ [metric_dx, metric_dy]
+                        px, py = board_mm_to_warped_px(*position)
+                        zone, mm_x, mm_y, node_idx, node_name = _classify_board_zone(px, py, False)
+                        pose["planar_alignment"] = True
+                b_heading = self._heading_deg(metric_dx, metric_dy)
+                b_heading_rad = self._board_heading_rad(metric_dx, metric_dy)
                 true_bx, true_by = board_mm_to_warped_px(mm_x, mm_y)
                 tag90_x, tag90_y = board_mm_to_tag90_mm(mm_x, mm_y)
                 pose["raw_board_x"] = raw_bx
@@ -532,12 +625,13 @@ class CameraService:
             poses[marker_id] = pose
         return poses
 
-    def _detect_markers_multi_pass(self, gray: np.ndarray) -> Tuple[list, Optional[np.ndarray]]:
+    def _detect_markers_multi_pass(self, gray: np.ndarray, full_scan: bool = True) -> Tuple[list, Optional[np.ndarray]]:
         """Quét ArUco 2 lớp (ảnh xám gốc + ảnh tăng tương phản cục bộ CLAHE chống lóa đèn)."""
         corners, ids, _ = self._detector.detectMarkers(gray)
         seen_set = set(int(i) for i in ids.flatten()) if ids is not None else set()
-        # Nếu chưa thấy đủ 4 góc và 6 xe, quét thêm trên ảnh CLAHE khử bóng lóa để gom nốt các mã bị mờ
-        if len(seen_set) < 10:
+        # Scan extras periodically and immediately when a tracked robot disappears.
+        expected_robots = set(self.robots)
+        if len(seen_set) < 10 and (full_scan or not expected_robots.issubset(seen_set)):
             enhanced = self._clahe.apply(gray)
             c2, ids2, _ = self._detector.detectMarkers(enhanced)
             if ids2 is not None:
@@ -554,10 +648,14 @@ class CameraService:
                     ids = np.array([[i] for i in ids_list], dtype=np.int32)
         return corners, ids
 
-    def _update_tracked_state(self, raw_poses: Dict[int, Dict[str, object]], raw_corners: Dict[int, Dict[str, float]]) -> None:
+    def _update_tracked_state(self, raw_poses: Dict[int, Dict[str, object]], raw_corners: Dict[int, Dict[str, float]], captured_at: float) -> None:
         """Bộ lọc giữ dấu Anti-Flicker (TTL 1.5s) và làm mượt EMA cho 6 xe & 4 góc."""
         now = time.monotonic()
         use_hold = self._thread is not None and self._thread.is_alive()
+        self._control_poses = {
+            rid: {**pose, "last_seen": captured_at, "stale": False}
+            for rid, pose in raw_poses.items()
+        }
 
         for cid, cinfo in raw_corners.items():
             self._tracked_corners[cid] = {**cinfo, "last_seen": now}
@@ -575,7 +673,8 @@ class CameraService:
                 pose["px"] = EMA_ALPHA * float(pose["px"]) + (1.0 - EMA_ALPHA) * float(prev["px"])
                 pose["py"] = EMA_ALPHA * float(pose["py"]) + (1.0 - EMA_ALPHA) * float(prev["py"])
                 pose["image_heading_deg"] = self._smooth_angle(float(prev["image_heading_deg"]), float(pose["image_heading_deg"]))
-                if "board_x" in pose and "board_x" in prev:
+                if (pose.get("pose_source") != "3d" and not pose.get("planar_alignment")
+                        and "board_x" in pose and "board_x" in prev):
                     raw_bx = EMA_ALPHA * float(pose.get("raw_board_x", pose["board_x"])) + (1.0 - EMA_ALPHA) * float(prev.get("raw_board_x", prev["board_x"]))
                     raw_by = EMA_ALPHA * float(pose.get("raw_board_y", pose["board_y"])) + (1.0 - EMA_ALPHA) * float(prev.get("raw_board_y", prev["board_y"]))
                     bh = self._smooth_angle(float(prev["heading_deg"]), float(pose["heading_deg"]))
@@ -618,12 +717,20 @@ class CameraService:
         else:
             self.robots = {rid: {**p, "last_seen": now, "stale": False, "age_ms": 0} for rid, p in raw_poses.items()}
 
-    def _detect(self, frame: np.ndarray) -> Tuple[list, Optional[np.ndarray]]:
+    def _detect(self, frame: np.ndarray, captured_at: Optional[float] = None) -> Tuple[list, Optional[np.ndarray]]:
+        if captured_at is None:
+            captured_at = time.monotonic()
+        shape = frame.shape[:2]
+        if ((self._calibration_shape is not None and self._calibration_shape != shape)
+                or (self._frame_shape is not None and self._frame_shape != shape)):
+            self.start_calibration()
+        self._frame_shape = shape
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-        corners, ids = self._detect_markers_multi_pass(gray)
+        self._detection_seq += 1
+        full_scan = self._matrix is None or self._calibrating or self._detection_seq % 4 == 0
+        corners, ids = self._detect_markers_multi_pass(gray, full_scan=full_scan)
 
         raw_seen = set(int(i) for i in ids.flatten()) if ids is not None else set()
-        raw_poses = self._robot_poses(corners, ids, already_warped=False)
         raw_corners: Dict[int, Dict[str, float]] = {}
 
         if ids is not None:
@@ -664,9 +771,31 @@ class CameraService:
                 if est_points is not None:
                     self._finish_calibration(custom_points=est_points, is_estimated=True)
 
+        if (self._alignment is not None and self._matrix is not None
+                and shape == self._alignment_shape and self._projection is None):
+            # Keep the last good check through brief occlusion, but a visible
+            # anchor that moved is enough to disable this setup-specific fit.
+            moved = any(
+                np.linalg.norm([raw_corners[cid]["px"] - self._alignment_anchors[i, 0],
+                                raw_corners[cid]["py"] - self._alignment_anchors[i, 1]]) > 4.0
+                for i, cid in enumerate(CORNER_IDS) if cid in raw_corners
+            )
+            if moved:
+                self._alignment_active = False
+            elif all(cid in raw_corners for cid in CORNER_IDS):
+                # The correction was fitted on the saved, possibly older
+                # homography. Check that map separately from live anchor drift.
+                mapping = self._alignment_mapping
+                warped = cv2.perspectiveTransform(mapping[None, :, 0, :], self._matrix)[0]
+                self._alignment_active = np.max(np.linalg.norm(warped - mapping[:, 1, :], axis=1)) <= 4.0
+        else:
+            self._alignment_active = False
+
+        raw_poses = self._robot_poses(corners, ids, already_warped=False)
         # Nếu đã có ma trận cắt phẳng H, quét bổ sung lần 2 trực tiếp trên ảnh đã cắt phẳng
         # để bắt dính các xe ở xa bị nghiêng phối cảnh mà Pass 1 bỏ sót.
-        if self._matrix is not None and len(raw_poses) < 6:
+        if (self._matrix is not None and len(raw_poses) < 6
+                and (full_scan or not set(self.robots).issubset(raw_poses))):
             warped_gray = cv2.warpPerspective(gray, self._matrix, (BOARD_SIZE, BOARD_SIZE))
             w_corners, w_ids, _ = self._detector.detectMarkers(warped_gray)
             if w_ids is not None:
@@ -676,7 +805,8 @@ class CameraService:
                         raw_poses[rid] = wpose
                         raw_seen.add(rid)
 
-        self._update_tracked_state(raw_poses, raw_corners)
+        self._processing_latency_ms = round((time.monotonic() - captured_at) * 1000)
+        self._update_tracked_state(raw_poses, raw_corners, captured_at)
         combined_seen = sorted(raw_seen | set(self.robots.keys()) | set(self.corners_info.keys()))
         self.markers_seen = combined_seen
         return corners, ids
@@ -748,8 +878,8 @@ class CameraService:
             1,
         )
 
-        # 1b. Vẽ lưới bàn cờ 900x900mm (tâm A1..C3 cách nhau 450mm, A1 tại (230,-50)mm từ G90)
-        # và 6 ô đặt xe ban đầu (bay_1 tại (90,-58)mm từ G90...)
+        # 1b. Vẽ lưới bàn cờ 900x900mm (tâm A1..C3 cách nhau 450mm, A1 tại (230,-60)mm từ G90)
+        # và 6 ô đặt xe ban đầu (bay_1 tại (90,-60)mm từ G90...)
         node_px_map: Dict[int, Tuple[int, int]] = {}
         for idx, (nx, ny) in BOARD_NODES_MM.items():
             px_f, py_f = board_mm_to_warped_px(nx, ny, w, CORNER_PAD)
@@ -901,28 +1031,49 @@ class CameraService:
             warped = buf.tobytes() if ok2 else None
         return raw.tobytes(), warped
 
+    def _capture_frames(self) -> None:
+        try:
+            while not self._stop.is_set():
+                if not self.online:
+                    if not self._open():
+                        self._stop.wait(2)
+                        continue
+                    self.online = True
+                frame = self._read()
+                if frame is None:
+                    self.online = False
+                    if self._cap is not None:
+                        self._cap.release()
+                        self._cap = None
+                    self._stop.wait(1)
+                    continue
+                with self._lock:
+                    self._latest_frame = (frame, time.monotonic())
+                    self._capture_seq += 1
+                    self._lock.notify_all()
+                if self._source is not None:
+                    self._stop.wait(1 / max(1, self.fps))
+        finally:
+            if self._cap is not None:
+                self._cap.release()
+            self.online = False
+
     def _run(self) -> None:
         count, last_publish, fps_mark, fps_count = 0, 0.0, time.monotonic(), 0
-        corners, ids = [], None
+        corners, ids, processed_seq = [], None, 0
         while not self._stop.is_set():
-            if not self.online:
-                if not self._open():
-                    time.sleep(2.0)
+            with self._lock:
+                self._lock.wait_for(
+                    lambda: self._stop.is_set() or self._capture_seq != processed_seq, timeout=0.25
+                )
+                if self._stop.is_set() or processed_seq == self._capture_seq:
                     continue
-                self.online = True
-            frame = self._read()
-            if frame is None:
-                log.warning("Mất frame, thử mở lại camera")
-                self.online = False
-                if self._cap is not None:
-                    self._cap.release()
-                    self._cap = None
-                time.sleep(1.0)
-                continue
+                frame, captured_at = self._latest_frame
+                processed_seq = self._capture_seq
             count += 1
             fps_count += 1
             if count % self.detect_every == 0:
-                corners, ids = self._detect(frame)
+                corners, ids = self._detect(frame, captured_at)
             now = time.monotonic()
             if now - fps_mark >= 2.0:
                 self.measured_fps = fps_count / (now - fps_mark)
@@ -934,16 +1085,20 @@ class CameraService:
                     self._frame_jpeg, self._warped_jpeg = raw, warped
                     self._frame_seq += 1
                     self._lock.notify_all()
-        if self._cap is not None:
-            self._cap.release()
 
     # ---- API -------------------------------------------------------
     def start(self) -> None:
-        self._thread = threading.Thread(target=self._run, name="camera-capture", daemon=True)
+        self._capture_thread = threading.Thread(target=self._capture_frames, name="camera-capture", daemon=True)
+        self._thread = threading.Thread(target=self._run, name="camera-process", daemon=True)
+        self._capture_thread.start()
         self._thread.start()
 
     def stop(self) -> None:
         self._stop.set()
+        with self._lock:
+            self._lock.notify_all()
+        if self._capture_thread:
+            self._capture_thread.join(timeout=3)
         if self._thread:
             self._thread.join(timeout=3)
 
@@ -1013,10 +1168,13 @@ class CameraService:
         Bắt buộc kiểm tra `stale == False` và `now - last_seen <= max_age_s` để tuyệt đối
         KHÔNG dùng dữ liệu lưu đệm HOLD_TTL_S khi thẻ đang mất dấu.
         """
-        if not self.calibrated:
+        if not self.control_calibrated:
             return None
-        pose = self.robots.get(int(robot_id))
+        pose = self._control_poses.get(int(robot_id))
         if not isinstance(pose, dict):
+            return None
+        expected_source = "3d" if self._projection is not None else "measured_planar"
+        if pose.get("pose_source") != expected_source:
             return None
         if bool(pose.get("stale", False)):
             return None
@@ -1052,8 +1210,18 @@ class CameraService:
             "online": self.online,
             "device": self.device,
             "fps": round(self.measured_fps, 1),
-            "resolution": [self.width, self.height],
+            "processing_latency_ms": self._processing_latency_ms,
+            "resolution": (list(reversed(self._frame_shape)) if self._frame_shape
+                           else [self.width, self.height]),
+            "intrinsics_resolution": (list(self._intrinsics.image_size) if self._intrinsics else None),
             "calibrated": self.calibrated,
+            "control_calibrated": self.control_calibrated,
+            "planar_alignment_active": self._alignment_active,
+            "pose_mode": "3d" if self._projection is not None else
+                         "measured_planar" if self.control_calibrated else "preview",
+            "camera_center_mm": ([float(self._projection.camera[0]), -float(self._projection.camera[1]),
+                                  float(self._projection.camera[2])] if self._projection is not None else None),
+            "board_reprojection_rms_px": self._projection.rms_px if self._projection is not None else None,
             "calibrating": self.calibrating,
             "estimated_fourth_corner": self._using_three_corner_est,
             "calibration_progress": prog,
@@ -1066,8 +1234,9 @@ class CameraService:
                 "a1_from_tag90_mm": [A1_FROM_TAG90_X_MM, A1_FROM_TAG90_Y_MM],
                 "bay1_from_tag90_mm": [BAY1_FROM_TAG90_X_MM, BAY1_FROM_TAG90_Y_MM],
                 "robot_tag_height_mm": ROBOT_TAG_HEIGHT_MM,
-                "camera_height_mm": CAMERA_HEIGHT_MM,
-                "camera_nadir_mm": [CAMERA_NADIR_X_MM, CAMERA_NADIR_Y_MM],
+                "camera_height_mm": CAMERA_HEIGHT_MM if math.isfinite(CAMERA_HEIGHT_MM) else None,
+                "calibration_frame_shape": self._calibration_shape,
+                "camera_nadir_mm": [v if math.isfinite(v) else None for v in (CAMERA_NADIR_X_MM, CAMERA_NADIR_Y_MM)],
             },
             "corner_samples": {str(cid): len(self._corner_samples.get(cid, [])) for cid in CORNER_IDS},
             "corners": {str(k): v for k, v in self.corners_info.items()},

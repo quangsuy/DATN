@@ -32,3 +32,6 @@ void drive_probe_get(float *gyro_rad, float *enc_rad);
 void drive_flip_gyro_sign(void);
 float drive_gyro_sign_runtime(void);
 void drive_disable_gyro(void);
+
+float drive_yaw_rate_rad_s(void);
+float drive_gyro_heading_rad(void);

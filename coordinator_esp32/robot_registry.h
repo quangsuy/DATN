@@ -21,7 +21,8 @@
 // Kenh WiFi co dinh cho ESP-NOW: Coordinator va CA 6 xe phai dung cung kenh nay.
 #define ESPNOW_CHANNEL 1
 
-// MAC cua Coordinator (ESP32-CAM) - cac xe dang ky lam peer duy nhat: 38:18:2B:B1:BC:E4
+// MAC cua Coordinator (ESP32-CAM) - cac xe dang ky lam peer duy nhat
+// static const uint8_t COORDINATOR_MAC[6] = {0xD4, 0xE9, 0xF4, 0xE9, 0x41, 0x9C};
 static const uint8_t COORDINATOR_MAC[6] = {0x38, 0x18, 0x2B, 0xB1, 0xBC, 0xE4};
 
 // MAC thuc te 6 xe. Xe N <-> marker ArUco ID N (xe 1 = QR id 1, ...).
@@ -50,6 +51,8 @@ typedef struct {
     int8_t     rssi_dbm;
     uint8_t    last_move_id;
     uint8_t    last_wp_index;
+    uint8_t    line_state;
+    uint8_t    last_status;
     uint8_t    last_error_code; // ma loi gan nhat tu RobotStatusPacket
     float      x_mm;            // odometry gan nhat tu xe (RobotStatusPacket.x_mm)
     float      y_mm;

@@ -14,6 +14,8 @@
 #define PROTO_MAX_BYTES  512
 
 // Pi -> Coordinator message types
+#define MSG_TURN           "turn"
+#define MSG_DRIVE          "drive"
 #define MSG_WAYPOINT       "waypoint"
 #define MSG_EMERGENCY_STOP "emergency_stop"
 #define MSG_SET_LED        "set_led"   // Payload: {robot_id, r, g, b, brightness}
@@ -70,6 +72,8 @@ typedef enum : uint8_t {
     CMD_EMERGENCY_STOP,
     CMD_SET_LED,
     CMD_PING,
+    CMD_DRIVE,
+    CMD_TURN,
     CMD_UNKNOWN
 } CmdType;
 

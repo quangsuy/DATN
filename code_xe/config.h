@@ -13,6 +13,7 @@ extern uint8_t g_robotId;
 #define ESPNOW_CHANNEL 1 // phai trung Coordinator
 
 // MAC Coordinator (ESP32-CAM) - peer duy nhat cua xe
+// static const uint8_t COORDINATOR_MAC[6] = {0xD4, 0xE9, 0xF4, 0xE9, 0x41, 0x9C};
 static const uint8_t COORDINATOR_MAC[6] = {0x38, 0x18, 0x2B, 0xB1, 0xBC, 0xE4};
 
 // ----- Chan GPIO (theo schematic) --------------------------------
@@ -59,6 +60,15 @@ static const uint8_t COORDINATOR_MAC[6] = {0x38, 0x18, 0x2B, 0xB1, 0xBC, 0xE4};
 #define MAX_TURN_PWM                                                           \
   130 // gioi han PWM quay tai cho de tranh vot lo qua goc dich
 #define TURN_SLOW_ZONE_RAD 0.45f // ~25 do: giam toc tuyen tinh khi sap cham goc dich
+// Initial tuning for relative turns (degrees, seconds, PWM).
+#define REL_TURN_MAX_RATE_DPS 110.0f
+#define REL_TURN_CRAWL_RATE_DPS 28.0f
+#define REL_TURN_RAMP_DPS2 160.0f
+#define REL_TURN_COAST_DECEL_DPS2 260.0f
+#define REL_TURN_RATE_KP 0.42f
+#define REL_TURN_RATE_KI 0.90f
+#define REL_TURN_RATE_KD 0.008f
+#define REL_TURN_MAX_PWM 78.0f
 #define TURN_BRAKE_MS 20         // xung phanh nguoc nhe (ms) triet tieu quan tinh quay
 #define TURN_BRAKE_PWM 65        // luc phanh nguoc nhe khi cham nguong goc dich
 #define LINE_RUN_BASE_PWM 80 // toc do co so khi di thang (nut IO13)
@@ -70,6 +80,8 @@ static const uint8_t COORDINATOR_MAC[6] = {0x38, 0x18, 0x2B, 0xB1, 0xBC, 0xE4};
 #define DRIVE_OVERSHOOT_GUARD_MM 30.0f      // chan cung an toan neu vuot qua leg_target_mm + 30mm
 #define LINE_FOLLOW_CUTOFF_BEFORE_GOAL_MM 80.0f // bam line khi cach dich > 80mm
 #define INTERSECTION_ARM_BEFORE_GOAL_MM 75.0f   // kich hoat phat hien nga tu khi con <= 75mm
+#define DRIVE_STOP_VERIFY_TOL_MM 35.0f // dung sai odometry sau khi dung
+#define ERROR_CODE_WAYPOINT_MISSED 10   // da dung, pose odometry con xa dich
 #define ERROR_CODE_OVERSHOOT 9                  // ma loi vuot qua quang duong encoder
 #define KP_TURN 135.0f     // PWM / rad
 #define KP_STEER 105.0f    // PWM / rad (giu huong luc chay thang)
@@ -129,9 +141,9 @@ static const uint8_t COORDINATOR_MAC[6] = {0x38, 0x18, 0x2B, 0xB1, 0xBC, 0xE4};
 // Ma loi firmware: 1 lenh/thu tu sai, 2 timeout pha, 3 encoder dung, 5 gyro
 // mat, 6 chua dong bo, 7 E-stop, 8 phan hoi goc quay sai chieu (xe quay vong
 // tron ma khong hoi tu).
-#define TURN_DIR_SIGN                                                          \
-  1.0f // +1: (trai +, phai -) = quay cung chieu kim dong ho (goc tang). Dao -1
-       // neu dong co lap nguoc
+// PWM sign for a clockwise turn. Other robots keep the default until measured.
+#define TURN_DIR_SIGN 1.0f
+#define ROBOT_1_TURN_DIR_SIGN (-1.0f)
 // Tang WAYPOINT_STALL_TIMEOUT_MS len 2500ms de khong bao nham error_code_3 khi
 // xe giam toc hoac doi chieu quay.
 #ifndef WAYPOINT_STALL_TIMEOUT_MS

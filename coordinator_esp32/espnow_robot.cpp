@@ -74,7 +74,7 @@ void espnow_robot_init(void) {
     }
     WiFi.disconnect();
 
-    // QUAN TRONG: Gan cung MAC Coordinator (38:18:2B:B1:BC:E4) cho giao dien STA
+    // QUAN TRONG: Gan cung COORDINATOR_MAC cho giao dien STA
     // de ca 6 xe (da dang ky COORDINATOR_MAC lam peer duy nhat) gui RobotStatusPacket ve dung dich!
     esp_err_t mac_err = esp_wifi_set_mac(WIFI_IF_STA, COORDINATOR_MAC);
     if (mac_err != ESP_OK) {

@@ -9,6 +9,7 @@ import { sound } from './utils/sound';
 
 export default function App() {
   const [currentScreen, setCurrentScreen] = useState<ScreenType>('home');
+  const [debugMode, setDebugMode] = useState(false);
   const [gameMode, setGameMode] = useState<GameMode>('pva');
   const [playerColor, setPlayerColor] = useState<PlayerColor>('cyan');
   const [firstPlayer, setFirstPlayer] = useState<1 | 2>(1);
@@ -21,7 +22,8 @@ export default function App() {
     sound.enabled = next;
   };
 
-  const handleStartGame = (mode: GameMode, color: PlayerColor, first: 1 | 2, colors: TeamColors) => {
+  const handleStartGame = (mode: GameMode, color: PlayerColor, first: 1 | 2, colors: TeamColors, debug = false) => {
+    setDebugMode(debug);
     setGameMode(mode);
     setPlayerColor(color);
     setFirstPlayer(first);
@@ -49,6 +51,7 @@ export default function App() {
       {currentScreen === 'game' && (
         <GameScreen
           gameMode={gameMode}
+          debugMode={debugMode}
           playerColor={playerColor}
           firstPlayer={firstPlayer}
           soundEnabled={soundEnabled}

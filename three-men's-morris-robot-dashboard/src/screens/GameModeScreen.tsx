@@ -23,7 +23,7 @@ import { sound } from '../utils/sound';
 import { wsService } from '../network/websocket';
 
 interface GameModeScreenProps {
-  onStartGame: (mode: GameMode, color: PlayerColor, firstPlayer: 1 | 2, teamColors: TeamColors) => void;
+  onStartGame: (mode: GameMode, color: PlayerColor, firstPlayer: 1 | 2, teamColors: TeamColors, debug?: boolean) => void;
   onBack: () => void;
 }
 
@@ -250,6 +250,9 @@ export const GameModeScreen: React.FC<GameModeScreenProps> = ({ onStartGame, onB
 
   const espnowReadyCount = preFlight.robots.filter((r) => r.espnow_ok).length;
   const qrSeenCount = preFlight.robots.filter((r) => r.qr_seen).length;
+  const debugReadyCount = preFlight.robots.filter((r) => r.espnow_ok && r.qr_seen).length;
+  const debugReady = preFlight.wsConnected && preFlight.cameraOnline &&
+    preFlight.cameraCalibrated && preFlight.coordinatorConnected && debugReadyCount > 0;
   const allHardwareReady =
     preFlight.wsConnected &&
     preFlight.cameraOnline &&
@@ -947,21 +950,19 @@ export const GameModeScreen: React.FC<GameModeScreenProps> = ({ onStartGame, onB
               </div>
 
               <div className="flex items-center gap-2 w-full sm:w-auto justify-end flex-wrap">
-                {!allHardwareReady && (
-                  <button
-                    type="button"
-                    disabled={onlineCount < 1 && camDetectedCount < 1}
-                    onClick={() => {
-                      sound.playClick();
-                      setShowPreFlightModal(false);
-                      onStartGame(selectedMode, selectedColor, firstPlayer, { team1: team1Color, team2: team2Color });
-                    }}
-                    className="px-4 py-2.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 disabled:bg-slate-800 disabled:text-slate-500 border border-cyan-400/50 text-xs font-extrabold text-cyan-200 cursor-pointer transition-all"
-                    title="Chế độ Debug xe: chỉ cần tối thiểu 1 xe kết nối là có thể vào điều khiển và kiểm thử từng xe"
-                  >
-                    CHẾ ĐỘ DEBUG XE ({Math.max(onlineCount, camDetectedCount)}/6 XE)
-                  </button>
-                )}
+                <button
+                  type="button"
+                  disabled={!debugReady}
+                  onClick={() => {
+                    sound.playClick();
+                    setShowPreFlightModal(false);
+                    onStartGame(selectedMode, selectedColor, firstPlayer, { team1: team1Color, team2: team2Color }, true);
+                  }}
+                  className="px-4 py-2.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 disabled:bg-slate-800 disabled:text-slate-500 border border-cyan-400/50 text-xs font-extrabold text-cyan-200 cursor-pointer transition-all"
+                  title="Chế độ Debug xe: chỉ cần tối thiểu 1 xe kết nối là có thể vào điều khiển và kiểm thử từng xe"
+                >
+                  CHẾ ĐỘ DEBUG XE ({debugReadyCount}/6 XE)
+                </button>
 
                 <button
                   type="button"

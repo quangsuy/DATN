@@ -196,6 +196,21 @@ static void handle_ping(const PingCmd *pc) {
 // ─── Public dispatcher ────────────────────────────────────────
 void cmd_handle(const PiCommand *cmd) {
     switch (cmd->type) {
+        case CMD_TURN:
+        case CMD_DRIVE: {
+            const WaypointCmd &drive = cmd->waypoint;
+            RobotCmdPacket packet = {};
+            packet.cmd_type = cmd->type == CMD_TURN ? ROBOT_CMD_TURN : ROBOT_CMD_DRIVE;
+            packet.robot_id = drive.robot_id;
+            packet.move_id = drive.seq >> 8;
+            packet.wp_index = drive.seq & 0xff;
+            packet.wp_count = drive.wp_count;
+            packet.x_mm = drive.x_mm;
+            packet.y_mm = drive.y_mm;
+            packet.heading_mrad = drive.heading_mrad;
+            espnow_send_waypoint(&packet, drive.robot_id);
+            break;
+        }
         case CMD_WAYPOINT:
             handle_waypoint(&cmd->waypoint);
             break;

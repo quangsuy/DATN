@@ -10,6 +10,8 @@
 
 // ----- Command types (Coordinator -> Robot) -------------------
 typedef enum : uint8_t {
+    ROBOT_CMD_DRIVE          = 0x07,  // x_mm/y_mm: signed PWM; heading_mrad: lease ms; wp_count: line assist
+    ROBOT_CMD_TURN           = 0x08, // x_mm: clockwise magnitude mrad; wp_count: 1 right
     ROBOT_CMD_WAYPOINT       = 0x01,
     ROBOT_CMD_EMERGENCY_STOP = 0x02,
     ROBOT_CMD_PING           = 0x03,
@@ -26,6 +28,9 @@ typedef enum : uint8_t {
     ROBOT_STATUS_ARRIVED = 3,  // arrived at final destination
     ROBOT_STATUS_ERROR   = 4,
     ROBOT_STATUS_PONG    = 5,
+    ROBOT_STATUS_TURNING = 6,
+    ROBOT_STATUS_TURN_DONE = 7,
+    ROBOT_STATUS_TURN_FAILED = 8,
 } RobotStatusCode;
 
 // ----- Coordinator -> Robot command packet (18 bytes) ----------

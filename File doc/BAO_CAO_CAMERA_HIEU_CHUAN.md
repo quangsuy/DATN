@@ -88,7 +88,37 @@ Kiểm tra nhanh từ laptop:
 - TypeScript / Vite build: xem phần tóm tắt cuối.
 - **Chưa kiểm thử trên webcam thật và Pi 3** – cần chạy thực tế để xác nhận FPS và độ ổn định hiệu chỉnh.
 
-## 6. Hướng phát triển tiếp theo
+## 6. Định vị 3D và hiệu chuẩn camera trên bàn thật
+
+Chế độ 3D tách hiệu chuẩn ống kính khỏi hiệu chuẩn vị trí camera trên bàn:
+
+1. **Hiệu chuẩn nội tại ống kính một lần** bằng nhiều ảnh bảng caro. Hồ sơ lưu ma trận camera (tiêu cự và tâm ảnh), hệ số méo và độ phân giải ảnh. Nên chụp bảng ở nhiều vị trí, khoảng cách và góc nghiêng để kết quả ổn định. Dùng cùng camera, ống kính, zoom và chế độ/độ phân giải ảnh khi vận hành.
+2. **Hiệu chuẩn bàn bằng bốn ArUco 90–93.** Khi đủ bốn mốc, máy chủ dùng vị trí các góc đã biết và hồ sơ ống kính để ước lượng tư thế camera. Nếu di chuyển camera nhưng không đổi ống kính, zoom hay chế độ ảnh, chỉ cần hiệu chuẩn lại bốn mốc; không cần chụp lại bảng caro.
+3. **Tính pose xe trong không gian 3D.** Với bốn góc của ArUco trên xe, máy chủ dựng tia nhìn đã hiệu chỉnh méo và giao mỗi tia với mặt phẳng `Z = +60 mm` (độ cao thẻ trên nóc xe). Các giao điểm cho phép tính tâm và hướng của thẻ theo mm. Bộ lập đường dùng tọa độ `X, Y` này để điều phối xe dọc các vạch; độ cao 60 mm phải đúng với thực tế.
+
+Thông số khoảng cách giữa các mốc là thước đo tỷ lệ của phép tính. Hiện cấu hình dùng khoảng cách tâm mã 90→91 là **1362 mm**, tâm mã 91→92 là **1022 mm**, cùng các kích thước bàn cờ và vị trí A1 đã ghi trong mã. Nếu các số này chỉ là ước lượng, sai số tỷ lệ sẽ truyền trực tiếp sang tọa độ xe. Cần đo thực tế khoảng cách giữa tâm các mã và các mốc liên quan; báo cáo này **giữ nguyên số liệu cấu hình hiện tại**, chưa tự thay bằng giá trị suy đoán.
+
+### Chụp ảnh và tạo hồ sơ nội tại
+
+Chụp ít nhất **8 ảnh đọc được** của cùng một bảng caro, thay đổi vị trí và góc nhìn giữa các ảnh. Ví dụ bảng có **9 × 6 góc trong**, cạnh ô **25 mm**, và ảnh cùng độ phân giải/chế độ với luồng IP Webcam:
+
+```bash
+python3 -m pi.camera_geometry \
+  --inner-cols 9 --inner-rows 6 --square-mm 25 \
+  --output pi/camera_intrinsics.json /duong-dan/anh-hieu-chuan/*.jpg
+```
+
+Chạy lệnh từ thư mục chứa package `pi`. Chỉ ảnh phát hiện được bảng mới được dùng; công cụ báo lỗi nếu có dưới 8 ảnh hợp lệ hoặc ảnh khác độ phân giải. Đặt `camera_intrinsics.json` trong thư mục `pi` như ví dụ trên, hoặc cấu hình đường dẫn bằng biến môi trường `MORRIS_CAMERA_INTRINSICS`.
+
+Sau khi tạo hồ sơ:
+
+1. Khởi động lại máy chủ camera để nạp hồ sơ nội tại.
+2. Khởi động hiệu chuẩn lại và bảo đảm cả bốn mã 90–93 được nhìn thấy; không dùng hiệu chuẩn ước lượng thiếu một góc để điều khiển.
+3. Mở `/status` và xác nhận `pose_mode` là `"3d"` (có thể kiểm tra thêm `camera_center_mm` và `board_reprojection_rms_px`).
+
+Nếu chưa có hồ sơ nội tại hợp lệ, hoặc không dựng được tư thế camera từ đủ bốn mốc, dịch vụ vẫn có thể hiển thị ảnh bàn nhưng `pose_mode` mặc định là `"preview"` và không cấp pose 3D cho điều khiển xe. Chỉ khi `/status` báo `"3d"` mới xác nhận đang dùng phép chiếu 3D; hiệu chuẩn ảnh bàn đơn thuần không đồng nghĩa với định vị 3D.
+
+## 7. Hướng phát triển tiếp theo
 1. Ánh xạ ảnh nắn phẳng → 9 ô cờ (ROI), nhận diện xe theo ArUco gắn trên xe → đối chiếu với `board` của backend (resync vị trí khi lệch, dùng `resync_positions`).
 2. Đưa `markers_seen`/`fps` vào sự kiện `camera_frame_metadata` và `system_telemetry` để dashboard thay số liệu giả.
 3. Hiệu chuẩn méo ống kính (`calibrateCamera`) nếu viền bàn cờ bị cong ở 1080p.

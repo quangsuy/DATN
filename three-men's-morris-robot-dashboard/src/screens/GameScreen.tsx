@@ -8,6 +8,7 @@ import { wsService } from '../network/websocket';
 import { sound } from '../utils/sound';
 import {
   RotateCcw,
+  RefreshCw,
   ArrowLeft,
   Bot,
   User,
@@ -23,6 +24,7 @@ import {
 
 interface GameScreenProps {
   gameMode: GameMode;
+  debugMode?: boolean;
   playerColor: PlayerColor;
   firstPlayer: 1 | 2;
   soundEnabled: boolean;
@@ -34,6 +36,7 @@ interface GameScreenProps {
 
 export const GameScreen: React.FC<GameScreenProps> = ({
   gameMode,
+  debugMode = false,
   playerColor,
   firstPlayer,
   soundEnabled,
@@ -78,6 +81,8 @@ export const GameScreen: React.FC<GameScreenProps> = ({
   const [aiLessonsLearned, setAiLessonsLearned] = useState<number>(0);
   const [aiUsedExperience, setAiUsedExperience] = useState<boolean>(false);
 
+  const movingRobotRef = useRef<number | null>(null);
+  const [debugPending, setDebugPending] = useState(false);
   const animationTimerRef = useRef<any>(null);
   const robotsRef = useRef<RobotInfo[]>(robots);
 
@@ -226,10 +231,18 @@ export const GameScreen: React.FC<GameScreenProps> = ({
         );
       }
 
+      if (event.type === 'camera_roi_state' && !wsService.isSimulated && movingRobotRef.current !== null) {
+        const pose = event.robot_poses?.[String(movingRobotRef.current)];
+        setAnimatedRobotPos(
+          event.calibrated && pose && !pose.stale && typeof pose.x_mm === 'number' && typeof pose.y_mm === 'number'
+            ? { x: 18 + pose.x_mm / 900 * 64, y: 18 + pose.y_mm / 900 * 64, angle: pose.heading_deg ?? 0 }
+            : null,
+        );
+      }
       if (event.type === 'move_start') {
         const robot = robotsRef.current.find((item) => item.id === event.robot_id);
         if (!robot) return;
-        const boardSpanMm = event.waypoints.some((p) => Math.abs(p.x) > 260 || Math.abs(p.y) > 260) ? 900 : 200;
+        const boardSpanMm = !wsService.isSimulated || event.waypoints.some((p) => Math.abs(p.x) > 260 || Math.abs(p.y) > 260) ? 900 : 200;
         const waypoints = event.waypoints.map((point, index) => ({
           id: `server-wp-${index}`,
           x: 18 + (point.x / boardSpanMm) * 64,
@@ -247,6 +260,10 @@ export const GameScreen: React.FC<GameScreenProps> = ({
         setActiveMoveStep(moveStep);
         setPipelineStatus(`XE #${event.robot_id} ĐANG DI CHUYỂN`);
         sound.playRoverDrive();
+        if (!wsService.isSimulated) {
+          movingRobotRef.current = event.robot_id;
+          return;
+        }
         let waypointIndex = 0;
         let subStep = 0;
         const segmentCount = Math.max(1, waypoints.length - 1);
@@ -282,32 +299,16 @@ export const GameScreen: React.FC<GameScreenProps> = ({
             : typeof event.heading_rad === 'number'
             ? event.heading_rad
             : undefined;
-        // Nếu đang ở chế độ Phần cứng Thực tế và nhận gói telemetry MOVING có tọa độ thật (x_mm, y_mm),
-        // cập nhật trực tiếp vị trí/góc hướng xe mượt theo thời gian thực trên bàn cờ.
-        if (
-          !wsService.isSimulated &&
-          event.status === 'moving' &&
-          typeof event.x_mm === 'number' &&
-          typeof event.y_mm === 'number'
-        ) {
-          if (animationTimerRef.current) {
-            clearInterval(animationTimerRef.current);
-            animationTimerRef.current = null;
-          }
-          setAnimatedRobotPos({
-            x: 18 + (event.x_mm / 900) * 64,
-            y: 18 + (event.y_mm / 900) * 64,
-            angle: typeof yawVal === 'number' ? (yawVal * 180) / Math.PI + 90 : 0,
-          });
-        }
         setRobots((previous) => previous.map((robot) => {
           if (robot.id !== event.robot_id) return robot;
           // position is a node number string ("0".."8"), "BAY", or "MOVING"/"UNKNOWN"
           const parsedNode = /^\d+$/.test(event.position) ? Number(event.position) : null;
-          const isOnBay = event.position === 'BAY';
+          const bayId = /^BAY-[1-6]$/.test(event.position) ? Number(event.position.slice(-1)) : undefined;
+          const isOnBay = event.position === 'BAY' || bayId !== undefined;
           return {
             ...robot,
             status: event.status,
+            bayId: bayId ?? robot.bayId,
             // If position is explicitly "BAY" → null (off board).
             // If position is a digit → that node.
             // If "MOVING" / "UNKNOWN" → keep previous currentNode.
@@ -347,6 +348,8 @@ export const GameScreen: React.FC<GameScreenProps> = ({
           return;
         }
         // Primary move completed.
+        movingRobotRef.current = null;
+        setDebugPending(false);
         if (animationTimerRef.current) clearInterval(animationTimerRef.current);
         setBoard(event.board);
         setActiveMoveStep(null);
@@ -369,6 +372,8 @@ export const GameScreen: React.FC<GameScreenProps> = ({
       }
 
       if (event.type === 'fault') {
+        movingRobotRef.current = null;
+        setDebugPending(false);
         setIsAiThinking(false);
         setActiveMoveStep(null);
         setAnimatedRobotPos(null);
@@ -384,7 +389,6 @@ export const GameScreen: React.FC<GameScreenProps> = ({
     if (!wsService.isSimulated) {
       wsService.connect();
     }
-    wsService.send({ type: 'join_game', mode: gameMode, player_team: humanTeam, first_player: firstPlayer });
 
     // Gửi màu LED cho cả 2 đội ngay khi bắt đầu game
     const hexToRgb = (hex: string) => {
@@ -399,13 +403,14 @@ export const GameScreen: React.FC<GameScreenProps> = ({
     const c2 = hexToRgb(teamColors.team2);
     wsService.send({ type: 'set_team_color', team: 1, ...c1, brightness: 200 });
     wsService.send({ type: 'set_team_color', team: 2, ...c2, brightness: 200 });
+    wsService.send({ type: 'join_game', mode: gameMode, player_team: humanTeam, first_player: firstPlayer, debug: debugMode });
 
     return () => {
       unsubscribe();
       wsService.disconnect();
       if (animationTimerRef.current) clearInterval(animationTimerRef.current);
     };
-  }, [gameMode, humanTeam, firstPlayer]);
+  }, [gameMode, humanTeam, firstPlayer, debugMode]);
 
   // Clean up animation on unmount
   useEffect(() => {
@@ -417,6 +422,14 @@ export const GameScreen: React.FC<GameScreenProps> = ({
   // Handle clicking on a Robot Piece
   const handleRobotClick = (robotId: number) => {
     if (activeMoveStep !== null || isAiThinking || winner !== null || isDraw) return;
+
+    if (debugMode) {
+      if (debugPending || !robots.some((robot) => robot.id === robotId && robot.status !== 'offline')) return;
+      setSelectedRobotId(robotId);
+      setValidDestinations(board.flatMap((cell, index) => cell === null ? [index] : []));
+      sound.playSelect();
+      return;
+    }
 
     // Check if it's AI's turn in PVA
     if (gameMode === 'pva' && currentPlayer !== humanTeam) return;
@@ -462,6 +475,20 @@ export const GameScreen: React.FC<GameScreenProps> = ({
   // Handle clicking on a Board Node
   const handleNodeClick = (nodeId: number) => {
     if (activeMoveStep !== null || isAiThinking || winner !== null || isDraw) return;
+    if (debugMode) {
+      if (debugPending) return;
+      const available = robots.filter((r) => r.status !== 'offline');
+      const robot = available.find((r) => r.currentNode === nodeId);
+      if (robot) {
+        handleRobotClick(robot.id);
+        return;
+      }
+      const robotId = selectedRobotId ?? (available.length === 1 ? available[0].id : null);
+      if (robotId === null || board[nodeId] !== null) return;
+      setDebugPending(true);
+      wsService.send({ type: 'debug_move_robot', robot_id: robotId, to_node: nodeId });
+      return;
+    }
     if (gameMode === 'pva' && currentPlayer !== humanTeam) return;
 
     // Nếu người chơi click vào một ô đang có xe của chính đội mình -> chọn xe đó
@@ -515,6 +542,10 @@ export const GameScreen: React.FC<GameScreenProps> = ({
 
   // Restart match
   const handleRestart = () => {
+    if (debugMode) {
+      wsService.send({ type: 'sync_board_from_camera' });
+      return;
+    }
     if (animationTimerRef.current) clearInterval(animationTimerRef.current);
     setBoard(Array(9).fill(null));
     setCurrentPlayer(firstPlayer);
@@ -586,6 +617,12 @@ export const GameScreen: React.FC<GameScreenProps> = ({
 
         {/* Controls */}
         <div className="flex items-center gap-2">
+          {!wsService.isSimulated && (
+            <button type="button" className="px-3 py-2 rounded-xl bg-red-900 text-white text-xs"
+              onClick={() => wsService.send({ type: 'emergency_stop' })}>
+              DỪNG XE
+            </button>
+          )}
           {/* Đồng bộ thế cờ từ Camera ArUco */}
           <button
             id="sync-board-camera-btn"
@@ -717,7 +754,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
         <section className="min-w-0 flex flex-col items-center justify-center">
           <Board
             board={board}
-            robots={robots}
+            robots={debugMode ? robots.filter((r) => r.status !== 'offline') : robots}
             selectedRobotId={selectedRobotId}
             validDestinations={validDestinations}
             activeMoveStep={activeMoveStep}
@@ -772,7 +809,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
               💡
             </div>
             <span className="text-slate-300 font-medium">
-              {isDropPhase
+              {debugMode ? 'Chọn xe và ô trống. Máy chủ xác nhận vị trí bằng ArUco.' : isDropPhase
                 ? 'Giai đoạn 1: Chạm vào xe trong bãi đỗ, sau đó chạm vào ô trống trên bàn cờ.'
                 : 'Giai đoạn 2: Chạm vào quân cờ của bạn, sau đó chạm vào ô nối liền kề để xe di chuyển.'}
             </span>
