@@ -442,6 +442,98 @@ class BackendTests(unittest.TestCase):
         self.assertEqual(r1_snap["current_node"], 4)
         self.assertTrue(r1_snap["present"])
 
+    def test_dual_verification_camera_and_line_bits_on_board_node(self):
+        """Dual acceptance checks both fresh Camera ArUco pose/heading and 5-bit TCRT5000L line_bits/line_verified."""
+        import math
+        from .coordinator_protocol import decode_message, encode_message
+        from .serial_coordinator import SerialCoordinatorTransport
+
+        class DualVerifySerial:
+            def __init__(self, line_bits: str, line_verified: bool):
+                self.writes = []
+                self.responses = []
+                self.line_bits = line_bits
+                self.line_verified = line_verified
+
+            def write(self, data):
+                self.writes.append(data)
+                msg = decode_message(data)
+                p = msg.payload
+                status = "completed" if p["index"] == p["count"] - 1 else "reached"
+                self.responses.append(
+                    encode_message(
+                        msg.sequence,
+                        "ack",
+                        {
+                            "status": status,
+                            "robot_id": p["robot_id"],
+                            "move_id": p["move_id"],
+                            "wp_index": p["index"],
+                            "x_mm": float(p["x_mm"]),
+                            "y_mm": float(p["y_mm"]),
+                            "yaw_rad": p["heading_mrad"] / 1000.0,
+                            "line_bits": self.line_bits,
+                            "line_verified": self.line_verified,
+                        },
+                    )
+                )
+
+            def readline(self):
+                return self.responses.pop(0) if self.responses else b""
+
+        class C2ToC3Camera:
+            calibrated = True
+            online = True
+
+            def status(self):
+                return {"online": True, "calibrated": True, "fps": 25.0, "camera_board": [None] * 9, "robot_poses": {}}
+
+            def get_fresh_robot_pose(self, robot_id, max_age_s=0.5):
+                # Xe #4 dừng tại C2 (900, 450) hoặc C3 (900, 900) hướng +pi/2 (90 độ xuống dưới)
+                return {
+                    "robot_id": robot_id,
+                    "x_mm": 902.0,
+                    "y_mm": 897.5,
+                    "heading_rad": math.pi / 2.0 + 0.03,
+                    "stale": False,
+                    "age_ms": 15,
+                }
+
+        # Trường hợp 1: Camera OK + line_bits="11011" verified=True -> CAMERA + LINE_BITS=11011 OK
+        t_ok = SerialCoordinatorTransport(DualVerifySerial("11011", True), ack_timeout_s=0.2)
+        b_ok = MorrisBackend(transport=t_ok, camera=C2ToC3Camera(), verify_settle_wait_s=0.0)
+        b_ok.join_game("pvp", player_team=1, first_player=2)
+        # Đặt sẵn xe #4 tại C2 (node 5 = (900, 450)) rồi đi xuống C3 (node 8 = (900, 900))
+        b_ok.resync_positions({1: 0, 2: 1, 3: 3, 4: 5, 5: 2, 6: 6})
+        b_ok.state = b_ok.state.__class__(board=(1, 1, 2, 1, None, 2, 2, None, None), current_player=2, phase="move")
+        ev_ok = []
+        b_ok.subscribe(ev_ok.append)
+        b_ok.request_move(2, 5, 8, robot_id=4)
+
+        ver_ok = [e for e in ev_ok if e.get("type") == "waypoint_verified"]
+        self.assertEqual(len(ver_ok), 1)
+        self.assertEqual(ver_ok[0]["status"], "CAMERA + LINE_BITS=11011 OK")
+        self.assertEqual(ver_ok[0]["verified_by"], "camera+line+odom")
+        self.assertTrue(ver_ok[0]["line_verified"])
+        self.assertEqual(ver_ok[0]["line_bits"], "11011")
+
+        # Trường hợp 2: Camera OK nhưng đầu dò line đọc toàn trắng "11111" (line_verified=False) -> phát cảnh báo rõ ràng
+        t_warn = SerialCoordinatorTransport(DualVerifySerial("11111", False), ack_timeout_s=0.2)
+        b_warn = MorrisBackend(transport=t_warn, camera=C2ToC3Camera(), verify_settle_wait_s=0.0)
+        b_warn.join_game("pvp", player_team=1, first_player=2)
+        b_warn.resync_positions({1: 0, 2: 1, 3: 3, 4: 5, 5: 2, 6: 6})
+        b_warn.state = b_warn.state.__class__(board=(1, 1, 2, 1, None, 2, 2, None, None), current_player=2, phase="move")
+        ev_warn = []
+        b_warn.subscribe(ev_warn.append)
+        b_warn.request_move(2, 5, 8, robot_id=4)
+
+        ver_warn = [e for e in ev_warn if e.get("type") == "waypoint_verified"]
+        self.assertEqual(ver_warn[0]["status"], "CAMERA OK / LINE UNVERIFIED")
+        self.assertEqual(ver_warn[0]["verified_by"], "camera_only_line_warn")
+        self.assertFalse(ver_warn[0]["line_verified"])
+        warnings = [e for e in ev_warn if e.get("type") == "transit_warning"]
+        self.assertTrue(any("camera_ok_but_line_unverified" in str(w.get("message", "")) for w in warnings))
+
 
 if __name__ == "__main__":
     unittest.main()

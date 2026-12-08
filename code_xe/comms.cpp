@@ -22,6 +22,15 @@ static uint8_t s_txAttempts = 0;
 static uint32_t s_txSentAt = 0, s_txRetryAt = 0;
 static bool s_ready = false;
 static volatile int8_t s_lastCoordinatorRssiDbm = ROBOT_RSSI_UNAVAILABLE;
+static volatile uint8_t s_lineStateByte = LINE_STATE_DEFAULT_WHITE;
+
+void comms_set_line_state(uint8_t lineStateByte) {
+    s_lineStateByte = lineStateByte;
+}
+
+uint8_t comms_get_line_state(void) {
+    return s_lineStateByte;
+}
 
 static void delete_queues(void) {
     if (s_rxQueue) vQueueDelete(s_rxQueue);
@@ -223,6 +232,7 @@ bool comms_send_status(uint8_t status, uint8_t move_id, uint8_t wp_index, uint8_
     p.battery_pct = ROBOT_BATTERY_UNAVAILABLE;
     p.rssi_dbm    = s_lastCoordinatorRssiDbm;
     p.error_code  = error_code;
+    p.line_state  = s_lineStateByte;
     p.x_mm        = g_pose.x_mm;
     p.y_mm        = g_pose.y_mm;
     p.yaw_rad     = g_pose.theta;
@@ -249,6 +259,7 @@ bool comms_send_moving_best_effort(uint8_t move_id, uint8_t wp_index, uint8_t er
     p.battery_pct = ROBOT_BATTERY_UNAVAILABLE;
     p.rssi_dbm    = s_lastCoordinatorRssiDbm;
     p.error_code  = error_code;
+    p.line_state  = s_lineStateByte;
     p.x_mm        = g_pose.x_mm;
     p.y_mm        = g_pose.y_mm;
     p.yaw_rad     = get_robot_heading_rad();

@@ -78,6 +78,37 @@ class CoordinatorProtocolTests(unittest.TestCase):
         self.assertEqual(ack_env.payload["x_mm"], 450.0)
         self.assertEqual(ack_env.payload["tick_B"], 2381)
 
+    def test_decode_line_state_bitmask_and_explicit_fields_with_backward_compatibility(self):
+        from .coordinator_protocol import (
+            LINE_STATE_CONTRAST_OK,
+            LINE_STATE_VERIFIED,
+            encode_message,
+        )
+
+        # 1) Gói cũ chưa có line_bits / line_verified -> không lỗi, giữ tương thích ngược
+        legacy_raw = encode_message(10, "robot_status", {"robot_id": 1, "status": "idle", "line_state": 0})
+        legacy_env = decode_message(legacy_raw)
+        self.assertEqual(legacy_env.payload["line_bits"], "00000")
+        self.assertIsNone(legacy_env.payload.get("line_verified"))
+
+        # 2) Gói từ Coordinator giải mã 0b11011 (27) + contrast_ok + line_verified
+        packed_byte = 0b11011 | LINE_STATE_CONTRAST_OK | LINE_STATE_VERIFIED
+        dual_raw = encode_message(
+            11,
+            "robot_status",
+            {
+                "robot_id": 3,
+                "status": "arrived",
+                "line_state": packed_byte,
+                "line_bits": "11011",
+                "line_verified": True,
+            },
+        )
+        dual_env = decode_message(dual_raw)
+        self.assertEqual(dual_env.payload["line_bits"], "11011")
+        self.assertTrue(dual_env.payload["line_verified"])
+        self.assertTrue(dual_env.payload["line_contrast_ok"])
+
 
 if __name__ == "__main__":
     unittest.main()

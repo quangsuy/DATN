@@ -1,4 +1,4 @@
-.pio/build/esp32dev/src/PID.cpp.o: PID.cpp PID.h \
+.pio/build/esp32dev/src/PID.cpp.o: PID.cpp espnow_protocol.h PID.h \
  C:/Users/Quang/.platformio/packages/framework-arduinoespressif32/cores/esp32/Arduino.h \
  C:/Users/Quang/.platformio/packages/framework-arduinoespressif32/cores/esp32/esp_arduino_version.h \
  C:/Users/Quang/.platformio/packages/framework-arduinoespressif32/tools/sdk/esp32/include/freertos/include/freertos/FreeRTOS.h \

@@ -12,6 +12,7 @@ from .board_planner import MotionPath
 from .coordinator_protocol import (
     Envelope,
     ProtocolError,
+    decode_line_state_fields,
     decode_message,
     encode_message,
     led_color_message,
@@ -52,7 +53,7 @@ def point_to_segment_distance_mm(
 class SerialCoordinatorTransport:
     serial_port: Any
     ack_timeout_s: float = 20.0
-    speed: int = 120
+    speed: int = 100
     sequence: int = 0
     on_event: Optional[Callable[[Dict[str, Any]], None]] = None
     on_packet: Optional[Callable[[Dict[str, Any]], None]] = None
@@ -121,6 +122,15 @@ class SerialCoordinatorTransport:
             out["tick_A"] = int(out["tick_A"])
         if "tick_B" in out and out["tick_B"] is not None:
             out["tick_B"] = int(out["tick_B"])
+        line_info = decode_line_state_fields(out)
+        if line_info["line_state"] is not None:
+            out["line_state"] = int(line_info["line_state"])
+        if line_info["line_bits"] is not None:
+            out["line_bits"] = str(line_info["line_bits"])
+        if line_info["line_contrast_ok"] is not None:
+            out["line_contrast_ok"] = bool(line_info["line_contrast_ok"])
+        if line_info["line_verified"] is not None:
+            out["line_verified"] = bool(line_info["line_verified"])
         return out
 
     def _handle_async_message(self, message: Envelope) -> None:
@@ -429,6 +439,12 @@ class SerialCoordinatorTransport:
                 }
 
             last_ack_payload = dict(step_res.get("ack", {}))
+            # Bổ sung trạng thái line_bits / line_verified mới nhất từ gói robot_status vừa nhận nếu gói ACK không mang kèm
+            cached_state = self.robot_states.get(robot_id)
+            if isinstance(cached_state, dict):
+                for k in ("line_state", "line_bits", "line_contrast_ok", "line_verified"):
+                    if last_ack_payload.get(k) is None and cached_state.get(k) is not None:
+                        last_ack_payload[k] = cached_state[k]
 
             # Closed-loop post-waypoint verification hook (bỏ qua wp_index == 0 vì wp 0 chỉ đồng bộ gốc tọa độ)
             if index > 0 and callable(self.on_waypoint_ack):

@@ -1,0 +1,464 @@
+% =============================================================================
+% CHƯƠNG 2. ĐỀ XUẤT GIẢI PHÁP VÀ THIẾT KẾ HỆ THỐNG RA QUYẾT ĐỊNH, ĐIỀU PHỐI ĐA ROBOT
+% (Phần 1: Mục 2.1 -> 2.5)
+% =============================================================================
+\chapter{ĐỀ XUẤT GIẢI PHÁP VÀ THIẾT KẾ HỆ THỐNG RA QUYẾT ĐỊNH, ĐIỀU PHỐI ĐA ROBOT}
+
+\section{Phân tích yêu cầu hệ thống}
+
+Từ bài toán nghiên cứu và các ràng buộc vật lý đã phát biểu tại Mục~1.5, trước khi đi vào thiết kế chi tiết từng phân hệ, toàn bộ yêu cầu kỹ thuật của hệ thống được lượng hóa thành các chỉ tiêu thiết kế cụ thể nhằm làm thước đo kiểm chứng cho Chương 3.
+
+\subsection{Yêu cầu chức năng, ra quyết định và điều phối}
+\begin{itemize}
+  \item \textbf{Chức năng vận hành đa chế độ:} Hệ thống phải hỗ trợ đầy đủ chế độ thi đấu Người -- Máy (PvA), Máy -- Máy (AI vs AI), chế độ mô phỏng không cần phần cứng phục vụ kiểm thử logic, và chế độ \textit{Gỡ lỗi phần cứng} (\textit{Hardware Debug}) cho phép kết nối, điều khiển kiểm tra từng robot đơn lẻ trước khi ghép đủ đội hình 6 xe. Giao diện trận đấu cần có chức năng đồng bộ thế cờ trực tiếp từ hình ảnh camera thực tế lên bàn cờ số.
+  \item \textbf{Yêu cầu ra quyết định chiến thuật:} Động cơ Minimax phải xử lý hợp lệ cả giai đoạn đặt quân lẫn di chuyển quân, phát hiện chính xác 8 đường thắng và các điều kiện hòa. Ở độ sâu thiết kế $d = 8$, thời gian suy nghĩ mỗi nước đi trên máy tính trung tâm phải đạt dưới $250\text{ ms}$ (mục tiêu trung bình $< 100\text{ ms}$) và không để thua trước bất kỳ chiến lược hợp lệ nào khi hai bên xuất phát cân bằng hoặc khi AI nắm quyền đi trước.
+  \item \textbf{Yêu cầu quy hoạch và điều phối đa robot:} Mọi chuyển động của cả 6 robot bắt buộc đi dọc theo các đoạn vạch đen hợp lệ của đồ thị sa bàn ($100\%$ cạnh vạch vật lý, không cắt ngang vùng nền trắng). Khi hành lang bị chắn bởi một hoặc nhiều robot khác, bộ điều phối phải tự động lập lịch nhường đường và khôi phục nguyên trạng vị trí các robot nhường đường với số vụ va chạm vật lý bằng $0$.
+\end{itemize}
+
+\subsection{Yêu cầu định vị, điều khiển chuyển động, truyền thông và ràng buộc thiết kế}
+Bảng~\ref{tab:system_requirements} tổng hợp các chỉ tiêu kỹ thuật định lượng và ràng buộc thiết kế áp đặt cho toàn hệ thống.
+
+\begin{table}[H]
+\centering
+\caption{Bảng phân tích các chỉ tiêu kỹ thuật định lượng và ràng buộc thiết kế của hệ thống}
+\label{tab:system_requirements}
+\footnotesize
+\begin{tabular}{|L{3.1cm}|L{5.1cm}|L{5.3cm}|}
+\hline
+\textbf{Nhóm yêu cầu} & \textbf{Chỉ tiêu kỹ thuật mục tiêu} & \textbf{Ràng buộc thiết kế và cơ sở xác lập} \\
+\hline
+Ra quyết định chiến thuật (Minimax) & Độ sâu tìm kiếm $d = 8$; thời gian phản hồi trung bình $< 100\text{ ms}$ (tối đa $< 250\text{ ms}$). & Chạy trực tiếp trên CPU nhúng không cần GPU rời; đảm bảo nhịp tương tác tự nhiên với người chơi. \\
+\hline
+Điều phối đa robot & $0$ va chạm thân xe; bảo toàn $100\%$ thế cờ logic sau các bước nhường đường. & Kích thước thân xe $110 \times 105\text{ mm}$ trên bước lưới $450\text{ mm}$ (khoảng hở an toàn $\ge 330\text{ mm}$ giữa hai nút kề). \\
+\hline
+Nhận thức và định vị thị giác & Tốc độ luồng ảnh $\ge 20\text{ FPS}$; sai số định vị tĩnh tại nút chuẩn $\le 25\text{ mm}$ (mục tiêu $\le 15\text{ mm}$). & Camera treo ở độ cao cố định $H_{\text{cam}} = 1400\text{ mm}$, chiều cao thẻ trên nóc xe $h_{\text{tag}} = 60\text{ mm}$, sa bàn $1362 \times 1022\text{ mm}$. \\
+\hline
+Điều khiển chuyển động cục bộ & Chu kỳ vòng lặp điều khiển $\Delta t = 5\text{ ms}$ ($200\text{ Hz}$); sai số dừng tâm nút khép kín $\le 20\text{ mm}$, sai số góc hướng $\le 5^\circ$. & Bề mặt bạt in có ma sát thay đổi và độ bóng nhẹ; động cơ DC giảm tốc N20 có vùng chết điện áp thấp. \\
+\hline
+Truyền thông và giám sát an toàn & Điểm danh đủ $6$ xe $< 500\text{ ms}$; độ trễ gói lệnh đơn $< 15\text{ ms}$; dừng khẩn cấp khi lệch hành lang $> 150\text{ mm}$. & Giao tiếp nối tiếp USB-UART0 ($115200\text{ bps}$) kết hợp mạng sao không dây $2{,}4\text{ GHz}$ không phụ thuộc bộ định tuyến Wi-Fi. \\
+\hline
+\end{tabular}
+\end{table}
+
+\section{Đề xuất giải pháp và kiến trúc tổng thể hệ thống}
+
+\subsection{Kiến trúc lai phân tầng 3 lớp và luồng dữ liệu khép kín}
+Để thỏa mãn đồng thời yêu cầu tối ưu chiến thuật toàn cục và yêu cầu phản hồi điều khiển động cơ tần số cao ($200\text{ Hz}$) không bị ảnh hưởng bởi độ trễ vô tuyến, nhóm đề xuất \textbf{kiến trúc điều khiển lai phân tầng 3 lớp} kết hợp vòng phản hồi kép (Thị giác toàn cục + Odometry cục bộ). Sơ đồ kiến trúc chức năng tổng thể của hệ thống được trình bày tại Hình~\ref{fig:overall_functional_arch}.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  scale=0.87, transform shape,
+  font=\footnotesize,
+  box/.style={rectangle, draw=blue!75!black, fill=white, rounded corners=3pt, line width=0.8pt, align=center, inner sep=5pt},
+  pibox/.style={rectangle, draw=blue!80!black, fill=blue!6, rounded corners=3pt, line width=0.8pt, align=center, inner sep=5pt, minimum height=1.35cm, text width=2.85cm},
+  rbox/.style={rectangle, draw=orange!80!black, fill=orange!8, rounded corners=2pt, line width=0.75pt, align=center, inner sep=3.5pt, minimum width=2.0cm, minimum height=0.82cm},
+  arr/.style={->, >=Stealth, line width=0.85pt, blue!75!black},
+  fbarr/.style={->, >=Stealth, line width=0.85pt, teal!70!black, dashed}
+]
+  % Left: Web UI & Overhead Camera
+  \node[box, fill=violet!7, draw=blue!60!black, text width=2.5cm, minimum height=1.35cm] (webui) {\textbf{Giao diện Web}\\(Giám sát, điều khiển,\\đồng bộ thế cờ)};
+  \node[box, fill=cyan!8, draw=cyan!70!black, text width=2.5cm, minimum height=1.25cm, below=0.95cm of webui] (cam) {\textbf{Camera trên cao}\\($H_{\text{cam}} = 1400\text{ mm}$\\Luồng ảnh MJPEG)};
+
+  % Center-Right Container: Tầng xử lý trung tâm Raspberry Pi
+  \node[pibox, right=1.05cm of webui] (m_vision) {\textbf{Nhận thức, định vị}\\(OpenCV, ArUco,\\chiếu phẳng 3D)};
+  \node[pibox, right=0.45cm of m_vision] (m_minimax) {\textbf{Ra quyết định}\\(Minimax $d=8$,\\Alpha-Beta, TT, $D_4$)};
+  \node[pibox, below=0.65cm of m_minimax] (m_plan) {\textbf{Quy hoạch, điều phối}\\(BFS, A*, Ngăn xếp\\nhường đường LIFO)};
+  \node[pibox, below=0.65cm of m_vision] (m_sup) {\textbf{Giám sát hành trình}\\(Xác minh Odometry\\\& Camera, vi chỉnh)};
+
+  \begin{scope}[on background layer]
+    \node[draw=blue!80!black, fill=blue!2, rounded corners=5pt, line width=1.0pt,
+          fit=(m_vision)(m_minimax)(m_plan)(m_sup), inner sep=9pt, label={[font=\footnotesize\bfseries, text=blue!85!black]above:TẦNG 1: XỬ LÝ TRUNG TÂM (RASPBERRY PI)}] (pi_group) {};
+  \end{scope}
+
+  % Tier 2: ESP32 Coordinator
+  \node[box, fill=teal!7, draw=teal!80!black, text width=10.6cm, minimum height=1.15cm, below=0.95cm of pi_group] (coord) {\textbf{TẦNG 2: ĐIỀU PHỐI TRUYỀN THÔNG (ESP32 COORDINATOR -- FREERTOS 2 NHÂN)}\\Phân tích JSON-Lines UART0 $\leftrightarrow$ Đóng gói nhị phân ESP-NOW ($18\text{B} / 28\text{B}$), quản lý bảng trạng thái \& điểm danh đồng loạt};
+
+  % Tier 3: 6 Robots
+  \node[rbox, below=1.1cm of coord, xshift=-4.3cm] (r1) {\textbf{Robot R1}\\(Đội 1 -- ID 1)};
+  \node[rbox, right=0.22cm of r1] (r2) {\textbf{Robot R2}\\(Đội 1 -- ID 2)};
+  \node[rbox, right=0.22cm of r2] (r3) {\textbf{Robot R3}\\(Đội 1 -- ID 3)};
+  \node[rbox, right=0.22cm of r3] (r4) {\textbf{Robot R4}\\(Đội 2 -- ID 4)};
+  \node[rbox, right=0.22cm of r4] (r5) {\textbf{Robot R5}\\(Đội 2 -- ID 5)};
+  \node[rbox, right=0.22cm of r5] (r6) {\textbf{Robot R6}\\(Đội 2 -- ID 6)};
+
+  \node[box, fill=orange!4, draw=orange!75!black, text width=13.1cm, below=0.25cm of $(r3.south)!0.5!(r4.south)$, font=\scriptsize] (r_detail) {Mỗi robot (ESP32-WROOM-32D): Vòng lặp điều khiển cục bộ $200\text{ Hz}$ $\mid$ PID góc quay (MPU6050) + PID bám vạch (5$\times$TCRT5000L) + Đếm quãng đường (2$\times$Encoder N20, DRV8833) + Hiển thị 5 LED RGB WS2812B};
+
+  \begin{scope}[on background layer]
+    \node[draw=orange!80!black, fill=orange!2, rounded corners=5pt, line width=1.0pt,
+          fit=(r1)(r6)(r_detail), inner sep=7pt, label={[font=\footnotesize\bfseries, text=orange!85!black]above:TẦNG 3: ĐIỀU KHIỂN VÀ CHẤP HÀNH CỤC BỘ (CỤM 6 ROBOT VI SAI)}] (robot_group) {};
+  \end{scope}
+
+  % Connections
+  \draw[<->, >=Stealth, line width=0.9pt, blue!75!black] (webui.east) -- node[above, font=\scriptsize] {WebSocket} (pi_group.west |- webui.east);
+  \draw[arr] (cam.east) -- node[above, font=\scriptsize] {HTTP/MJPEG} (m_vision.west |- cam.east);
+
+  \draw[arr] (m_vision.east) -- node[above, font=\tiny] {Thế cờ} (m_minimax.west);
+  \draw[arr] (m_minimax.south) -- node[right, font=\tiny] {Nước đi $(u \to v)$} (m_plan.north);
+  \draw[arr] (m_plan.west) -- node[above, font=\tiny] {Chuỗi waypoint} (m_sup.east);
+  \draw[fbarr] (m_vision.south) -- node[left, font=\tiny] {Pose 3D thực} (m_sup.north);
+
+  % Pi <-> Coordinator
+  \draw[arr] ($(pi_group.south)+(-1.5cm,0)$) -- node[left, font=\scriptsize] {Lệnh JSON-Lines (UART0, $115200\text{ bps}$)} ($(coord.north)+(-1.5cm,0)$);
+  \draw[fbarr] ($(coord.north)+(1.5cm,0)$) -- node[right, font=\scriptsize] {ACK, Telemetry Pose $150\text{ ms}$, Roster} ($(pi_group.south)+(1.5cm,0)$);
+
+  % Coordinator <-> Robots
+  \draw[arr] ($(coord.south)+(-1.5cm,0)$) -- node[left, font=\scriptsize] {ESP-NOW $2{,}4\text{ GHz}$: Lệnh $18\text{ byte}$} ($(robot_group.north)+(-1.5cm,0)$);
+  \draw[fbarr] ($(robot_group.north)+(1.5cm,0)$) -- node[right, font=\scriptsize] {ESP-NOW: Trạng thái \& Odometry $28\text{ byte}$} ($(coord.south)+(1.5cm,0)$);
+
+  % Physical optical feedback from Robots to Camera
+  \draw[fbarr, cyan!65!black] (robot_group.west) -| node[pos=0.72, left, font=\scriptsize, align=right] {Phản hồi quang học\\(Thẻ ArUco ID 1--6)} (cam.south);
+\end{tikzpicture}
+\caption{Sơ đồ kiến trúc chức năng tổng thể 3 tầng và vòng phản hồi kép của hệ thống}
+\label{fig:overall_functional_arch}
+\end{figure}
+
+Nguyên lý vận hành tổng thể diễn ra theo chu trình khép kín: Camera treo ở độ cao $1400\text{ mm}$ thu nhận hình ảnh toàn bộ sa bàn, chuyển tới khối \textit{Nhận thức và định vị} trên Raspberry Pi để giải mã 4 mốc góc (ID 90--93) và 6 thẻ robot (ID 1--6), khử thị sai độ cao $60\text{ mm}$ và ánh xạ thành trạng thái bàn cờ logic. Khi đến lượt máy, khối \textit{Ra quyết định Minimax} tính toán nước đi chiến thuật tốt nhất. Nước đi này được chuyển sang khối \textit{Quy hoạch và điều phối} để biến đổi thành lịch trình di chuyển đa robot bám vạch không va chạm (bao gồm các bước nhường đường trước và hoàn trả sau nếu hành lang bị chắn). Từng điểm mốc tọa độ (\textit{waypoint}) được gửi qua cổng nối tiếp UART0 xuống \textit{ESP32 Coordinator}, đóng gói thành khung nhị phân $18\text{ byte}$ phát qua giao thức ESP-NOW tới đúng địa chỉ MAC của robot tương ứng. Robot thực thi chuyển động bằng vòng lặp PID $200\text{ Hz}$, gửi ngược gói trạng thái $28\text{ byte}$ mỗi $150\text{ ms}$ về trung tâm và được khối \textit{Giám sát hành trình} đối chiếu chéo với ảnh camera tươi trước khi xác nhận hoàn tất lượt đi.
+
+\subsection{Phân định vai trò các phân hệ thuật toán và công nghệ cốt lõi}
+Nhằm làm rõ sự phối hợp chặt chẽ, không chồng lấn giữa các thuật toán trong hệ thống -- đặc biệt là cách chuyển hóa một quyết định chiến thuật ở mức trò chơi thành nhiệm vụ vật lý của từng xe -- Bảng~\ref{tab:subsystem_roles} phân định tường minh đầu vào, đầu ra và phạm vi trách nhiệm của 5 thành phần cốt lõi.
+
+\begin{table}[H]
+\centering
+\caption{Bảng phân định vai trò, đầu vào và đầu ra giữa các thành phần thuật toán -- công nghệ trong hệ thống}
+\label{tab:subsystem_roles}
+\footnotesize
+\begin{tabular}{|L{2.35cm}|L{3.0cm}|L{3.15cm}|L{4.8cm}|}
+\hline
+\textbf{Thành phần} & \textbf{Đầu vào} & \textbf{Đầu ra} & \textbf{Vai trò chuyên biệt (Không chồng lấn)} \\
+\hline
+\textbf{1. OpenCV \& ArUco chiếu 3D} (Nhận thức) & Khung ảnh camera thô ($720 \times 480$), tọa độ 3D bốn mốc góc, độ cao $H_{\text{cam}}, h_{\text{tag}}$. & Tọa độ phẳng thực $(x_i, y_i)\text{ mm}$, góc hướng $\theta_i\text{ rad}$ của 6 robot và vector bàn cờ $B \in \{0,1,2\}^9$. & Đo lường trạng thái vật lý toàn cục không trôi tích lũy; kiểm tra xác thực vị trí dừng sau mỗi hành trình. \\
+\hline
+\textbf{2. Thuật toán Minimax} (Ra quyết định chiến thuật) & Trạng thái trò chơi $s = (B, p, \text{pha})$ và bảng tra cứu kinh nghiệm $D_4$. & Quyết định logic một nước đi tối ưu duy nhất: $a^* = (\text{phe } p, u_{\text{nguồn}} \to v_{\text{đích}})$. & \textbf{Chỉ quyết định ``đi nước cờ nào''} để tối ưu mục tiêu thắng/hòa chiến thuật; không can thiệp vào đường đi vật lý hay điều khiển động cơ. \\
+\hline
+\textbf{3. Bộ điều phối BFS / A* / LIFO} (Quy hoạch đa robot) & Nước đi chiến thuật $a^*$, ánh xạ vị trí hiện tại của cả 6 xe trên $15$ đỉnh đồ thị. & Kế hoạch điều phối hợp tác $\mathcal{P} = (\text{PreYield}, \text{PrimaryPath}, \text{PostRestore})$ gồm chuỗi waypoint $(x, y, \theta)$. & \textbf{Chuyển hóa quyết định chiến thuật thành nhiệm vụ robot}: chọn cá thể xe cụ thể, tìm hành lang vạch đen ít cản trở nhất, điều động xe chắn nhường đường và hoàn trả LIFO. \\
+\hline
+\textbf{4. UART0 \& ESP-NOW / FreeRTOS} (Truyền thông) & Bản tin JSON-Lines từ Pi và gói trạng thái từ 6 xe. & Khung nhị phân $18\text{ byte}$ tới từng MAC robot; bản tin ACK/Telemetry lên Pi. & Cầu nối truyền thông thời gian thực đa nhiệm không chặn, điểm danh đồng loạt và phát hiện mất kết nối. \\
+\hline
+\textbf{5. Bộ điều khiển PID 200 Hz} (Chấp hành cục bộ) & Điểm mốc đích $(x_g, y_g, \theta_g)$, xung Encoder A/B, vận tốc góc MPU6050, 5 kênh ADC TCRT5000L. & Xung PWM ($2\text{ kHz}$) điều khiển cầu H DRV8833 cho 2 động cơ N20 và gói Odometry $28\text{ byte}$. & \textbf{Thực thi cơ điện tử}: xoay tại chỗ đúng góc hướng, bám tâm vạch đen, đếm quãng đường và phanh dừng chính xác tại tâm ngã tư. \\
+\hline
+\end{tabular}
+\end{table}
+
+Cơ chế ánh xạ từ quyết định của Minimax sang nhiệm vụ robot cụ thể diễn ra như sau: trong \textit{giai đoạn đặt quân} ($u_{\text{nguồn}} = \varnothing$), hệ thống chọn robot có chỉ số nhỏ nhất thuộc phe AI hiện còn đang đỗ tại ô chờ ($\text{bay\_4} \to \text{bay\_5} \to \text{bay\_6}$ đối với Đội 2) và gán nhiệm vụ di chuyển từ ô chờ đó tới nút bàn cờ $v_{\text{đích}}$; trong \textit{giai đoạn di chuyển quân} ($u_{\text{nguồn}} \in \{0..8\}$), hệ thống tra bảng định vị thời gian thực để xác định đúng mã định danh robot $R_k$ đang chiếm giữ nút $u_{\text{nguồn}}$ và lập lịch cho $R_k$ đi tới $v_{\text{đích}}$.
+
+\section{Đề xuất giải pháp ra quyết định dựa trên thuật toán Minimax}
+
+\subsection{Mô hình hóa không gian trạng thái, hành động và phân tích quy nạp ngược}
+Bàn cờ chính được biểu diễn bằng đồ thị vô hướng $G_{\text{bàn}} = (V_{\text{bàn}}, E_{\text{bàn}})$ với tập $9$ đỉnh $V_{\text{bàn}} = \{0, 1, \dots, 8\}$ ánh xạ theo thứ tự hàng -- cột: $0 \equiv A1, 1 \equiv B1, 2 \equiv C1, 3 \equiv A2, 4 \equiv B2, 5 \equiv C2, 6 \equiv A3, 7 \equiv B3, 8 \equiv C3$. Tập $16$ cạnh hợp lệ $E_{\text{bàn}}$ nối các đỉnh kề theo hàng ngang, cột dọc và hai đường chéo chính đi qua tâm $B2$ (đỉnh $4$). Tập các tổ hợp thắng gồm $8$ bộ ba thẳng hàng:
+\begin{equation}
+  \mathcal{W} = \big\{(0,1,2),\ (3,4,5),\ (6,7,8),\ (0,3,6),\ (1,4,7),\ (2,5,8),\ (0,4,8),\ (2,4,6)\big\}
+  \label{eq:winning_lines}
+\end{equation}
+
+Một trạng thái trò chơi tại thời điểm bất kỳ được định nghĩa bởi bộ $s = (B, p, \phi, h_{\text{rep}}, c_{\text{move}})$, trong đó $B = (b_0, b_1, \dots, b_8) \in \{0, 1, 2\}^9$ biểu thị trạng thái chiếm giữ tại $9$ nút ($0$: trống, $1$: Đội 1, $2$: Đội 2); $p \in \{1, 2\}$ là phe đến lượt; $\phi \in \{\text{drop}, \text{move}, \text{game\_over}\}$ là pha hiện tại; $h_{\text{rep}}$ là lịch sử các cặp $(B, p)$ phục vụ kiểm tra hòa do lặp trạng thái $5$ lần; và $c_{\text{move}}$ là số nước di chuyển liên tiếp phục vụ luật hòa $50$ nước.
+
+Về mặt tổ hợp lý thuyết, $9$ ô với $3$ giá trị tạo ra $3^9 = 19.683$ cấu hình bảng. Tuy nhiên, do ràng buộc luật chơi (mỗi bên có tối đa $3$ quân, Đội 1 đi trước nên số quân hai bên luôn thỏa mãn $0 \le n_1 - n_2 \le 1$, và ván đấu dừng ngay khi một bên đạt cấu hình thắng trong $\mathcal{W}$), khi thực hiện duyệt toàn bộ đồ thị trạng thái xuất phát từ bàn cờ rỗng và phân tích quy nạp ngược (\textit{retrograde analysis}), không gian trạng thái hợp lệ thu gọn chính xác còn \textbf{$5.390$ trạng thái} $(B, p)$ có thể đạt tới. Phân bố giá trị lý thuyết trò chơi của $5.390$ trạng thái này gồm: $3.413$ trạng thái thắng cưỡng bức cho phe đến lượt, $769$ trạng thái thua cưỡng bức (bao gồm các trạng thái kết thúc vừa bị đối phương chiếu thắng hoặc bị khóa kín không còn nước đi hợp lệ) và $1.208$ trạng thái hòa lý thuyết; trong đó có $3.849$ trạng thái chiến thuật không tầm thường (tồn tại đồng thời cả nước đi tối ưu lẫn nước đi sai lầm làm đánh rơi giá trị ván cờ). Kết quả phân tích cấu trúc đồ thị cũng chỉ ra sự bất đối xứng bậc đỉnh rất mạnh:
+\begin{itemize}
+  \item \textbf{Đỉnh tâm $B2$ (nút $4$):} Có bậc $\deg(4) = 8$ (nối trực tiếp tới cả $8$ nút còn lại) và tham gia vào $4/8$ đường thắng trong $\mathcal{W}$.
+  \item \textbf{Bốn đỉnh góc $\{A1, C1, A3, C3\}$ (nút $0, 2, 6, 8$):} Có bậc $\deg = 3$ và mỗi đỉnh tham gia vào $3/8$ đường thắng (1 hàng, 1 cột, 1 đường chéo).
+  \item \textbf{Bốn đỉnh cạnh giữa $\{B1, A2, C2, B3\}$ (nút $1, 3, 5, 7$):} Có bậc $\deg = 3$ nhưng không có đường chéo nối nhau nên mỗi đỉnh chỉ tham gia vào $2/8$ đường thắng.
+\end{itemize}
+Tính chất tô-pô này là cơ sở định lượng trực tiếp để xây dựng hàm lượng giá chiến thuật.
+
+\subsection{Xây dựng cây tìm kiếm và hàm lượng giá đa tiêu chí}
+Tại trạng thái gốc $s$, thuật toán triển khai cây trò chơi luân phiên giữa các nút MAX (lượt của AI, ký hiệu phe $p_{\text{AI}}$) và các nút MIN (lượt của đối thủ $p_{\text{opp}} = 3 - p_{\text{AI}}$) tới độ sâu tối đa $d_{\max}$. Giá trị Minimax $V(s, d)$ tại trạng thái $s$ với độ sâu tìm kiếm còn lại $d$ được xác định đệ quy:
+\begin{equation}
+  V(s, d) =
+  \begin{cases}
+    +1000 + 500 \cdot d & \text{nếu } \text{winner}(s) = p_{\text{AI}} \\
+    -1000 - 500 \cdot d & \text{nếu } \text{winner}(s) = p_{\text{opp}} \\
+    0 & \text{nếu } s \text{ là trạng thái hòa} \\
+    E(s) & \text{nếu } d = 0 \text{ hoặc } \mathcal{A}(s) = \varnothing \\
+    \max_{a \in \mathcal{A}(s)} V\big(\mathcal{T}(s, a), d - 1\big) & \text{nếu } \mathcal{P}(s) = p_{\text{AI}} \\
+    \min_{a \in \mathcal{A}(s)} V\big(\mathcal{T}(s, a), d - 1\big) & \text{nếu } \mathcal{P}(s) = p_{\text{opp}}
+  \end{cases}
+  \label{eq:minimax_depth_reward}
+\end{equation}
+
+Thành phần thưởng/phạt theo độ sâu còn lại $\pm 500 \cdot d$ trong Công thức~\eqref{eq:minimax_depth_reward} đóng vai trò quyết định đến tính sắc bén của AI: ở độ sâu gốc $d_{\max} = 8$, một nước thắng trực tiếp ngay lượt hiện tại ($d = 7$) đạt $+4500$ điểm, cao hơn hẳn nước thắng sau $3$ lượt ($d = 5$, đạt $+3500$ điểm), buộc AI luôn kết liễu ván đấu bằng đường ngắn nhất; ngược lại khi ở thế bị ép thua, AI chọn nhánh có $d$ nhỏ nhất nhằm kéo dài số nước đi tối đa.
+
+Khi chạm ngưỡng cắt độ sâu $d = 0$ tại một trạng thái chưa kết thúc, hàm lượng giá tĩnh $E(s)$ đánh giá thế cờ dựa trên tổng hợp tuyến tính của các đặc trưng hình học và chiến thuật:
+\begin{equation}
+  E(s) = w_{\text{tâm}}\Delta_{\text{tâm}}(s) + w_{\text{góc}}\Delta_{\text{góc}}(s) + E_{\text{cơ động}}(s) + E_{\text{đe dọa}}(s) + E_{\text{gọng kìm}}(s) + w_{\text{quân}}\Delta_{\text{quân}}(s)
+  \label{eq:heuristic_full}
+\end{equation}
+trong đó các thành phần được định nghĩa tường minh và chọn trọng số theo nguyên tắc phân tầng ưu tiên nghiêm ngặt (không thành phần cấp thấp nào được phép lấn át thành phần cấp cao hơn):
+\begin{enumerate}
+  \item \textbf{Kiểm soát vị trí chiến lược ($w_{\text{tâm}} = 30$, $w_{\text{góc}} = 8$):} $\Delta_{\text{tâm}}(s) \in \{-1, 0, +1\}$ nhận $+1$ nếu AI chiếm $B2$, $-1$ nếu đối thủ chiếm $B2$; $\Delta_{\text{góc}}(s) = n_{\text{góc}}(p_{\text{AI}}) - n_{\text{góc}}(p_{\text{opp}})$. Tỷ lệ $30 : 8$ phản ánh ưu thế vượt trội của đỉnh tâm bậc $8$ so với bốn đỉnh góc bậc $3$.
+  \item \textbf{Độ cơ động và phạt khóa quân ($E_{\text{cơ động}}$):} Với mỗi quân trên bàn tại nút $u$, gọi $f(u) = |\{v \in \mathcal{N}(u) : b_v = 0\}|$ là số nút kề đang trống. Mỗi cạnh trống cộng $+5$ điểm cho phe sở hữu quân đó; đặc biệt nếu $f(u) = 0$ (quân bị bao vây hoàn toàn không thể di chuyển), phe sở hữu bị phạt thêm $-12$ điểm. Tiêu chí này giúp AI chủ động dồn ép làm tê liệt quân đối phương trong pha di chuyển.
+  \item \textbf{Đe dọa hai quân thẳng hàng ($E_{\text{đe dọa}}$):} Duyệt qua $8$ đường thắng $\ell \in \mathcal{W}$. Gọi $t_{\text{AI}}$ là số đường có đúng $2$ quân AI và $1$ ô trống; $t_{\text{opp}}$ là số đường có đúng $2$ quân đối thủ và $1$ ô trống:
+  \begin{equation}
+    E_{\text{đe dọa}}(s) = +60 \cdot t_{\text{AI}} - 90 \cdot t_{\text{opp}}
+    \label{eq:threat_asym}
+  \end{equation}
+  Trọng số phòng thủ ($-90$) được thiết kế bất đối xứng lớn hơn trọng số tấn công ($+60$) vì tại các nút lá $d = 0$, việc để sót một đường $2$ quân của đối thủ chưa bị chặn có rủi ro dẫn tới thua ngay ở tầng kế tiếp vượt ngoài tầm nhìn chân trời (\textit{horizon effect}).
+  \item \textbf{Thế gọng kìm kép -- \textit{Fork} ($E_{\text{gọng kìm}}$):} Nếu $t_{\text{AI}} \ge 2$, cộng thêm $+80$ điểm; nếu $t_{\text{opp}} \ge 2$, trừ thêm $-110$ điểm. Khi một phe tạo đồng thời hai đường đe dọa độc lập, đối phương chỉ có thể chặn một đường trong một lượt nên đây là dấu hiệu sớm của thế thắng cưỡng bức.
+  \item \textbf{Chênh lệch quân trong pha triển khai ($w_{\text{quân}} = 4$):} $\Delta_{\text{quân}}(s) = n(p_{\text{AI}}) - n(p_{\text{opp}})$, đóng vai trò phân giải hòa điểm nhỏ ở giai đoạn đặt quân.
+\end{enumerate}
+
+Tổng biên độ dao động của hàm lượng giá tĩnh $E(s)$ luôn nằm gọn trong khoảng $(-450, +450)$, nhỏ hơn bước nhảy $500$ điểm của một tầng kết thúc thắng/thua trong Công thức~\eqref{eq:minimax_depth_reward}. Nhờ ràng buộc bất đẳng thức này, \textbf{không một tổ hợp điểm heuristic nào có thể đánh lừa AI bỏ qua nước thắng thật sự hoặc đi vào nước thua cưỡng bức đã nhìn thấy trong cây tìm kiếm}.
+
+\subsection{Tích hợp cắt tỉa Alpha-Beta, sắp xếp nước đi, bảng băm chuyển vị và cơ chế tra cứu kinh nghiệm đối xứng $D_4$}
+Để giảm thiểu số nút duyệt trên Raspberry Pi, bốn kỹ thuật bổ trợ được kết hợp đồng bộ vào bộ giải:
+\begin{enumerate}
+  \item \textbf{Cắt tỉa Alpha-Beta kết hợp sắp xếp nước đi một bước (\textit{1-Ply Move Ordering}):} Tại mỗi nút trong cây, danh sách nước đi hợp lệ $\mathcal{A}(s)$ được tiền đánh giá bằng cách áp dụng thử một bước $\mathcal{T}(s, a)$ và xếp ưu tiên theo thứ tự: (i) nước thắng trực tiếp ($\text{ưu tiên} = -20000$); (ii) các nước trung gian sắp xếp giảm dần theo giá trị $E(\mathcal{T}(s,a)) + B_{\text{exp}}(s,a)$; (iii) nước dẫn tới đối phương thắng ngay đặt cuối cùng. Nhờ xét nhánh mạnh nhất trước, cửa sổ $[\alpha, \beta]$ thu hẹp rất nhanh ngay từ nhánh con đầu tiên.
+  \item \textbf{Bảng băm chuyển vị (\textit{Transposition Table} -- TT) ba nhãn cận:} Khóa băm là cặp bất biến $k = (B, p)$. Mỗi mục lưu bộ ba $(v_{\text{cache}}, d_{\text{cache}}, \text{flag})$ với $\text{flag} \in \{\text{EXACT}, \text{LOWER}, \text{UPPER}\}$. Khi gặp lại khóa $k$ ở độ sâu yêu cầu $d \le d_{\text{cache}}$: nếu $\text{flag} = \text{EXACT}$ thì trả về ngay $v_{\text{cache}}$; nếu $\text{flag} = \text{LOWER}$ thì cập nhật $\alpha \leftarrow \max(\alpha, v_{\text{cache}})$; nếu $\text{flag} = \text{UPPER}$ thì cập nhật $\beta \leftarrow \min(\beta, v_{\text{cache}})$ và cắt nhánh ngay nếu $\alpha \ge \beta$.
+  \item \textbf{Cơ chế lưu trữ và tra cứu kinh nghiệm lịch sử theo nhóm đối xứng $D_4$ (\texttt{ExperienceMemory}):} Cần nhấn mạnh rõ về mặt bản chất học thuật: đây \textbf{không phải là thuật toán học tăng cường} (\textit{Reinforcement Learning}) huấn luyện mạng nơ-ron hay hàm giá trị Markov, mà là \textbf{cơ chế bảng tra cứu điểm điều chỉnh lịch sử dựa trên lan truyền ngược chuỗi nước thua qua phép biến đổi đối xứng hình học}. Cụ thể, bàn cờ vuông $3 \times 3$ bất biến dưới nhóm nhị diện $D_4$ gồm $8$ phép đẳng cấu (phép đồng nhất, $3$ phép quay $90^\circ, 180^\circ, 270^\circ$ và $4$ phép lật gương ngang, dọc, chéo chính, chéo phụ). Nếu trong một ván đấu thực tế AI bị thua (ví dụ khi chạy ở chế độ độ sâu thấp hoặc rơi vào biến cuộc bất lợi), hệ thống duyệt ngược danh sách các bước đi của AI từ cuối ván về đầu ván với chỉ số bước lùi $k = 0, 1, 2, \dots$:
+  \begin{equation}
+    P_k = -\max\big(35,\ \text{round}(220 \cdot 0{,}72^k)\big), \qquad R^{\text{trap}}_k = \max\big(25,\ \text{round}(135 \cdot 0{,}72^k)\big)
+    \label{eq:exp_memory}
+  \end{equation}
+  Điểm phạt $P_k$ được cộng tích lũy vào nước đi gây thua, đồng thời ô đích mà đối phương vừa chiếm ngay sau đó để tạo bẫy được gán điểm thưởng phòng thủ chủ động $R^{\text{trap}}_k$ và ánh xạ sang toàn bộ $8$ phép biến đổi đối xứng thuộc nhóm $D_4$ (với hệ số $2/3$ cho các biến thể quay/lật). Tổng độ lệch tra cứu $B_{\text{exp}}(s, a)$ được kẹp chặt trong đoạn $[-380, +260]$ để không bao giờ vượt ngưỡng $500$ điểm của nước thắng tất định, đồng thời các trạng thái từng thua được gắn cờ nguy hiểm để tự động nới sâu tầm nhìn thêm $+4\text{ ply}$ (tối đa $d = 10$).
+\end{enumerate}
+
+Lưu đồ thuật toán tổng thể của bộ ra quyết định Minimax đề xuất được trình bày tại Hình~\ref{fig:minimax_flowchart}.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  font=\scriptsize,
+  node distance=0.45cm and 0.8cm,
+  startstop/.style={ellipse, draw=blue!80!black, fill=blue!10, line width=0.8pt, align=center, inner sep=3.5pt},
+  proc/.style={rectangle, draw=blue!75!black, fill=white, rounded corners=2.5pt, line width=0.75pt, align=center, inner sep=4.5pt, text width=5.6cm},
+  dec/.style={diamond, aspect=2.3, draw=orange!85!black, fill=orange!8, line width=0.75pt, align=center, inner sep=2pt},
+  arr/.style={->, >=Stealth, line width=0.8pt, black!85}
+]
+  \node[startstop] (st) {\textbf{Bắt đầu lượt AI:} Nhập $s = (B, p_{\text{AI}}, \phi)$, $d_{\max}=8$};
+  \node[dec, below=0.4cm of st] (danger) {Trạng thái $s$ có cờ\\nguy hiểm lịch sử?};
+  \node[proc, right=0.85cm of danger, text width=3.9cm] (deepen) {Nới rộng độ sâu thích nghi:\\$d_{\text{eff}} = \min(10, d_{\max}+4)$};
+  \node[proc, below=0.45cm of danger] (genroot) {Sinh tập nước đi hợp lệ $\mathcal{A}(s)$, tiền đánh giá 1-ply\\và sắp xếp giảm dần theo $E(\mathcal{T}(s,a)) + B_{\text{exp}}(s,a)$};
+  \node[proc, below=0.42cm of genroot, fill=blue!4] (rec) {\textbf{Gọi đệ quy \texttt{Search}$(s', d, \text{isMax}, \alpha, \beta)$:}\\Kiểm tra thắng/thua ($\pm 1000 \pm 500d$), hòa ($0$), hoặc $d=0 \to E(s')$};
+  \node[dec, below=0.42cm of rec] (tt) {Khóa $(B', p')$ có trong\\Bảng băm TT ($d_{\text{cache}} \ge d$)?};
+  \node[proc, right=0.85cm of tt, text width=3.9cm] (tthit) {Trả về ngay nếu \texttt{EXACT}, hoặc\\thu hẹp $[\alpha,\beta]$ theo \texttt{LOWER/UPPER}};
+  \node[proc, below=0.45cm of tt] (loop) {Sắp xếp nhánh con; duyệt tuần tự từng trạng thái kế tiếp,\\cập nhật $\alpha = \max(\alpha, v)$ hoặc $\beta = \min(\beta, v)$};
+  \node[dec, below=0.42cm of loop] (prune) {Điều kiện $\alpha \ge \beta$?};
+  \node[proc, right=0.85cm of prune, text width=3.9cm, fill=red!6, draw=red!70!black] (cut) {\textbf{Cắt tỉa nhánh Alpha-Beta}\\(Bỏ qua các nhánh con còn lại)};
+  \node[proc, below=0.45cm of prune] (store) {Ghi kết quả $(v, d, \text{flag})$ vào Bảng băm TT;\\Tại gốc: cộng $B_{\text{exp}}(s,a)$ và phân giải đồng điểm};
+  \node[startstop, below=0.4cm of store] (out) {\textbf{Xuất quyết định tối ưu} $a^* = (u_{\text{nguồn}} \to v_{\text{đích}})$};
+
+  \draw[arr] (st) -- (danger);
+  \draw[arr] (danger.east) -- node[above] {Có} (deepen.west);
+  \draw[arr] (danger.south) -- node[left] {Không ($d_{\text{eff}}=d_{\max}$)} (genroot.north);
+  \draw[arr] (deepen.south) |- (genroot.east);
+  \draw[arr] (genroot) -- (rec);
+  \draw[arr] (rec) -- (tt);
+  \draw[arr] (tt.east) -- node[above] {Có} (tthit.west);
+  \draw[arr] (tt.south) -- node[left] {Không} (loop.north);
+  \draw[arr] (tthit.south) |- (store.east);
+  \draw[arr] (loop) -- (prune);
+  \draw[arr] (prune.east) -- node[above] {Đúng} (cut.west);
+  \draw[arr] (prune.south) -- node[left] {Sai (hết nhánh)} (store.north);
+  \draw[arr] (cut.south) |- (store.east);
+  \draw[arr] (store) -- (out);
+\end{tikzpicture}
+\caption{Lưu đồ thuật toán ra quyết định Minimax tích hợp cắt tỉa Alpha-Beta, bảng băm chuyển vị và tra cứu đối xứng $D_4$}
+\label{fig:minimax_flowchart}
+\end{figure}
+
+\subsection{Ví dụ minh họa cụ thể quá trình lượng giá và chọn nước đi}
+Xét tình huống thực tế ở lượt thứ $4$ của giai đoạn đặt quân ($\phi = \text{drop}$), đến lượt AI (Đội 2, $p_{\text{AI}} = 2$): Đội 1 đã chiếm góc $A1$ (nút $0$) và góc $C1$ (nút $2$); Đội 2 đã chiếm tâm $B2$ (nút $4$). Như vậy vector bàn cờ hiện tại là $B = (1, 0, 1, 0, 2, 0, 0, 0, 0)$, đang có $7$ ô trống hợp lệ $\mathcal{A}(s) = \{1, 3, 5, 6, 7, 8\}$.
+\begin{itemize}
+  \item \textbf{Bước 1 (Tiền đánh giá và sắp xếp tại gốc):} Nếu AI đặt vào $B1$ (nút $1$), đường thắng $(0,1,2)$ của Đội 1 bị khóa hoàn toàn ($t_{\text{opp}} = 0$), đồng thời AI giữ tâm $B2$ ($+30$), hàm đánh giá 1-ply cho $E = +42$. Ngược lại, nếu AI đặt vào góc $A3$ (nút $6$), Đội 1 vẫn duy trì đường đe dọa $(0,1,2)$ gồm hai quân tại $A1, C1$ và ô trống $B1$ ($t_{\text{opp}} = 1 \Rightarrow -90$), khiến điểm 1-ply tụt xuống $E = -44$. Do đó, bộ sắp xếp đưa nước đi $\text{drop} \to B1$ (nút $1$) lên vị trí đầu tiên.
+  \item \textbf{Bước 2 (Triển khai cây và cắt tỉa Alpha-Beta):} Khi duyệt nhánh đầu tiên $\text{drop} \to B1$ tới độ sâu $d = 8$, mọi đối sách của Đội 1 (như đặt quân thứ ba vào $B3$ để chặn cột dọc $(1,4,7)$ của AI) đều dẫn tới thế cân bằng chiến thuật trong giai đoạn di chuyển với cận dưới $\alpha = 0$ (hòa lý thuyết). Khi chuyển sang xét nhánh thứ hai $\text{drop} \to A3$ (nút $6$), ngay ở tầng MIN kế tiếp ($d = 7$), bộ sắp xếp của đối thủ xét trước nước Đội 1 đặt vào $B1$ hoàn thành hàng ngang $(A1, B1, C1)$ nhận giá trị $-1000 - 500 \times 6 = -4000$. Vì $\beta = -4000 \le \alpha = 0$, điều kiện cắt tỉa kích hoạt tức thì, bỏ qua toàn bộ $5$ lựa chọn còn lại của tầng MIN ở nhánh này và tương tự cắt ngay tại nhánh đầu tiên cho cả $5$ nhánh gốc còn lại. Kết quả: AI quyết định dứt khoát chọn nước $\text{drop} \to B1$ chỉ sau vài chục nút duyệt, vừa phòng thủ triệt để vừa tạo đe dọa phản công dọc trục $(B1, B2, B3)$.
+\end{itemize}
+
+\section{Đề xuất giải pháp quy hoạch đường đi và điều phối đa robot}
+
+\subsection{Mô hình hóa đồ thị mạng vạch vật lý 15 đỉnh}
+Để đảm bảo không một robot nào được phép đi chéo qua vùng nền trắng không có vạch dẫn, toàn bộ sa bàn được mô hình hóa thành đồ thị vật lý mở rộng $G_{\text{vạch}} = (V_{\text{vạch}}, E_{\text{vạch}})$ gồm $|V_{\text{vạch}}| = 15$ đỉnh:
+\begin{equation}
+  V_{\text{vạch}} = V_{\text{bàn}} \cup V_{\text{chờ}} = \{0, 1, \dots, 8\} \cup \{\text{bay\_1}, \text{bay\_2}, \dots, \text{bay\_6}\}
+  \label{eq:full_line_graph}
+\end{equation}
+và $|E_{\text{vạch}}| = 22$ cạnh vật lý (gồm $16$ cạnh bàn cờ và $6$ cạnh cửa ngõ nối từng ô chờ vào đúng nút biên tương ứng: $\text{bay\_1}\leftrightarrow A1(0)$, $\text{bay\_2}\leftrightarrow A2(3)$, $\text{bay\_3}\leftrightarrow A3(6)$, $\text{bay\_4}\leftrightarrow C1(2)$, $\text{bay\_5}\leftrightarrow C2(5)$, $\text{bay\_6}\leftrightarrow C3(8)$). Hình~\ref{fig:arena_graph_model} minh họa cấu trúc tô-pô và kích thước hình học chính xác của đồ thị này trong hệ tọa độ điều khiển đặt gốc $(0,0)\text{ mm}$ tại tâm nút $A1$, trục $+X$ hướng sang phải ($A1 \to C1$), trục $+Y$ hướng xuống dưới ($A1 \to A3$), góc phương vị $\theta = 0\text{ rad}$ trùng tia $+X$ và chiều quay thuận kim đồng hồ làm $\theta$ tăng.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=0.98, every node/.style={font=\footnotesize}]
+  % Vẽ trục tọa độ tham chiếu
+  \draw[->, >=Stealth, blue!60!black, line width=0.8pt] (-0.5,4.75) -- (1.1,4.75) node[right, font=\scriptsize\bfseries] {$+X\ (\theta = 0)$};
+  \draw[->, >=Stealth, blue!60!black, line width=0.8pt] (-0.5,4.75) -- (-0.5,3.55) node[left, font=\scriptsize\bfseries] {$+Y$};
+
+  % Vẽ 16 cạnh bàn cờ
+  \draw[line width=1.25pt, black!80] (0,0) grid[step=2] (4,4);
+  \draw[line width=1.25pt, black!80] (0,0) -- (4,4);
+  \draw[line width=1.25pt, black!80] (0,4) -- (4,0);
+
+  % Vẽ 6 cạnh nối cửa ngõ bãi đỗ
+  \foreach \y in {0, 2, 4} {
+    \draw[line width=1.25pt, black!80] (-1.35,\y) -- (0,\y);
+    \draw[line width=1.25pt, black!80] (4,\y) -- (5.35,\y);
+  }
+
+  % Vẽ 9 nút bàn cờ (hàng 1 ở trên y=4, hàng 3 ở dưới y=0; cột A=0, B=2, C=4)
+  \foreach \x/\col/\cidx in {0/A/0, 2/B/1, 4/C/2} {
+    \foreach \y/\row/\ridx in {4/1/0, 2/2/1, 0/3/2} {
+      \pgfmathtruncatemacro{\nid}{\ridx*3 + \cidx}
+      \filldraw[fill=white, draw=blue!75!black, line width=1.15pt] (\x,\y) circle (0.34);
+      \node[font=\bfseries\scriptsize] at (\x,\y+0.09) {\col\row};
+      \node[font=\tiny, text=gray!85!black] at (\x,\y-0.14) {(\nid)};
+    }
+  }
+
+  % Vẽ 6 ô chờ hai bên
+  \foreach \y/\id/\coordy in {4/1/0, 2/2/450, 0/3/900} {
+    \draw[draw=cyan!75!black, fill=cyan!10, line width=0.9pt, rounded corners=3pt] (-2.35,\y-0.34) rectangle (-1.05,\y+0.34);
+    \node[font=\scriptsize\bfseries, text=cyan!55!black] at (-1.7,\y+0.08) {bay\_\id};
+    \node[font=\tiny] at (-1.7,\y-0.14) {$(-140;\coordy)$};
+  }
+  \foreach \y/\id/\coordy in {4/4/0, 2/5/450, 0/6/900} {
+    \draw[draw=orange!85!black, fill=orange!10, line width=0.9pt, rounded corners=3pt] (5.05,\y-0.34) rectangle (6.35,\y+0.34);
+    \node[font=\scriptsize\bfseries, text=orange!65!black] at (5.7,\y+0.08) {bay\_\id};
+    \node[font=\tiny] at (5.7,\y-0.14) {$(1040;\coordy)$};
+  }
+
+  % Kích thước chuẩn mm
+  \draw[<->, >=Stealth, gray!85!black] (0,-0.75) -- (2,-0.75) node[midway, below, font=\scriptsize] {$450\text{ mm}$};
+  \draw[<->, >=Stealth, gray!85!black] (2,-0.75) -- (4,-0.75) node[midway, below, font=\scriptsize] {$450\text{ mm}$};
+  \draw[<->, >=Stealth, gray!85!black] (-1.7,-0.75) -- (0,-0.75) node[midway, below, font=\scriptsize] {$140\text{ mm}$};
+  \draw[<->, >=Stealth, gray!85!black] (4,-0.75) -- (5.7,-0.75) node[midway, below, font=\scriptsize] {$140\text{ mm}$};
+  \node[font=\scriptsize\itshape, text=black!75] at (2.0, 2.72) {$636{,}4\text{ mm}$};
+\end{tikzpicture}
+\caption{Mô hình đồ thị mạng vạch vật lý $15$ đỉnh ($9$ nút bàn cờ và $6$ ô chờ) trong hệ tọa độ điều khiển gốc $A1(0;0)$}
+\label{fig:arena_graph_model}
+\end{figure}
+
+\subsection{Thuật toán quy hoạch đường đi có xét vật cản và điều phối nhường đường hợp tác BFS -- LIFO Stack}
+Giả sử tại một lượt đi, bộ điều phối nhận yêu cầu đưa robot chính $R_p$ từ đỉnh xuất phát $u_s \in V_{\text{vạch}}$ tới nút bàn cờ đích đang trống $v_t \in V_{\text{bàn}}$, trong bối cảnh tập đỉnh đang bị $5$ robot còn lại chiếm giữ là $\mathcal{O} = \{\text{pos}(R_i) : i \ne p\}$. Giải thuật điều phối \texttt{plan\_cooperative\_line\_move} được thiết kế gồm hai pha phân cấp rõ rệt (Hình~\ref{fig:coop_planner_flowchart}):
+
+\begin{enumerate}
+  \item \textbf{Pha A -- Tìm đường trực tiếp tránh vật cản tĩnh (BFS / A* trên mạng vạch):} Trước tiên, hệ thống coi toàn bộ tập đỉnh bị chiếm $\mathcal{O}$ là vật cản cứng và tìm đường đi ngắn nhất từ $u_s$ tới $v_t$ trên $G_{\text{vạch}}$ không đi xuyên qua bất kỳ ô chờ trung gian nào của xe khác (sử dụng BFS khi tối ưu số bước rẽ hoặc A* với hàm ước lượng Euclid $h(n) = \|\mathbf{p}(n) - \mathbf{p}(v_t)\|_2$). Nếu tồn tại hành lang hoàn toàn trống $\Gamma = (u_s, w_1, \dots, v_t)$, hệ thống không cần làm xáo trộn các robot khác mà chuyển thẳng $\Gamma$ thành chuỗi waypoint cho $R_p$.
+  \item \textbf{Pha B -- Điều phối nhường đường hợp tác đa bước và hoàn trả theo ngăn xếp LIFO:} Khi Pha A trả về rỗng (ví dụ $R_1$ xuất phát từ $\text{bay\_1}$ chỉ có duy nhất một cạnh cửa ngõ nối vào $A1$, nhưng tại $A1$ đã có robot $R_4$ đứng chiếm chỗ; hoặc toàn bộ các lối dẫn vào nút đích đều bị vây kín), thuật toán kích hoạt quy trình 4 bước:
+  \begin{itemize}
+    \item \textit{Bước B1 -- Chọn hành lang ít vật cản nhất:} Áp dụng thuật toán Dijkstra có trọng số phạt trên $G_{\text{vạch}}$, trong đó bước đi qua đỉnh trống có chi phí $c = 1$ và bước đi qua đỉnh trung gian đang bị chiếm có chi phí phạt $c = 100$:
+    \begin{equation}
+      \Gamma^* = \arg\min_{\Gamma: u_s \leadsto v_t} \sum_{w \in \Gamma \setminus \{u_s, v_t\}} \Big(1 + 99 \cdot \mathbb{I}(w \in \mathcal{O})\Big)
+      \label{eq:min_obstacle_corridor}
+    \end{equation}
+    Công thức~\eqref{eq:min_obstacle_corridor} đảm bảo luôn chọn được hành lang hợp lệ làm xáo trộn \textit{số lượng robot chắn đường ít nhất}, và trong số đó chọn hành lang có số chặng ngắn nhất.
+    \item \textit{Bước B2 -- Trượt dây chuyền giải phóng hành lang bằng BFS:} Với mỗi đỉnh bị chắn $b \in \Gamma^* \cap \mathcal{O}$, hệ thống chạy BFS tìm chuỗi trượt thoát ngắn nhất $\mathcal{C} = [b_0, b_1, \dots, b_m]$ sao cho $b_0 = b$ và điểm cuối $b_m$ là một \textit{nút đệm đang trống nằm ngoài hành lang} ($b_m \notin \mathcal{O} \cup \Gamma^*$, ưu tiên nút bàn cờ trống trước, ô chờ trống kế cận sau). Nếu trên đường trượt $\mathcal{C}$ có nhiều robot đứng nối tiếp nhau, thuật toán dịch chuyển từng robot một theo chiều ngược từ đầu trống $b_m$ lùi về $b_0$ (mỗi bước là một cạnh vạch đơn lẻ vào đúng nút vừa trống ngay trước mặt), ghi nhận vào danh sách \texttt{PreYieldSteps} và đẩy bản ghi $(R_{\text{nhường}}, u_{\text{gốc}}, v_{\text{tạm}})$ vào ngăn xếp hoàn trả $\mathcal{S}_{\text{LIFO}}$.
+    \item \textit{Bước B3 -- Di chuyển robot chính:} Khi toàn bộ các nút trung gian trên $\Gamma^*$ đã sạch bóng vật cản ($\Gamma^* \setminus \{u_s\} \cap \mathcal{O}_{\text{mới}} = \varnothing$), robot chính $R_p$ thực thi hành trình dọc theo $\Gamma^*$ tới $v_t$.
+    \item \textit{Bước B4 -- Hoàn trả nguyên trạng theo thứ tự LIFO:} Lấy lần lượt từng bản ghi từ đỉnh ngăn xếp $\mathcal{S}_{\text{LIFO}}$ theo quy tắc \textit{vào sau -- ra trước} (\textit{Last-In, First-Out}) để điều khiển các robot đang tham gia ván cờ quay trở về đúng nút bàn cờ ban đầu $u_{\text{gốc}}$ của chúng (\texttt{PostRestoreSteps}). Việc đảo ngược thứ tự bằng ngăn xếp LIFO là điều kiện toán học bắt buộc để các robot trượt dây chuyền không tự khóa đường về của nhau.
+  \end{itemize}
+\end{enumerate}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  font=\scriptsize,
+  proc/.style={rectangle, draw=teal!80!black, fill=white, rounded corners=2.5pt, line width=0.75pt, align=center, inner sep=4.5pt, text width=5.5cm},
+  dec/.style={diamond, aspect=2.35, draw=orange!85!black, fill=orange!8, line width=0.75pt, align=center, inner sep=2pt},
+  st/.style={ellipse, draw=blue!80!black, fill=blue!8, line width=0.8pt, align=center, inner sep=3.5pt},
+  arr/.style={->, >=Stealth, line width=0.8pt, black!85}
+]
+  \node[st] (in) {\textbf{Nhận nhiệm vụ:} Đưa robot $R_p$ từ $u_s \to v_t$, tập đỉnh bị chiếm $\mathcal{O}$};
+  \node[proc, below=0.4cm of in] (bfs1) {Chạy BFS/A* tìm đường trên $G_{\text{vạch}}$ né toàn bộ tập $\mathcal{O}$};
+  \node[dec, below=0.4cm of bfs1] (found) {Tìm thấy đường\\trống hoàn toàn?};
+  \node[proc, right=0.8cm of found, text width=4.0cm, fill=green!6, draw=green!60!black] (direct) {Sinh trực tiếp chuỗi waypoint cho $R_p$ ($\text{PreYield}=\varnothing$, $\text{Restore}=\varnothing$)};
+  \node[proc, below=0.45cm of found] (dijk) {Tìm hành lang ít vật cản nhất $\Gamma^*$ bằng Dijkstra phạt ($c_{\text{trống}}=1, c_{\text{chắn}}=100$)};
+  \node[dec, below=0.4cm of dijk] (blk) {Còn robot $R_b$ chắn\\trên $\Gamma^* \setminus \{u_s\}$?};
+  \node[proc, below=0.45cm of blk] (esc) {Tìm chuỗi trượt BFS ngắn nhất từ nút chắn ra nút đệm trống $b_m \notin \Gamma^*$;\\Trượt từng cạnh từ đầu trống lùi về, ghi \texttt{PreYield} \& \textbf{Push} $(R_b, u_{\text{gốc}}, v_{\text{tạm}})$ vào $\mathcal{S}_{\text{LIFO}}$};
+  \node[proc, right=0.8cm of blk, text width=4.0cm, fill=blue!5] (prim) {Hành lang $\Gamma^*$ đã thông:\\Sinh quỹ đạo cho robot chính $R_p: u_s \to v_t$};
+  \node[proc, below=0.45cm of prim, text width=4.0cm, fill=orange!6] (pop) {\textbf{Pop} ngược ngăn xếp $\mathcal{S}_{\text{LIFO}}$:\\Sinh các bước \texttt{PostRestore} đưa mọi $R_b$ về lại $u_{\text{gốc}}$};
+  \node[st, below=0.45cm of esc, xshift=2.8cm] (done) {\textbf{Xuất lịch trình tuần tự khép kín:} $\texttt{PreYield} \to \texttt{PrimaryPath} \to \texttt{PostRestore}$};
+
+  \draw[arr] (in) -- (bfs1);
+  \draw[arr] (bfs1) -- (found);
+  \draw[arr] (found.east) -- node[above] {Có} (direct.west);
+  \draw[arr] (found.south) -- node[left] {Không (nghẽn)} (dijk.north);
+  \draw[arr] (dijk) -- (blk);
+  \draw[arr] (blk.south) -- node[left] {Còn} (esc.north);
+  \draw[arr] (esc.west) -- ++(-0.45,0) |- (blk.west);
+  \draw[arr] (blk.east) -- node[above] {Hết} (prim.west);
+  \draw[arr] (prim) -- (pop);
+  \draw[arr] (pop.south) |- (done.east);
+  \draw[arr] (direct.east) -- ++(0.35,0) |- (done.east);
+\end{tikzpicture}
+\caption{Lưu đồ thuật toán quy hoạch lộ trình và điều phối nhường đường hợp tác đa robot BFS -- LIFO Stack}
+\label{fig:coop_planner_flowchart}
+\end{figure}
+
+\subsection{Ví dụ minh họa điều phối nhường đường dây chuyền}
+Xét kịch bản thực tế mật độ cao: Robot $R_1$ cần triển khai từ $\text{bay\_1}$ vào tâm $B2$ (nút $4$), nhưng cửa ngõ $A1$ (nút $0$) đang bị $R_4$ chiếm, nút kề $B1$ (nút $1$) đang bị $R_2$ chiếm và nút kề $A2$ (nút $3$) cũng đang bị $R_5$ chiếm. Khi đó cả ba lối thoát trực tiếp từ $A1$ vào bàn cờ chỉ còn đường chéo $A1 \to B2$ (nằm trùng hành lang của $R_1$). Thuật toán thực thi chính xác như sau:
+\begin{enumerate}
+  \item Công thức~\eqref{eq:min_obstacle_corridor} chọn hành lang ngắn nhất chỉ có 1 nút chắn là $\Gamma^* = (\text{bay\_1} \to A1 \to B2)$.
+  \item Để giải phóng $R_4$ tại $A1$ ra ngoài $\Gamma^*$, BFS phát hiện chuỗi trượt 2 bước qua nút $B1$ ra nút trống $C1$ (nút $2$): $\mathcal{C} = [A1(0) \to B1(1) \to C1(2)]$. Duyệt lùi từ đầu trống: trước hết điều $R_2$ trượt $B1 \to C1$ (đẩy $(R_2, B1, C1)$ vào $\mathcal{S}_{\text{LIFO}}$); ngay khi $B1$ trống, điều $R_4$ trượt $A1 \to B1$ (đẩy $(R_4, A1, B1)$ vào $\mathcal{S}_{\text{LIFO}}$).
+  \item Hành lang $(\text{bay\_1} \to A1 \to B2)$ hoàn toàn thông thoáng; robot chính $R_1$ di chuyển $\text{bay\_1} \to A1 \to B2$ ($140 + 636{,}4 = 776{,}4\text{ mm}$).
+  \item Rút ngược ngăn xếp $\mathcal{S}_{\text{LIFO}}$: $R_4$ (vào sau) được phục hồi trước $B1 \to A1$; khi $B1$ vừa trả trống, $R_2$ (vào trước) phục hồi sau $C1 \to B1$. Kết thúc lượt đi, $R_1$ đã yên vị tại $B2$, còn $R_4, R_2, R_5$ đứng đúng vị trí logic ban đầu mà không xảy ra bất kỳ xung đột nào.
+\end{enumerate}
+
+\section{Thiết kế hệ thống nhận thức và định vị robot}
+
+\subsection{Bố trí camera độ cao $1400\text{ mm}$, nhận diện thẻ ArUco và nắn phẳng đẳng hướng}
+Hệ thống thị giác sử dụng camera treo phía trên sa bàn ở độ cao cố định $H_{\text{cam}} = 1400\text{ mm}$ ($140\text{ cm}$), hướng xuống vùng hoạt động. Bộ thẻ mốc chuẩn sử dụng từ điển \texttt{DICT\_5X5\_100} \cite{garrido2014aruco} gồm hai nhóm: (i) $4$ thẻ mốc cố định dán phẳng trên mặt bạt ($Z = 0$) tại $4$ góc bao quanh sa bàn mang mã \texttt{ID 90} (trên-trái), \texttt{ID 91} (trên-phải), \texttt{ID 92} (dưới-phải), \texttt{ID 93} (dưới-trái) tạo thành hình chữ nhật chuẩn $W_{\text{thực}} \times H_{\text{thực}} = 1362 \times 1022\text{ mm}$; và (ii) $6$ thẻ định danh mang mã \texttt{ID 1} đến \texttt{ID 6} gắn cố định trên mặt nóc phẳng của $6$ xe ở độ cao $h_{\text{tag}} = 60\text{ mm}$ so với mặt sàn, trục mũi tên cạnh trên thẻ trùng khít với hướng tiến của đầu xe.
+
+Để khắc phục hiện tượng lóa sáng cục bộ trên mặt bạt in và méo phối cảnh ở các góc xa, luồng ảnh đầu vào được tiền xử lý cân bằng tương phản thích nghi CLAHE và đưa qua bộ phát hiện ArUco có dải cửa sổ ngưỡng thích nghi rộng ($3 \dots 35\text{ px}$), tinh chỉnh tọa độ đỉnh dưới mức điểm ảnh (\texttt{CORNER\_REFINE\_SUBPIX}) và lấy trung vị trên $8$ khung hình mẫu độc lập cho từng góc khi hiệu chuẩn.
+
+Một điểm cải tiến kỹ thuật quan trọng trong thiết kế nắn phẳng ảnh trực quan (\texttt{/warped}) là \textbf{bảo toàn tỷ lệ đẳng hướng cho sa bàn chữ nhật}. Do sa bàn thực có tỷ lệ cạnh $1362 / 1022 \approx 1{,}3327$ (chứa cả hai dãy bãi đỗ hai bên), nếu ánh xạ Homography vào khung ảnh vuông $800 \times 800\text{ px}$ thì trục ngang bị nén làm các ô bàn cờ $450 \times 450\text{ mm}$ bị biến dạng dãn dọc. Hệ thống thiết kế khung ảnh nắn phẳng có lề $p = 40\text{ px}$, chiều cao $H_{\text{warp}} = 800\text{ px}$ (vùng trong $720\text{ px}$ ứng với $1022\text{ mm}$, mật độ $0{,}7045\text{ px/mm}$) và chiều rộng tự động tính đẳng hướng:
+\begin{equation}
+  W_{\text{inner}} = \text{round}\!\left(720 \times \frac{1362}{1022}\right) = 960\text{ px} \implies W_{\text{warp}} = 960 + 2 \times 40 = 1040\text{ px}
+  \label{eq:isotropic_warp}
+\end{equation}
+Nhờ khung chuẩn $1040 \times 800\text{ px}$, mọi ô lưới $450 \times 450\text{ mm}$ đều hiển thị thành hình vuông chuẩn $317 \times 317\text{ px}$ trên giao diện giám sát.
+
+\subsection{Mô hình định vị chiếu phẳng 3D bù thị sai độ cao thẻ xe}
+Trong hệ tọa độ Đề-các ba chiều của bàn cờ (gốc $A1 = (0, 0, 0)\text{ mm}$, trục $+X$ sang phải, $+Y$ xuống dưới, $+Z$ hướng thẳng đứng xuống mặt sàn), bốn mốc góc mặt sàn có tọa độ thực lần lượt là $G_{90}(-230, -50, 0)$, $G_{91}(1132, -50, 0)$, $G_{92}(1132, 972, 0)$ và $G_{93}(-230, 972, 0)$. Tâm quang học của camera đặt tại $\mathbf{C}_{\text{cam}} = (X_{\text{nadir}}, Y_{\text{nadir}}, -H_{\text{cam}})$ với $H_{\text{cam}} = 1400\text{ mm}$.
+
+Khi camera thu nhận tâm thẻ ArUco trên nóc robot tại điểm ảnh $\mathbf{u} = (u, v)^T$, phép biến đổi Homography mặt sàn $\mathbf{H}_{\text{floor}}$ (suy từ 4 mốc góc $G_{90..93}$) hoặc tia chiếu ngược qua ma trận nội tham số ống kính $(\mathbf{K}, \mathbf{d})$ (từ quy trình hiệu chuẩn 8 ảnh bàn cờ caro \texttt{calibrate\_camera.py} kết hợp giải tư thế \texttt{solvePnP}) sẽ cắt mặt phẳng sàn $Z = 0$ tại \textit{tọa độ biểu kiến} $\mathbf{p}_{\text{nhìn}} = (X_{\text{nhìn}}, Y_{\text{nhìn}})^T$. Do thẻ thực tế nằm trên mặt phẳng nóc xe $Z = -h_{\text{tag}} = -60\text{ mm}$, tia nhìn xuyên qua tâm thẻ xuống mặt sàn bị đẩy lệch ra xa chân đường vuông góc $\mathbf{p}_{\text{nadir}} = (X_{\text{nadir}}, Y_{\text{nadir}})^T$ một đoạn thị sai hướng tâm $\Delta \mathbf{r}$ (Hình~\ref{fig:parallax_3d_geom}).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=0.95, font=\footnotesize]
+  % Mặt sàn Z = 0
+  \draw[line width=1.2pt, black!80] (-1.0,0) -- (8.8,0) node[right] {Mặt sàn sa bàn ($Z = 0$)};
+  % Mặt phẳng nóc xe Z = -h_tag
+  \draw[dashed, line width=0.8pt, teal!75!black] (1.8,1.15) -- (8.2,1.15) node[right, font=\scriptsize] {Mặt phẳng thẻ xe ($Z = -h_{\text{tag}} = -60\text{ mm}$)};
+
+  % Camera ở trên cao
+  \coordinate (C) at (1.4, 4.3);
+  \coordinate (N) at (1.4, 0.0);
+  \coordinate (Ptrue) at (5.4, 0.0);
+  \coordinate (Ptag) at (5.4, 1.15);
+  % Giao điểm tia C -> Ptag với mặt sàn y=0:
+  % y_C = 4.3, y_tag = 1.15 => t = 4.3 / (4.3 - 1.15) = 4.3 / 3.15 = 1.36508
+  % x_app = 1.4 + 4.0 * 1.36508 = 6.86
+  \coordinate (Papp) at (6.86, 0.0);
+
+  % Đường vuông góc Nadir
+  \draw[dashed, blue!75!black, line width=0.9pt] (C) -- (N);
+  \filldraw[blue!80!black] (C) circle (2.4pt) node[above, font=\bfseries] {Tâm quang học Camera $\mathbf{C}_{\text{cam}}(X_{\text{nadir}}, Y_{\text{nadir}}, -H_{\text{cam}})$};
+  \filldraw[blue!80!black] (N) circle (1.8pt) node[below] {$\mathbf{p}_{\text{nadir}}$};
+
+  % Thân xe robot
+  \draw[fill=orange!18, draw=orange!80!black, line width=0.9pt, rounded corners=2pt] (4.75, 0.14) rectangle (6.05, 1.15);
+  \draw[fill=black!80] (4.92, 0.14) circle (0.14);
+  \draw[fill=black!80] (5.88, 0.14) circle (0.14);
+  \draw[line width=2.2pt, purple!80!black] (5.05, 1.15) -- (5.75, 1.15);
+  \node[above right, font=\scriptsize\bfseries, text=purple!85!black] at (5.42, 1.16) {Thẻ ArUco};
+
+  % Đường thẳng đứng tâm xe thật
+  \draw[dotted, line width=0.9pt, black!75] (Ptag) -- (Ptrue);
+  \filldraw[green!60!black] (Ptrue) circle (2.1pt) node[below, text=green!50!black, font=\bfseries] {$\mathbf{p}_{\text{thật}}$};
+
+  % Tia nhìn xuyên qua thẻ xuống sàn
+  \draw[->, >=Stealth, red!75!black, line width=1.0pt] (C) -- (Papp);
+  \filldraw[red!75!black] (Papp) circle (2.1pt) node[below, text=red!75!black, font=\bfseries] {$\mathbf{p}_{\text{nhìn}}$};
+
+  % Kích thước H_cam, h_tag, Delta r
+  \draw[<->, >=Stealth, black!70] (0.35, 0.0) -- (0.35, 4.3) node[midway, left] {$H_{\text{cam}} = 1400\text{ mm}$};
+  \draw[<->, >=Stealth, teal!80!black] (4.35, 0.0) -- (4.35, 1.15) node[midway, left, font=\scriptsize] {$h_{\text{tag}}$};
+  \draw[<->, >=Stealth, red!75!black, line width=0.85pt] (5.4, -0.62) -- (6.86, -0.62) node[midway, below, font=\scriptsize\bfseries] {Sai số thị sai $\Delta r$};
+\end{tikzpicture}
+\caption{Mô hình hình học tia chiếu 3D và sai số thị sai hướng tâm $\Delta r$ do độ cao thẻ ArUco trên nóc robot}
+\label{fig:parallax_3d_geom}
+\end{figure}
+
+Giao điểm chính xác của tia nhìn 3D với mặt phẳng nóc xe $Z = -h_{\text{tag}}$ (hoặc tương đương theo định lý Thales trên mặt phẳng chiếu thẳng đứng) cho công thức khôi phục tọa độ tâm bánh xe thật trên mặt sàn:
+\begin{equation}
+  \mathbf{p}_{\text{thật}} = \mathbf{p}_{\text{nadir}} + \left(\mathbf{p}_{\text{nhìn}} - \mathbf{p}_{\text{nadir}}\right)\left(1 - \frac{h_{\text{tag}}}{H_{\text{cam}}}\right), \qquad \Delta r = \|\mathbf{p}_{\text{nhìn}} - \mathbf{p}_{\text{nadir}}\|_2 \cdot \frac{h_{\text{tag}}}{H_{\text{cam}} - h_{\text{tag}}}
+  \label{eq:3d_planar_projection}
+\end{equation}
+Với $H_{\text{cam}} = 1400\text{ mm}$ và $h_{\text{tag}} = 60\text{ mm}$, nếu một robot đứng cách chân máy ảnh $900\text{ mm}$ về phía biên bàn cờ, sai số thị sai chưa bù lên tới $\Delta r \approx 900 \times 60 / 1340 \approx 40{,}3\text{ mm}$ (cộng hưởng với sai lệch Homography ở mép ảnh có thể vượt $70\text{ mm}$), đủ làm xe trượt khỏi ngưỡng xác minh nút. Việc chiếu đúng lên mặt phẳng $Z = -60\text{ mm}$ theo Công thức~\eqref{eq:3d_planar_projection} triệt tiêu trực tiếp thành phần sai số hình học này.
+
+Góc hướng $\theta_{\text{cam}}$ của robot được trích xuất từ vector nối tâm thẻ $\mathbf{c}_{\text{tag}}$ tới trung điểm cạnh trên $\mathbf{m}_{\text{top}}$ sau khi chiếu phẳng 3D: $\theta_{\text{cam}} = \text{atan2}(Y_{\text{top}} - Y_{\text{c}}, X_{\text{top}} - X_{\text{c}}) \in (-\pi, \pi]$. Để chống rung nhiễu điểm ảnh và hiện tượng chập chờn mất thẻ trong $1\text{--}2$ khung hình khi xe đi qua vùng bóng đèn, hệ thống áp dụng bộ lọc trung bình trượt hàm mũ EMA hệ số $\alpha_{\text{EMA}} = 0{,}60$ (trên cả tọa độ phẳng và vector đơn vị $(\cos\theta, \sin\theta)$ để tránh bước nhảy tại $\pm\pi$) kết hợp bộ nhớ giữ dấu ngắn hạn \texttt{HOLD\_TTL\_S} $= 1{,}5\text{ s}$. Đặc biệt, hệ thống tích hợp \textbf{cơ chế khóa an toàn tự động} (\texttt{control\_calibrated}): nếu phát hiện độ phân giải khung ảnh thay đổi hoặc vị trí 4 thẻ góc $G_{90..93}$ dịch chuyển vượt ngưỡng so với hồ sơ hiệu chuẩn đã lưu, hệ thống tự động hạ cờ \texttt{control\_calibrated = false} để ngăn dùng tọa độ sai lệch cho điều khiển vòng kín cho đến khi hiệu chuẩn lại.

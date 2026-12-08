@@ -37,7 +37,7 @@
 #include "comms.h"
 #include "PID.h"
 
-enum NavState { NAV_IDLE, NAV_TURN, NAV_DRIVE, NAV_FINAL_TURN };
+enum NavState { NAV_IDLE, NAV_TURN, NAV_LINE_SEEK, NAV_DRIVE, NAV_FINAL_TURN };
 
 static float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
@@ -72,6 +72,30 @@ static uint32_t s_turnBrakeUntil = 0;            // moc thoi gian ket thuc xung 
 static float    s_legTargetMm = 0.0f;            // quang duong muc tieu (450 mm hoac 636.4 mm)
 static int32_t  s_legStartTickA = 0, s_legStartTickB = 0;
 static const char *s_driveStopReason = "STOP_BY_ENCODER";
+
+// ---- Trang thai kiem tra bitmask TCRT5000L theo loai nut & nhich tim vach (NAV_LINE_SEEK) ----
+static BoardNodeKind s_turnNodeKind = NODE_KIND_UNKNOWN;
+static NavState      s_seekReturnPhase = NAV_DRIVE;
+static float         s_seekOriginHeading = 0.0f;
+static float         s_seekTargetHeading = 0.0f;
+static float         s_seekDir = 1.0f;
+static uint32_t      s_seekStartMs = 0;
+
+static const char *node_kind_str(BoardNodeKind k) {
+    switch (k) {
+        case NODE_KIND_BAY:    return "NODE_BAY";
+        case NODE_KIND_EDGE:   return "NODE_EDGE";
+        case NODE_KIND_CORNER: return "NODE_CORNER";
+        case NODE_KIND_CENTER: return "NODE_CENTER";
+        default:               return "NODE_UNKNOWN";
+    }
+}
+
+static uint8_t refresh_current_line_state(BoardNodeKind kind, float refHeadingRad, bool *verifiedOut) {
+    const uint8_t st = pid_build_line_state_byte(kind, refHeadingRad, verifiedOut);
+    comms_set_line_state(st);
+    return st;
+}
 
 static float nav_leg_traveled_mm(void) {
     int32_t ta = 0, tb = 0;
@@ -132,6 +156,13 @@ static void finish_waypoint(void) {
     s_settling = false;
     const bool last = (s_wpIndex + 1 >= s_wpCount);
     const uint8_t status = last ? ROBOT_STATUS_ARRIVED : ROBOT_STATUS_REACHED;
+    // Cap nhat bitmask 5 mat TCRT5000L va co line_verified tai diem dung truoc khi gui ACK ve Coordinator
+    const BoardNodeKind stopKind = pid_classify_board_node(g_pose.x_mm, g_pose.y_mm);
+    bool lineOk = false;
+    const uint8_t lineByte = refresh_current_line_state(stopKind, get_robot_heading_rad(), &lineOk);
+    char bitsStr[6];
+    pid_format_line_bits(lineByte & LINE_STATE_BITS_MASK, bitsStr);
+
     s_haveLastAck = true;
     s_lastAckMove = s_moveId;
     s_lastAckWp = s_wpIndex;
@@ -139,8 +170,10 @@ static void finish_waypoint(void) {
     s_lastAckStatus = status;
     if (last) s_piControlActive = false;
     comms_send_status(status, s_moveId, s_wpIndex, drive_gyro_ok() ? 0 : 5);
-    Serial.printf("[NAV] %s wp=%u/%u pose=(%.0f,%.0f,%.1fdeg)\n", last ? "ARRIVED" : "REACHED",
-                  s_wpIndex + 1, s_wpCount, g_pose.x_mm, g_pose.y_mm, g_pose.theta * 57.2958f);
+    Serial.printf("[NAV] %s wp=%u/%u pose=(%.0f,%.0f,%.1fdeg) node=%s line_bits=%s verified=%d\n",
+                  last ? "ARRIVED" : "REACHED",
+                  s_wpIndex + 1, s_wpCount, g_pose.x_mm, g_pose.y_mm, g_pose.theta * 57.2958f,
+                  node_kind_str(stopKind), bitsStr, lineOk ? 1 : 0);
 }
 
 static void fail(uint8_t code) {
@@ -173,6 +206,9 @@ static void start_phase(NavState st) {
     s_turnBrakeUntil = 0;
     drive_probe_reset();
 
+    if (st == NAV_TURN || st == NAV_FINAL_TURN) {
+        s_turnNodeKind = pid_classify_board_node(g_pose.x_mm, g_pose.y_mm);
+    }
     if (st == NAV_DRIVE) {
         s_legTargetMm = hypotf(s_goalX - g_pose.x_mm, s_goalY - g_pose.y_mm);
         drive_encoder_get_ticks(&s_legStartTickA, &s_legStartTickB);
@@ -379,10 +415,36 @@ static void run_nav(void) {
             }
             nav_drive_stop();
             if (nowTurnMs < s_settleUntil) return;
-            Serial.printf("[DIAG] %s DONE: before=%.1fdeg after=%.1fdeg tgt=%.1fdeg err=%.1fdeg\n",
+
+            bool lineVerified = false;
+            const uint8_t lineByte = refresh_current_line_state(s_turnNodeKind, targetHeading, &lineVerified);
+            const uint8_t bits5 = (uint8_t)(lineByte & LINE_STATE_BITS_MASK);
+            char bitsStr[6];
+            pid_format_line_bits(bits5, bitsStr);
+            Serial.printf("[DIAG] %s DONE: before=%.1fdeg after=%.1fdeg tgt=%.1fdeg err=%.1fdeg node=%s bits=%s verified=%d\n",
                           s_nav == NAV_FINAL_TURN ? "NAV_FINAL_TURN" : "NAV_TURN",
                           s_turnEntryHeading * 57.2958f, curHeading * 57.2958f,
-                          targetHeading * 57.2958f, err * 57.2958f);
+                          targetHeading * 57.2958f, err * 57.2958f,
+                          node_kind_str(s_turnNodeKind), bitsStr, lineVerified ? 1 : 0);
+
+            // Neu o NODE_EDGE hoac NODE_CORNER ma doc ra 11111 (toan trang: dau xe chia ra ngoai ban co)
+            // hoac lech han nhanh o nut bien/goc -> kich hoat LINE_SEEK nhich nguoc lai toi da 0.22 rad (~12.6 do)
+            if (!lineVerified &&
+                (s_turnNodeKind == NODE_KIND_EDGE || s_turnNodeKind == NODE_KIND_CORNER) &&
+                bits5 == LINE_STATE_DEFAULT_WHITE) {
+                s_seekReturnPhase = (s_nav == NAV_FINAL_TURN) ? NAV_IDLE : NAV_DRIVE;
+                s_seekOriginHeading = curHeading;
+                s_seekTargetHeading = targetHeading;
+                // Quay nguoc chieu vua quay de keo mui xe tro lai vach den trong ban co
+                s_seekDir = (s_lastTurnDir != 0.0f) ? -s_lastTurnDir : (err >= 0.0f ? 1.0f : -1.0f);
+                s_seekStartMs = nowTurnMs;
+                s_settling = false;
+                s_nav = NAV_LINE_SEEK;
+                Serial.printf("[LINE_SEEK] Phat hien 11111 tai %s -> nhich tim vach dir=%+.0f gioi han %.1f deg\n",
+                              node_kind_str(s_turnNodeKind), s_seekDir, LINE_SEEK_MAX_RAD * 57.2958f);
+                return;
+            }
+
             if (s_nav == NAV_FINAL_TURN) finish_waypoint();
             else start_phase(NAV_DRIVE);
             return;
@@ -454,6 +516,39 @@ static void run_nav(void) {
         return;
     }
 
+    if (s_nav == NAV_LINE_SEEK) {
+        const uint32_t nowSeekMs = millis();
+        if (s_settling) {
+            nav_drive_stop();
+            if (nowSeekMs < s_settleUntil) return;
+            bool seekOk = false;
+            const uint8_t st = refresh_current_line_state(s_turnNodeKind, s_seekTargetHeading, &seekOk);
+            char bitsStr[6];
+            pid_format_line_bits(st & LINE_STATE_BITS_MASK, bitsStr);
+            Serial.printf("[LINE_SEEK] KET THUC: heading=%.1fdeg bits=%s verified=%d\n",
+                          curHeading * 57.2958f, bitsStr, seekOk ? 1 : 0);
+            if (s_seekReturnPhase == NAV_IDLE) finish_waypoint();
+            else start_phase(NAV_DRIVE);
+            return;
+        }
+
+        bool cOk = false;
+        const uint8_t bits5 = pid_line_read_bits(&cOk);
+        const uint8_t core3 = (uint8_t)((bits5 >> 1) & 0x07U);
+        const bool caughtCoreBlack = (core3 != 0x07U) &&
+                                     pid_verify_node_line_bits(s_turnNodeKind, s_seekTargetHeading, bits5);
+        const float sweptRad = fabsf(wrap_angle_rad(curHeading - s_seekOriginHeading));
+        if (caughtCoreBlack || sweptRad >= LINE_SEEK_MAX_RAD || (nowSeekMs - s_seekStartMs >= LINE_SEEK_TIMEOUT_MS)) {
+            nav_drive_stop();
+            s_settling = true;
+            s_settleUntil = nowSeekMs + LINE_VERIFY_SETTLE_MS;
+            return;
+        }
+        nav_drive_set(s_seekDir * s_turnSign * (float)LINE_SEEK_PWM,
+                      -s_seekDir * s_turnSign * (float)LINE_SEEK_PWM);
+        return;
+    }
+
     const float legTraveledMm = nav_leg_traveled_mm();
     // 1. Chan cung an toan chong lao khoi ban co khi Encoder vuot qua leg_target_mm + 30 mm
     if (s_legTargetMm > 1.0f && legTraveledMm >= s_legTargetMm + DRIVE_OVERSHOOT_GUARD_MM) {
@@ -500,9 +595,9 @@ static void run_nav(void) {
     }
     s_settling = false;
 
-    float base = (float)s_speed;
+    float base = fminf((float)s_speed, (float)MAX_DRIVE_PWM);
     if (dist < SLOW_ZONE_MM) base = fmaxf((float)MIN_DRIVE_PWM, base * dist / SLOW_ZONE_MM);
-    base = clampf(base, MIN_DRIVE_PWM, PWM_MAX);
+    base = clampf(base, MIN_DRIVE_PWM, MAX_DRIVE_PWM);
 
     float steer;
     float lineErr;
@@ -576,12 +671,22 @@ void loop() {
     // Telemetry dinh ky 150ms (best-effort, khong retry) trong suot qua trinh chay NAV_TURN / NAV_DRIVE / NAV_FINAL_TURN
     if (s_nav != NAV_IDLE && (nowLoop - s_lastMovingTelemetry >= MOVING_TELEMETRY_MS)) {
         s_lastMovingTelemetry = nowLoop;
+        bool cOk = false;
+        const uint8_t liveBits = pid_line_read_bits(&cOk);
+        const BoardNodeKind liveKind = pid_classify_board_node(g_pose.x_mm, g_pose.y_mm);
+        const bool liveVer = pid_verify_node_line_bits(liveKind, get_robot_heading_rad(), liveBits);
+        comms_set_line_state((uint8_t)((liveBits & LINE_STATE_BITS_MASK) |
+                                       (cOk ? LINE_STATE_CONTRAST_OK : 0U) |
+                                       (liveVer ? LINE_STATE_VERIFIED : 0U)));
         comms_send_moving_best_effort(s_moveId, s_wpIndex, drive_gyro_ok() ? 0 : 5);
     }
 
     if (nowLoop - s_lastHeartbeat > HEARTBEAT_MS) {
         s_lastHeartbeat = nowLoop;
         if (s_nav == NAV_IDLE) {
+            bool idleOk = false;
+            refresh_current_line_state(pid_classify_board_node(g_pose.x_mm, g_pose.y_mm),
+                                       get_robot_heading_rad(), &idleOk);
             comms_send_status(ROBOT_STATUS_IDLE, s_moveId, s_wpIndex, drive_gyro_ok() ? 0 : 5);
         }
     }

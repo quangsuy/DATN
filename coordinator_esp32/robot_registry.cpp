@@ -15,6 +15,7 @@ void robot_registry_init(void) {
         g_robots[i].last_move_id    = 0;
         g_robots[i].last_wp_index   = 0;
         g_robots[i].last_error_code = 0;
+        g_robots[i].line_state      = LINE_STATE_DEFAULT_WHITE;
         g_robots[i].x_mm            = 0.0f;
         g_robots[i].y_mm            = 0.0f;
         g_robots[i].yaw_rad         = 0.0f;
@@ -38,6 +39,7 @@ void robot_registry_update(const RobotStatusPacket *pkt) {
     r->last_move_id    = pkt->move_id;
     r->last_wp_index   = pkt->wp_index;
     r->last_error_code = pkt->error_code;
+    r->line_state      = pkt->line_state;
     r->x_mm            = pkt->x_mm;
     r->y_mm            = pkt->y_mm;
     r->yaw_rad         = pkt->yaw_rad;

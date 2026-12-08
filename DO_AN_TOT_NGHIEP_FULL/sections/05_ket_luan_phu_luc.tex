@@ -1,0 +1,172 @@
+% =============================================================================
+% KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN - TÀI LIỆU THAM KHẢO - PHỤ LỤC
+% =============================================================================
+\clearpage
+\markboth{Kết luận và Hướng phát triển}{}
+\chapter*{KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN}
+\addcontentsline{toc}{chapter}{KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN}
+
+\section*{1. Kết quả đạt được}
+Đối chiếu trực tiếp với các mục tiêu nghiên cứu đặt ra ở phần Mở đầu và bài toán phát biểu tại Chương 1, đồ án tốt nghiệp \textit{``Nghiên cứu, ứng dụng thuật toán Minimax trong bài toán ra quyết định và điều phối Robot bầy đàn''} đã hoàn thành trọn vẹn các nhiệm vụ từ nghiên cứu lý thuyết, thiết kế chế tạo phần cứng đến xây dựng phần mềm và thực nghiệm kiểm chứng:
+\begin{enumerate}
+  \item \textbf{Về thuật toán ra quyết định đối kháng Minimax:} Đã mô hình hóa chặt chẽ không gian $5.390$ trạng thái hợp lệ của trò chơi Cờ ba quân, xây dựng hàm lượng giá đa tiêu chí phân tầng trọng số có cơ sở hình học rõ ràng, tích hợp đồng bộ cắt tỉa Alpha-Beta, sắp xếp nước đi ưu tiên 1 bước, bảng băm chuyển vị ba nhãn cận và cơ chế bảng tra cứu kinh nghiệm lịch sử theo nhóm đối xứng $D_4$. Thực nghiệm đối chứng cho thấy bộ giải giảm $83{,}3\%$ số nút duyệt ở cùng độ sâu $d = 6$, đạt tỷ lệ bảo toàn nước đi tối ưu $100\%$ trên tập $250$ thế cờ chiến thuật ở độ sâu $d = 8$ với thời gian phản hồi trung bình $51{,}04\text{ ms}$.
+  \item \textbf{Về quy hoạch đường đi và điều phối đa robot:} Đã đề xuất và hiện thực hóa giải thuật điều phối nhường đường hợp tác đa bước kết hợp tìm đường BFS/A*, chọn hành lang ít vật cản nhất bằng Dijkstra phạt và khôi phục trạng thái theo ngăn xếp LIFO trên đồ thị mạng vạch $15$ đỉnh, đạt tỷ lệ hoàn thành $100\%$ với $0$ va chạm vật lý qua $60$ lượt thực nghiệm trên $4$ kịch bản cản trở phức tạp.
+  \item \textbf{Về hệ thống nhận thức và định vị thị giác 3D:} Đã khắc phục triệt để hiện tượng biến dạng tỷ lệ sa bàn chữ nhật bằng khung nắn phẳng đẳng hướng $1040 \times 800\text{ px}$ và xây dựng mô hình chiếu phẳng 3D bù thị sai độ cao thẻ xe ($h_{\text{tag}} = 60\text{ mm}$) tại độ cao camera $H_{\text{cam}} = 1400\text{ mm}$ kèm cơ chế khóa an toàn tự động \texttt{control\_calibrated}, giúp hạ sai số định vị tại nút biên xa $A3$ từ $79{,}4\text{ mm}$ xuống còn $3{,}3\text{ mm}$ và tại tâm $B2$ xuống $9{,}2\text{ mm}$.
+  \item \textbf{Về thiết kế phần cứng, điều khiển nhúng và tích hợp hệ thống:} Đã thiết kế sơ đồ nguyên lý, chế tạo mạch in PCB hai lớp cách ly nguồn hai tầng và lắp ráp hoàn chỉnh đội hình $6$ robot tự hành vi sai dùng ESP32-WROOM-32D cùng bộ điều phối ESP32 Coordinator chạy FreeRTOS 5 tác vụ trên 2 nhân. Vòng điều khiển cục bộ $200\text{ Hz}$ tích hợp khóa trôi tĩnh con quay, xung phanh điện từ $20\text{ ms}$ và xác minh khép kín đạt sai số dừng tâm nút trung bình $9{,}2\text{--}11{,}4\text{ mm}$, đi kèm giao diện giám sát Web trực quan và vượt qua $69/69$ bài kiểm thử phần mềm tự động.
+\end{enumerate}
+
+\section*{2. Những hạn chế còn tồn tại}
+Bên cạnh các kết quả đạt được, trong phạm vi thời gian và điều kiện phần cứng của đồ án, hệ thống vẫn còn một số hạn chế khách quan cần được nhìn nhận thẳng thắn:
+\begin{itemize}
+  \item \textbf{Thực thi điều phối nhường đường còn mang tính tuần tự:} Để ưu tiên độ an toàn tránh va chạm và hạn chế nhiễu dòng tiêu thụ đồng thời trên sa bàn hẹp, tại mỗi thời điểm bộ điều phối chỉ phát lệnh di chuyển cho một robot duy nhất; do đó trong các tình huống nghẽn phức tạp phải trượt nhường đường nhiều xe và hoàn trả LIFO, tổng thời gian thực thi vật lý của một lượt đi còn kéo dài ($15\text{--}26\text{ s}$).
+  \item \textbf{Phụ thuộc vào tính cố định cơ học của camera treo trần:} Hệ thống định vị toàn cục yêu cầu camera giữ nguyên vị trí và chế độ khung hình sau khi hiệu chuẩn 4 mốc góc; nếu giá treo bị rung lệch hoặc nguồn phát IP Webcam tự động đổi khung cắt ảnh, người dùng phải kích hoạt lại thao tác hiệu chuẩn trước khi tiếp tục điều khiển khép kín.
+  \item \textbf{Ràng buộc di chuyển trên mạng vạch rời rạc và chưa có mạch đo dung lượng pin tuyến tính:} Các robot hiện di chuyển bám theo đồ thị vạch đen cố định chứ chưa điều hướng quỹ đạo cong tự do trên mặt phẳng liên tục; đồng thời bo mạch PCB phiên bản hiện tại chưa tích hợp cầu phân áp đọc điện áp pin Li-ion 2S theo phần trăm thực tế (trường \texttt{battery\_pct} đang đặt mã mặc định \texttt{0xFF}).
+\end{itemize}
+
+\section*{3. Hướng phát triển của đề tài}
+Từ nền tảng kiến trúc lai phân tầng và đội hình 6 robot đã hoàn thiện, đề tài có tiềm năng phát triển mở rộng theo bốn hướng nghiên cứu chuyên sâu sau:
+\begin{enumerate}
+  \item \textbf{Lập lịch chuyển động đa robot song song theo không gian -- thời gian (\textit{Time-Expanded MAPF / CBS}):} Nâng cấp tầng quy hoạch từ điều phối tuần tự sang thuật toán Tìm kiếm dựa trên xung đột (\textit{Conflict-Based Search} -- CBS) trên đồ thị mở rộng theo thời gian, cho phép nhiều robot không giao cắt hành lang cùng di chuyển đồng thời nhằm rút ngắn $40\text{--}50\%$ thời gian chu kỳ lượt đi.
+  \item \textbf{Mở rộng quy mô đội hình và độ phức tạp chiến thuật:} Mở rộng sa bàn và số lượng robot lên bài toán Cờ sáu quân, Cờ chín quân (\textit{Nine Men's Morris} -- $18$ robot trên $24$ nút) hoặc mô phỏng điều độ kho hàng thông minh đa trạm giao nhận hàng tự động.
+  \item \textbf{Tự động tái hiệu chuẩn ngoại tham số camera liên tục:} Tận dụng trực tiếp 4 thẻ góc cố định $G_{90..93}$ trong từng khung hình kết hợp hồ sơ nội tham số ống kính $(\mathbf{K}, \mathbf{d})$ lưu sẵn để cập nhật tự động tư thế 3D của camera (\texttt{solvePnP} trực tuyến), giúp hệ thống miễn nhiễm ngay cả khi giá treo camera bị rung hoặc xê dịch nhẹ trong lúc vận hành.
+  \item \textbf{Hoàn thiện quản lý năng lượng tự hành:} Bổ sung mạch đo áp/dòng pin qua bus I2C (như INA219) trên PCB phiên bản kế tiếp và tích hợp tiếp điểm sạc tự động tại 6 ô chờ ($\text{bay\_1} \dots \text{bay\_6}$) để đội hình robot tự động nạp điện trong thời gian chờ lượt.
+\end{enumerate}
+
+% =============================================================================
+% DANH MỤC TÀI LIỆU THAM KHẢO
+% =============================================================================
+\clearpage
+\markboth{Danh mục tài liệu tham khảo}{}
+\renewcommand{\bibname}{DANH MỤC TÀI LIỆU THAM KHẢO}
+\begin{thebibliography}{99}
+\addcontentsline{toc}{chapter}{DANH MỤC TÀI LIỆU THAM KHẢO}
+
+\bibitem{russell2020aima}
+S. Russell and P. Norvig, \textit{Artificial Intelligence: A Modern Approach}, 4th ed. Hoboken, NJ, USA: Pearson, 2020.
+
+\bibitem{vonneumann1944theory}
+J. von Neumann and O. Morgenstern, \textit{Theory of Games and Economic Behavior}. Princeton, NJ, USA: Princeton University Press, 1944.
+
+\bibitem{knuth1975alphabeta}
+D. E. Knuth and R. W. Moore, ``An analysis of alpha-beta pruning,'' \textit{Artificial Intelligence}, vol. 6, no. 4, pp. 293--326, 1975.
+
+\bibitem{gasser1996solving}
+R. Gasser, ``Solving Nine Men's Morris,'' \textit{Computational Intelligence}, vol. 12, no. 1, pp. 24--41, 1996.
+
+\bibitem{browne2012mcts}
+C. B. Browne \textit{et al.}, ``A survey of Monte Carlo tree search methods,'' \textit{IEEE Transactions on Computational Intelligence and AI in Games}, vol. 4, no. 1, pp. 1--43, 2012.
+
+\bibitem{brambilla2013swarm}
+M. Brambilla, E. Ferrante, M. Birattari, and M. Dorigo, ``Swarm robotics: A review from the swarm engineering perspective,'' \textit{Swarm Intelligence}, vol. 7, no. 1, pp. 1--41, 2013.
+
+\bibitem{yan2013survey}
+Z. Yan, N. Jouandeau, and A. A. Cherif, ``A survey and analysis of multi-robot coordination,'' \textit{International Journal of Advanced Robotic Systems}, vol. 10, no. 12, pp. 1--18, 2013.
+
+\bibitem{stern2019mapf}
+R. Stern \textit{et al.}, ``Multi-agent pathfinding: Definitions, variants, and benchmarks,'' in \textit{Proc. Int. Symp. Combinatorial Search (SoCS)}, 2019, pp. 151--158.
+
+\bibitem{hart1968astar}
+P. E. Hart, N. J. Nilsson, and B. Raphael, ``A formal basis for the heuristic determination of minimum cost paths,'' \textit{IEEE Transactions on Systems Science and Cybernetics}, vol. 4, no. 2, pp. 100--107, 1968.
+
+\bibitem{lavalle2006planning}
+S. M. LaValle, \textit{Planning Algorithms}. Cambridge, U.K.: Cambridge University Press, 2006.
+
+\bibitem{siciliano2016handbook}
+B. Siciliano and O. Khatib, Eds., \textit{Springer Handbook of Robotics}, 2nd ed. Cham, Switzerland: Springer, 2016.
+
+\bibitem{garrido2014aruco}
+S. Garrido-Jurado, R. Muñoz-Salinas, F. J. Madrid-Cuevas, and M. J. Marín-Jiménez, ``Automatic generation and detection of highly reliable fiducial markers under occlusion,'' \textit{Pattern Recognition}, vol. 47, no. 6, pp. 2280--2292, 2014.
+
+\bibitem{hartley2004mvg}
+R. Hartley and A. Zisserman, \textit{Multiple View Geometry in Computer Vision}, 2nd ed. Cambridge, U.K.: Cambridge University Press, 2004.
+
+\bibitem{astrom1995pid}
+K. J. Åström and T. Hägglund, \textit{PID Controllers: Theory, Design, and Tuning}, 2nd ed. Research Triangle Park, NC, USA: Instrument Society of America, 1995.
+
+\bibitem{espressif2024esp32}
+Espressif Systems, \textit{ESP32-WROOM-32D Datasheet \& ESP-IDF Programming Guide (ESP-NOW \& FreeRTOS)}, Shanghai, China, 2024.
+
+\bibitem{ti2015drv8833}
+Texas Instruments, \textit{DRV8833 Dual H-Bridge Motor Driver Datasheet (SLVSAR1E)}, Dallas, TX, USA, 2015.
+
+\bibitem{invensense2013mpu6050}
+InvenSense Inc., \textit{MPU-6000 and MPU-6050 Product Specification and Register Map}, Rev. 3.4, San Jose, CA, USA, 2013.
+
+\end{thebibliography}
+
+% =============================================================================
+% PHỤ LỤC
+% =============================================================================
+\clearpage
+\appendix
+\markboth{Phụ lục}{}
+\chapter*{PHỤ LỤC}
+\addcontentsline{toc}{chapter}{PHỤ LỤC}
+
+\section*{Phụ lục A. Bảng tổng hợp thông số kỹ thuật chi tiết các linh kiện phần cứng}
+Các thông số điện -- cơ học danh định của các khối vi mạch và cảm biến sử dụng trong thiết kế bo mạch PCB hai lớp của 6 robot tự hành và trạm trung tâm được tổng hợp tại Bảng~A.1.
+
+\begin{table}[H]
+\centering
+\caption*{Bảng A.1: Thông số kỹ thuật chi tiết của các phần tử phần cứng trong hệ thống}
+\footnotesize
+\begin{tabular}{|L{2.9cm}|L{3.3cm}|L{7.3cm}|}
+\hline
+\textbf{Phần tử / Linh kiện} & \textbf{Mã hiệu / Kiểu đóng gói} & \textbf{Các thông số kỹ thuật chính trong thiết kế} \\
+\hline
+Máy tính trung tâm & Raspberry Pi 3 Model B & SoC Broadcom BCM2837, 4 nhân ARM Cortex-A53 64-bit @ $1{,}2\text{ GHz}$, RAM $1\text{ GB}$ LPDDR2, Wi-Fi 802.11n, 4 cổng USB 2.0, nguồn $5\text{ V} / 2{,}5\text{ A}$. \\
+\hline
+Vi điều khiển trên Robot \& Coordinator & ESP32-WROOM-32D (SMD) \& DevKit 38 chân & Vi xử lý 2 nhân Xtensa 32-bit LX6 @ $240\text{ MHz}$, $520\text{ KB}$ SRAM, $4\text{ MB}$ Flash, thu phát $2{,}4\text{ GHz}$ hỗ trợ ESP-NOW (tải trọng tới $250\text{ B}$/khung), 12-bit SAR ADC1, bộ tạo PWM phần cứng LEDC, điện áp $3{,}0\text{--}3{,}6\text{ V}$. \\
+\hline
+Vi mạch cầu H điều khiển động cơ & DRV8833PWPR (HTSSOP-16) & Cầu H MOSFET đôi điều khiển 2 động cơ DC độc lập; dải áp động lực $2{,}7\text{--}10{,}8\text{ V}$; dòng liên tục $1{,}5\text{ A}$/kênh (đỉnh $2{,}0\text{ A}$); tổng $R_{\text{DS(on)}} \approx 360\text{ m}\Omega$; tích hợp khóa quá dòng (OCP), quá nhiệt (TSD) và sụt áp (UVLO). \\
+\hline
+Động cơ dẫn động \& Bộ mã hóa vòng quay & Động cơ DC giảm tốc kim loại N20 + Encoder Hall & Điện áp định mức $6\text{ V}$, hộp số tỷ số truyền $1:100$; đĩa từ Hall 2 pha vuông góc A/B cấp áp $3{,}3\text{ V}$; bán kính bánh lốp cao su $R_w = 30{,}0\text{ mm}$, chiều rộng cơ sở $L_b = 100{,}0\text{ mm}$, hệ số hiệu chuẩn $1000\text{ xung/vòng}$. \\
+\hline
+Cảm biến quán tính 6 trục (IMU) & MPU6050 (MEMS QFN-24 / GY-521) & Con quay hồi chuyển 3 trục cấu hình thang đo $\pm 500^\circ/\text{s}$ (độ nhạy $65{,}5\text{ LSB}/(^\circ/\text{s})$) + Gia tốc kế 3 trục $\pm 2g$ ($16384\text{ LSB}/g$); bộ lọc thông thấp số DLPF $44\text{ Hz}$; giao tiếp I2C Fast-Mode $400\text{ kHz}$ tại địa chỉ \texttt{0x68}. \\
+\hline
+Cảm biến hồng ngoại dò vạch & Mảng 5 mắt TCRT5000L & Bước sóng phát hồng ngoại $950\text{ nm}$, khoảng cách làm việc tối ưu tới mặt bạt $2\text{--}8\text{ mm}$; đọc tương tự 12-bit ($0\dots 4095$) trên 5 kênh ADC1 (\texttt{GPIO 36, 39, 34, 35, 32}), tự hiệu chuẩn nền trắng/đen lưu NVS. \\
+\hline
+Đèn hiển thị trạng thái \& màu đội & Chuỗi 5 LED RGB WS2812B-5050 & Tích hợp IC điều khiển dòng không đổi bên trong từng mắt LED; giao tiếp nối tiếp đơn dây $800\text{ kbps}$ qua \texttt{GPIO 23} (có trở hạn dòng xung $330\ \Omega$), điều chế $24\text{ bit}$ màu mỗi LED, cấp nguồn $5{,}0\text{ V}$. \\
+\hline
+Khối phân phối nguồn hai tầng & MP1584EN (Buck) + AMS1117-3.3 (SOT-223) & Tầng 1: Hạ áp xung tần số cao ($\sim 1{,}5\text{ MHz}$) từ Pin Li-ion 2S ($7{,}4\text{--}8{,}4\text{ V}$) xuống $5{,}0\text{ V}$ dòng tối đa $3\text{ A}$ (hiệu suất $\sim 90\%$). Tầng 2: Ổn áp tuyến tính LDO hạ từ $5{,}0\text{ V}$ xuống $3{,}3\text{ V}$ ($1\text{ A}$), nhiễu gợn thấp cho MCU \& IMU. \\
+\hline
+\end{tabular}
+\end{table}
+
+\section*{Phụ lục B. Danh mục bản tin JSON-Lines giao tiếp trên kênh USB-UART0}
+Bảng~B.1 tóm tắt định dạng các bản tin chuẩn trao đổi giữa Raspberry Pi (Tầng 1) và ESP32 Coordinator (Tầng 2) ở tốc độ $115200\text{ bps}$, cấu hình 8N1.
+
+\begin{table}[H]
+\centering
+\caption*{Bảng B.1: Đặc tả các loại bản tin giao thức JSON-Lines giữa Raspberry Pi và ESP32 Coordinator}
+\footnotesize
+\begin{tabular}{|L{2.35cm}|C{1.8cm}|L{9.4cm}|}
+\hline
+\textbf{Trường \texttt{type}} & \textbf{Chiều truyền} & \textbf{Cấu trúc trường \texttt{payload} và chức năng điều khiển} \\
+\hline
+\texttt{waypoint} & Pi $\to$ Coord & \texttt{\{robot\_id, move\_id, wp\_index, wp\_count, x\_mm, y\_mm, heading\_mrad, speed\}}: Nạp tọa độ gốc (\texttt{wp\_index = 0}) hoặc ra lệnh di chuyển tới điểm mốc đích (\texttt{wp\_index >= 1}). \\
+\hline
+\texttt{set\_led} & Pi $\to$ Coord & \texttt{\{robot\_id, r, g, b, brightness\}}: Đặt màu phe và độ sáng cho dải 5 LED WS2812B trên thân robot tương ứng. \\
+\hline
+\texttt{ping} & Pi $\to$ Coord & \texttt{\{robot\_id: 0 | 1..6\}}: Thăm dò một xe cụ thể hoặc điểm danh đồng loạt cả 6 xe (\texttt{robot\_id = 0}) trong cửa sổ $400\text{ ms}$. \\
+\hline
+\texttt{emergency\_stop} & Pi $\to$ Coord & \texttt{\{robot\_id: 0 | 1..6\}}: Ngắt công suất cầu H tức thời trên một xe hoặc toàn bộ đội hình 6 xe khi phát hiện lệch hành lang. \\
+\hline
+\texttt{ack} & Coord $\to$ Pi & \texttt{\{robot\_id, status: "completed"|"timeout", move\_id, wp\_index, x\_mm, y\_mm, yaw\_rad, online\_ids\}}: Báo kết quả thực thi lệnh đồng bộ. \\
+\hline
+\texttt{robot\_status} & Coord $\to$ Pi & \texttt{\{robot\_id, status, move\_id, wp\_index, x\_mm, y\_mm, yaw\_rad, tick\_A, tick\_B, rssi\_dbm, error\_code\}}: Dòng dữ liệu tư thế thời gian thực mỗi $150\text{ ms}$ khi xe đang chạy và khi đổi trạng thái. \\
+\hline
+\texttt{system\_info} & Coord $\to$ Pi & \texttt{\{uptime\_s, free\_heap, active\_peers, online\_ids, missing\_ids\}}: Báo cáo sức khỏe hệ thống định kỳ mỗi $5000\text{ ms}$ từ \texttt{task\_heartbeat}. \\
+\hline
+\texttt{fault} & Coord $\to$ Pi & \texttt{\{robot\_id, error, seq\}}: Cảnh báo tức thời khi gói JSON sai cú pháp, đầy hàng đợi hoặc robot phát mã lỗi phần cứng (\texttt{error\_code 1..9}). \\
+\hline
+\end{tabular}
+\end{table}
+
+\section*{Phụ lục C. Cấu trúc tổ chức kho mã nguồn của hệ thống}
+Toàn bộ phần mềm của đồ án được tổ chức mô-đun hóa thành ba phân khu độc lập tương ứng với ba tầng kiến trúc:
+\begin{itemize}
+  \item \textbf{Phân hệ xử lý trung tâm (\texttt{pi/}):} Gồm \texttt{board\_model.py} (mô hình hình học $1362 \times 1022\text{ mm}$ và đồ thị mạng vạch $15$ đỉnh), \texttt{morris\_game.py} (máy trạng thái luật Cờ ba quân), \texttt{minimax.py} (thuật toán Minimax $d = 8$, cắt tỉa Alpha-Beta, bảng băm chuyển vị, tra cứu đối xứng $D_4$), \texttt{board\_planner.py} (quy hoạch đường đi và điều phối nhường đường BFS -- LIFO Stack), \texttt{calibrate\_camera.py} \& \texttt{camera\_service.py} (hiệu chuẩn nội tham số 8 ảnh, nắn phẳng đẳng hướng $1040 \times 800\text{ px}$ và định vị chiếu phẳng 3D ở $H_{\text{cam}} = 1400\text{ mm}$), \texttt{serial\_coordinator.py} (giao tiếp UART0 và giám sát hành trình), \texttt{backend.py} \& \texttt{websocket\_server.py} (điều phối vòng kín và phục vụ giao diện Web), cùng bộ $69$ bài kiểm thử tự động (\texttt{test\_*.py}).
+  \item \textbf{Phân hệ điều phối truyền thông (\texttt{coordinator\_esp32/} \& \texttt{common/}):} Triển khai 5 tác vụ FreeRTOS trên 2 nhân ESP32, bảng ánh xạ 6 địa chỉ MAC cố định (\texttt{robot\_macs.h}) và giao thức nhị phân đóng gói chặt $18\text{B} / 28\text{B}$ (\texttt{espnow\_protocol.h}).
+  \item \textbf{Phân hệ điều khiển nhúng trên 6 Robot (\texttt{code\_xe/}) và Giao diện Web (\texttt{src/}):} Gồm \texttt{code\_xe.ino}, \texttt{drive.cpp} (tích phân Encoder + MPU6050 khóa trôi tĩnh), \texttt{PID.cpp} (học vạch NVS, PID bám vạch TCRT5000L và PD góc quay có phanh điện từ), \texttt{comms.cpp} (hàng đợi thu phát ESP-NOW) và ứng dụng Web Dashboard viết bằng React/TypeScript.
+\end{itemize}

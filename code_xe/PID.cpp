@@ -1,3 +1,4 @@
+#include "espnow_protocol.h"
 #include "PID.h"
 #include <Arduino.h>
 #include <Preferences.h>
@@ -555,6 +556,145 @@ bool pid_line_is_intersection(uint8_t *activeCountOut) {
     // Cham tam nut giao khi >= 3 mat thay vach den HOAC dong thoi ca 2 mat ngoai cung (trai & phai)
     return (activeCount >= 3) || (eyeActive[0] && eyeActive[4]);
 #endif
+}
+
+// -------------------------------------------------------------
+// Doc 5 bit cam bien S1..S5 (bit4=S1 .. bit0=S5; 0 = vach den, 1 = nen trang)
+// Vi du: mat giua S3 thay vach den -> 0b11011 (27) -> "11011".
+// -------------------------------------------------------------
+uint8_t pid_line_read_bits(bool *contrastOkOut) {
+#if !USE_LINE_FOLLOW
+    if (contrastOkOut) *contrastOkOut = false;
+    return LINE_STATE_DEFAULT_WHITE;
+#else
+    static const uint8_t pins[5] = {PIN_LINE_1, PIN_LINE_2, PIN_LINE_3, PIN_LINE_4, PIN_LINE_5};
+    uint8_t bits = 0;
+    uint16_t minRaw = 4095, maxRaw = 0;
+    for (uint8_t i = 0; i < 5; i++) {
+        uint32_t raw = analogRead(pins[i]);
+        if (raw < minRaw) minRaw = (uint16_t)raw;
+        if (raw > maxRaw) maxRaw = (uint16_t)raw;
+        bool onBlack = false;
+        if (s_lineCal) {
+            onBlack = line_level(i, raw) > 0;
+        } else {
+            onBlack = LINE_DARK_HIGH ? (raw >= LINE_THRESHOLD) : (raw <= LINE_THRESHOLD);
+        }
+        if (!onBlack) {
+            bits |= (uint8_t)(1U << (4 - i));
+        }
+    }
+    bool contrastOk = s_lineCal || ((maxRaw - minRaw) >= SENSOR_MIN_CONTRAST) || (bits != 0x1FU && bits != 0x00U);
+    if (contrastOkOut) *contrastOkOut = contrastOk;
+    return (uint8_t)(bits & LINE_STATE_BITS_MASK);
+#endif
+}
+
+uint8_t pid_line_read_bits_filtered(uint8_t sampleCount, bool *contrastOkOut) {
+    if (sampleCount <= 1) return pid_line_read_bits(contrastOkOut);
+    uint8_t blackVotes[5] = {0, 0, 0, 0, 0};
+    uint8_t contrastVotes = 0;
+    for (uint8_t s = 0; s < sampleCount; s++) {
+        bool cOk = false;
+        uint8_t b = pid_line_read_bits(&cOk);
+        if (cOk) contrastVotes++;
+        for (uint8_t i = 0; i < 5; i++) {
+            if ((b & (1U << (4 - i))) == 0) blackVotes[i]++;
+        }
+        if (s + 1 < sampleCount) delayMicroseconds(1500);
+    }
+    const uint8_t threshold = (uint8_t)((sampleCount + 1) / 2);
+    uint8_t outBits = 0;
+    for (uint8_t i = 0; i < 5; i++) {
+        if (blackVotes[i] < threshold) {
+            outBits |= (uint8_t)(1U << (4 - i));
+        }
+    }
+    if (contrastOkOut) *contrastOkOut = (contrastVotes >= threshold);
+    return (uint8_t)(outBits & LINE_STATE_BITS_MASK);
+}
+
+void pid_format_line_bits(uint8_t bits5, char outStr[6]) {
+    for (uint8_t i = 0; i < 5; i++) {
+        outStr[i] = (bits5 & (1U << (4 - i))) ? '1' : '0';
+    }
+    outStr[5] = '\0';
+}
+
+BoardNodeKind pid_classify_board_node(float x_mm, float y_mm) {
+    const float tol = 95.0f;
+    // Bãi đỗ hai bên (x ~ -140 mm hoặc x ~ 1040 mm)
+    if (x_mm < -55.0f || x_mm > 955.0f) {
+        return NODE_KIND_BAY;
+    }
+    const bool x0   = fabsf(x_mm - 0.0f)   <= tol;
+    const bool x450 = fabsf(x_mm - 450.0f) <= tol;
+    const bool x900 = fabsf(x_mm - 900.0f) <= tol;
+    const bool y0   = fabsf(y_mm - 0.0f)   <= tol;
+    const bool y450 = fabsf(y_mm - 450.0f) <= tol;
+    const bool y900 = fabsf(y_mm - 900.0f) <= tol;
+
+    if (x450 && y450) return NODE_KIND_CENTER; // B2
+    if ((x0 || x900) && (y0 || y900)) return NODE_KIND_CORNER; // A1, C1, A3, C3
+    if ((x450 && (y0 || y900)) || (y450 && (x0 || x900))) return NODE_KIND_EDGE; // B1, B3, A2, C2
+    return NODE_KIND_UNKNOWN;
+}
+
+static bool is_diagonal_heading(float headingRad) {
+    // Kiem tra huong cheo +-45 do (0.785 rad) hoac +-135 do (2.356 rad)
+    const float a = fabsf(wrap_angle_rad(headingRad));
+    return (fabsf(a - 0.785398f) < 0.38f) || (fabsf(a - 2.356194f) < 0.38f);
+}
+
+bool pid_verify_node_line_bits(BoardNodeKind nodeKind, float targetHeadingRad, uint8_t bits5) {
+    const uint8_t b = (uint8_t)(bits5 & LINE_STATE_BITS_MASK);
+    const uint8_t core3 = (uint8_t)((b >> 1) & 0x07U); // S2, S3, S4 (0 = den, 1 = trang)
+    // Core3 hop le khi S3=0 (x0x: 101=5, 001=1, 100=4, 000=0) hoac lech nhe 1 mat trong (011=3, 110=6)
+    const bool coreHasCenteredBlack = (core3 == 0x05U || core3 == 0x01U || core3 == 0x04U);
+
+    switch (nodeKind) {
+        case NODE_KIND_EDGE:
+            // B1, B3, A2, C2 (nga ba chu T 90 do): chuan 11011 (0x1B), 10011 (0x13), 11001 (0x19),
+            // hoac cham vach ngang nga tu ngay sat tam (00011, 11000, 00000) nhung TUYET DOI khong phai 11111 hay lech han ra ngoai
+            if (b == 0x1BU || b == 0x13U || b == 0x19U || b == 0x11U) return true;
+            // Khi xe vua dung ngay tam nga ba T (NAV_DRIVE), ca vach ngang cung nam duoi thanh cam bien -> S3=0 kem it nhat 1 mat ke
+            if ((b & 0x04U) == 0 && b != 0x1CU && b != 0x07U) return true;
+            return false;
+
+        case NODE_KIND_CORNER:
+            if (is_diagonal_heading(targetHeadingRad)) {
+                // Quay vao duong cheo tam (+-45, +-135): chap nhan 11011, 01010, hoac 3 mat loi la 101 / 001 / 100
+                return coreHasCenteredBlack || (core3 == 0x00U && b != 0x1FU);
+            } else {
+                // Quay theo canh ngang/doc (0, +-90, 180): 11011, 10011, 11001, hoac 01011 (0x0B), 11010 (0x1A)
+                // Loai tru 11111 (ngoai bien) va 11100 (0x1C) / 00111 (0x07) (bi lo sang nhanh cheo 45 do)
+                if (b == 0x1FU || b == 0x1CU || b == 0x07U || b == 0x1EU || b == 0x0FU) return false;
+                return coreHasCenteredBlack || ((b & 0x04U) == 0);
+            }
+
+        case NODE_KIND_CENTER:
+            // Tam B2 (8 nhanh 45 do): chi xet 3 mat loi S2, S3, S4 co bat vach (101, 001, 100, hoac 000 ngay tam giao)
+            return coreHasCenteredBlack || (core3 == 0x00U);
+
+        case NODE_KIND_BAY:
+            // Tai bai do: chap nhan neu bat duoc vach cua ngo (khac 11111)
+            return b != 0x1FU;
+
+        default:
+            // Tren doan duong hoac vi tri bat ky: it nhat 1 trong 3 mat loi S2..S4 bat vach den
+            return (core3 != 0x07U);
+    }
+}
+
+uint8_t pid_build_line_state_byte(BoardNodeKind nodeKind, float targetHeadingRad, bool *verifiedOut) {
+    bool contrastOk = false;
+    const uint8_t bits5 = pid_line_read_bits_filtered(3, &contrastOk);
+    const bool verified = pid_verify_node_line_bits(nodeKind, targetHeadingRad, bits5);
+    if (verifiedOut) *verifiedOut = verified;
+    uint8_t state = (uint8_t)(bits5 & LINE_STATE_BITS_MASK);
+    if (contrastOk) state |= LINE_STATE_CONTRAST_OK;
+    if (verified)   state |= LINE_STATE_VERIFIED;
+    return state;
 }
 
 // -------------------------------------------------------------

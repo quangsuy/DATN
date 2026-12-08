@@ -1,0 +1,381 @@
+% =============================================================================
+% CHƯƠNG 2 (Phần 2: Mục 2.6 -> 2.9)
+% =============================================================================
+\section{Thiết kế phần cứng hệ thống}
+
+\subsection{Sơ đồ khối phần cứng và luận cứ lựa chọn linh kiện theo yêu cầu kỹ thuật}
+Để chế tạo đồng bộ $6$ cá thể robot có kích thước bao gọn nhẹ ($\approx 110 \times 105 \times 60\text{ mm}$, bán kính quay tại chỗ $\approx 76\text{ mm}$, đảm bảo khoảng hở an toàn lớn trên bước lưới $450\text{ mm}$), kiến trúc phần cứng của mỗi robot được thiết kế tích hợp trên một bo mạch in duy nhất theo sơ đồ khối tại Hình~\ref{fig:robot_hw_block}. Các bảng tra cứu thông số datasheet chi tiết của từng vi mạch được tổng hợp tại Phụ lục~A; dưới đây trình bày cơ sở kỹ thuật của việc lựa chọn từng khối linh kiện gắn trực tiếp với yêu cầu hệ thống:
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  font=\scriptsize,
+  blk/.style={rectangle, draw=blue!75!black, fill=blue!5, rounded corners=2.5pt, line width=0.75pt, align=center, inner sep=4.5pt, minimum height=0.92cm},
+  pwr/.style={rectangle, draw=red!75!black, fill=red!6, rounded corners=2.5pt, line width=0.75pt, align=center, inner sep=4pt, minimum height=0.85cm},
+  arr/.style={->, >=Stealth, line width=0.8pt, black!80}
+]
+  % Power chain on top
+  \node[pwr, text width=2.4cm] (bat) {\textbf{Pin Li-ion 2S}\\($7{,}4\text{--}8{,}4\text{ V}$)};
+  \node[pwr, right=0.55cm of bat, text width=2.9cm] (buck) {\textbf{Hạ áp xung Buck}\\MP1584EN ($5{,}0\text{ V} / 3\text{ A}$)};
+  \node[pwr, right=0.55cm of buck, text width=2.9cm] (ldo) {\textbf{Ổn áp tuyến tính LDO}\\AMS1117 ($3{,}3\text{ V}$ sạch)};
+
+  % Central MCU
+  \node[blk, fill=teal!8, draw=teal!80!black, text width=4.1cm, minimum height=1.8cm, below=0.8cm of buck] (mcu) {\textbf{Vi điều khiển trung tâm}\\\textbf{ESP32-WROOM-32D}\\(2 nhân Xtensa LX6 $240\text{ MHz}$,\\ESP-NOW $2{,}4\text{ GHz}$, ADC1, LEDC)};
+
+  % Sensors on left
+  \node[blk, left=0.85cm of mcu, yshift=0.55cm, text width=3.2cm] (imu) {\textbf{Cảm biến quán tính}\\MPU6050 (I2C $400\text{ kHz}$)};
+  \node[blk, left=0.85cm of mcu, yshift=-0.65cm, text width=3.2cm] (line) {\textbf{Mảng 5 mắt dò vạch}\\TCRT5000L (5 kênh ADC1)};
+
+  % Actuators on right
+  \node[blk, right=0.85cm of mcu, yshift=0.55cm, text width=3.3cm] (drv) {\textbf{Cầu H MOSFET đôi}\\DRV8833 (PWM $2\text{ kHz}$)};
+  \node[blk, below=0.35cm of drv, text width=3.3cm] (mot) {\textbf{2 Động cơ N20 + Encoder}\\(Ngắt ngoài kênh A/B)};
+  \node[blk, below=0.35cm of mcu, text width=3.6cm] (led) {\textbf{5 LED RGB WS2812B}\\(Hiển thị phe \& trạng thái)};
+
+  % Power arrows
+  \draw[arr, red!75!black] (bat) -- (buck);
+  \draw[arr, red!75!black] (buck) -- (ldo);
+  \draw[arr, red!75!black, dashed] (buck.south) -- ++(0,-0.32) -| node[pos=0.25, above, font=\tiny] {$5\text{ V}$ động lực} (drv.north);
+  \draw[arr, red!75!black, dashed] (ldo.south) |- node[pos=0.75, above, font=\tiny] {$3{,}3\text{ V}$ logic} ($(mcu.north east)+(0,-0.22)$);
+
+  % Signal arrows
+  \draw[<->, >=Stealth, line width=0.8pt] (imu.east) -- node[above, font=\tiny] {GPIO 21/22} ($(mcu.west)+(0,0.45)$);
+  \draw[arr] (line.east) -- node[above, font=\tiny] {GPIO 32..39} ($(mcu.west)+(0,-0.55)$);
+  \draw[arr] ($(mcu.east)+(0,0.45)$) -- node[above, font=\tiny] {4 PWM + EEP} (drv.west);
+  \draw[arr] (drv) -- (mot);
+  \draw[arr] (mot.west) -- node[below, font=\tiny] {GPIO 16..19} ($(mcu.east)+(0,-0.55)$);
+  \draw[arr] (mcu.south) -- node[right, font=\tiny] {GPIO 23} (led.north);
+\end{tikzpicture}
+\caption{Sơ đồ khối kiến trúc phần cứng và phân tách miền nguồn trên mỗi robot tự hành}
+\label{fig:robot_hw_block}
+\end{figure}
+
+\begin{itemize}
+  \item \textbf{Máy tính trung tâm (Raspberry Pi 3 Model B) và Vi điều khiển (ESP32-WROOM-32D):} Raspberry Pi 3 (4 nhân Cortex-A53 $1{,}2\text{ GHz}$, $1\text{ GB}$ RAM) đủ năng lực chạy song song dịch vụ OpenCV/ArUco, máy chủ WebSocket và động cơ Minimax $d = 8$ trên Linux. Ở tầng chấp hành, mô-đun dán bề mặt ESP32-WROOM-32D được chọn thống nhất cho cả Coordinator và 6 robot vì tích hợp sẵn thu phát $2{,}4\text{ GHz}$ hỗ trợ giao thức tầng liên kết \textbf{ESP-NOW} (loại bỏ chi phí phần cứng mô-đun RF rời như nRF24L01 hay Zigbee), đồng thời kiến trúc 2 nhân $240\text{ MHz}$ tách bạch hoàn toàn ngăn xếp vô tuyến (Nhân 0) khỏi vòng lặp điều khiển cứng $200\text{ Hz}$ (Nhân 1) \cite{espressif2024esp32}.
+  \item \textbf{Truyền động vi sai (Cầu H DRV8833 và Động cơ giảm tốc N20 gắn Encoder từ):} Thay vì dùng IC cầu H BJT truyền thống (như L298N có sụt áp tới $\sim 2\text{ V}$ và kích thước cồng kềnh), IC cầu H MOSFET đôi \textbf{DRV8833} \cite{ti2015drv8833} có tổng nội trở dẫn thấp ($R_{\text{DS(on)}} \approx 360\text{ m}\Omega$), dòng đỉnh $2\text{ A}$/kênh và đóng gói siêu nhỏ, cấp xung PWM tần số $2\text{ kHz}$ êm ái cho cặp động cơ kim loại N20 ($1:100$) gắn đĩa từ Hall hai pha A/B. Với bán kính bánh xe $R_w = 30{,}0\text{ mm}$, chiều rộng cơ sở hai bánh $L_b = 100{,}0\text{ mm}$ và độ phân giải $N_{\text{enc}} = 1000\text{ xung/vòng}$ (đếm hai sườn trên kênh A), độ phân giải quãng đường đạt $\Delta s = 2\pi R_w / N_{\text{enc}} \approx 0{,}1885\text{ mm/xung}$, dư sức đáp ứng chỉ tiêu dừng đích dưới $15\text{ mm}$.
+  \item \textbf{Tổ hợp cảm biến nội tại (MPU6050 và 5 mắt TCRT5000L trên khối ADC1):} Trên mặt bạt in, khi robot xoay tại chỗ $90^\circ\text{--}180^\circ$, hiện tượng trượt vi sai giữa hai bánh lốp cao su làm góc quay suy từ Encoder sai lệch đáng kể. Việc tích hợp con quay hồi chuyển MEMS \textbf{MPU6050} \cite{invensense2013mpu6050} (thang đo $\pm 500^\circ/\text{s}$, bộ lọc thông thấp số DLPF $44\text{ Hz}$, giao tiếp I2C $400\text{ kHz}$) giúp đo trực tiếp vận tốc góc thực của thân xe. Song song đó, dãy $5$ mắt hồng ngoại phản xạ \textbf{TCRT5000L} đặt dưới mũi xe được thiết kế nối toàn bộ vào các chân thuộc \textbf{khối ADC1 của ESP32} (\texttt{GPIO 36, 39, 34, 35, 32}) -- đây là quyết định thiết kế phần cứng then chốt vì khối ADC2 của ESP32 bị xung đột phần cứng khi bật bộ thu phát Wi-Fi/ESP-NOW \cite{espressif2024esp32}.
+  \item \textbf{Phân phối nguồn hai tầng cách ly nhiễu (MP1584EN + AMS1117-3.3V):} Khi hai động cơ N20 đảo chiều phanh gấp hoặc khởi động đồng thời, sụt áp tức thời trên đường nguồn động lực rất lớn. Kiến trúc nguồn hai tầng sử dụng mạch hạ áp xung hiệu suất cao \textbf{MP1584EN} hạ từ pin Li-ion 2S ($7{,}4\text{--}8{,}4\text{ V}$) xuống $5{,}0\text{ V}$ nuôi cầu H DRV8833 và dải 5 LED RGB WS2812B, sau đó đi qua tầng ổn áp tuyến tính \textbf{AMS1117-3.3V} kèm mạng tụ lọc gốm/tụ hóa để tạo nguồn $3{,}3\text{ V}$ phẳng tuyệt đối cho ESP32 và MPU6050, triệt tiêu hoàn toàn hiện tượng treo vi điều khiển (\textit{brownout reset}) hoặc nhiễu con quay khi xe phanh.
+\end{itemize}
+
+\subsection{Thiết kế sơ đồ nguyên lý, mạch in PCB hai lớp và chế tạo cơ khí 6 robot}
+Sơ đồ nguyên lý hoàn chỉnh của bo mạch xe tự hành được thiết kế trên phần mềm Altium Designer, chia thành ba cụm chức năng rõ ràng: cụm nguồn hai tầng (Hình~\ref{fig:sch_power}), cụm vi điều khiển trung tâm -- cầu H -- Encoder -- IMU (Hình~\ref{fig:sch_mcu}), và cụm cảm biến dò vạch -- hiển thị LED RGB (Hình~\ref{fig:sch_led}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.84\textwidth]{Power.png}
+\caption{Sơ đồ nguyên lý khối nguồn hai tầng MP1584EN ($5{,}0\text{ V}$) và AMS1117 ($3{,}3\text{ V}$)}
+\label{fig:sch_power}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.88\textwidth]{MCU.png}
+\caption{Sơ đồ nguyên lý khối ESP32-WROOM-32D, cầu H DRV8833, ngắt Encoder và MPU6050}
+\label{fig:sch_mcu}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.78\textwidth]{led.png}
+\caption{Sơ đồ nguyên lý khối dãy 5 cảm biến TCRT5000L và dải 5 LED định địa chỉ WS2812B}
+\label{fig:sch_led}
+\end{figure}
+
+Từ sơ đồ nguyên lý, bản mạch in PCB hai lớp (Hình~\ref{fig:pcb_layout}) được thiết kế tối ưu đồng thời về cơ khí và tương thích điện từ: đường mạch nguồn động lực $5\text{ V}$ và chân công suất DRV8833 được đi dây bản rộng giảm trở kháng; cả hai mặt Top/Bottom đều phủ đồng nối đất (\textit{GND Copper Pour}) liên kết bằng hệ thống lỗ xuyên (\textit{stitching vias}); đặc biệt phần ăng-ten PCB của mô-đun ESP32-WROOM-32D được đặt sát mép bo với vùng cấm phủ đồng (\textit{keep-out zone}) đúng chuẩn thiết kế RF để đảm bảo thu phát ESP-NOW ổn định ở mọi hướng quay của xe. Bảng phân bổ toàn bộ chân GPIO và bảng định danh địa chỉ MAC cố định của 6 robot cùng Coordinator được tổng hợp tại Bảng~\ref{tab:gpio_mac_summary}.
+
+\begin{figure}[H]
+\centering
+\begin{minipage}{0.48\textwidth}
+  \centering
+  \includegraphics[width=0.95\textwidth]{PCB.png}
+  \par\vspace{3pt}{\footnotesize a) Bản thiết kế mạch in PCB hai lớp trên Altium}
+\end{minipage}
+\hfill
+\begin{minipage}{0.48\textwidth}
+  \centering
+  \includegraphics[width=0.95\textwidth]{khung.png}
+  \par\vspace{3pt}{\footnotesize b) Khung gá cơ khí và bố trí cụm truyền động}
+\end{minipage}
+\caption{Thiết kế mạch in PCB hai lớp và kết cấu khung cơ khí của xe tự hành}
+\label{fig:pcb_layout}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Bảng tổng hợp phân bổ chân GPIO trên PCB xe và định danh địa chỉ MAC thực tế của toàn hệ thống}
+\label{tab:gpio_mac_summary}
+\footnotesize
+\begin{tabular}{|L{3.35cm}|L{3.05cm}|L{2.65cm}|L{4.45cm}|}
+\hline
+\textbf{Khối ngoại vi trên xe} & \textbf{Chân GPIO ESP32} & \textbf{Phần tử mạng} & \textbf{Địa chỉ MAC thực tế (Kênh 1)} \\
+\hline
+Cầu H bánh trái A (IN1, IN2) & \texttt{GPIO 33, GPIO 25} & \textbf{Coordinator} & \texttt{38:18:2B:B1:BC:E4} \\
+\hline
+Cầu H bánh phải B (IN1, IN2) & \texttt{GPIO 26, GPIO 27} & Robot \#1 (Đội 1) & \texttt{70:4B:CA:6D:8F:AC} (ArUco ID 1) \\
+\hline
+Kích hoạt cầu H (\texttt{nSLEEP}) & \texttt{GPIO 15} (HIGH) & Robot \#2 (Đội 1) & \texttt{A8:42:E3:4A:29:AC} (ArUco ID 2) \\
+\hline
+Encoder trái A / phải B & \texttt{GPIO 16,18 / 17,19} & Robot \#3 (Đội 1) & \texttt{CC:DB:A7:2D:D6:4C} (ArUco ID 3) \\
+\hline
+IMU MPU6050 (SDA, SCL) & \texttt{GPIO 21, GPIO 22} & Robot \#4 (Đội 2) & \texttt{F0:08:D1:7C:13:D8} (ArUco ID 4) \\
+\hline
+5 mắt TCRT5000L (Trái$\to$Phải) & \texttt{GPIO 36,39,34,35,32} & Robot \#5 (Đội 2) & \texttt{04:83:08:59:43:6C} (ArUco ID 5) \\
+\hline
+5 LED WS2812B \& Nút học/chạy & \texttt{GPIO 23} \& \texttt{GPIO 4,13} & Robot \#6 (Đội 2) & \texttt{B0:3F:D3:5B:44:60} (ArUco ID 6) \\
+\hline
+\end{tabular}
+\end{table}
+
+Nhờ lưu bảng ánh xạ \texttt{ROBOT\_MACS} trong bộ nhớ chương trình dùng chung (\texttt{common/robot\_macs.h}), cả 6 xe chạy cùng một bản mã nguồn firmware duy nhất: ngay khi cấp nguồn, mỗi xe tự đọc địa chỉ MAC phần cứng của chính nó để suy ra định danh \texttt{g\_robotId} $\in \{1..6\}$, hướng đặt xe khởi đầu ($0\text{ rad}$ cho Đội 1 bên trái, $\pi\text{ rad}$ cho Đội 2 bên phải) và màu LED mặc định. Hình~\ref{fig:robot_hardware} thể hiện sản phẩm thực tế của cụm 6 robot sau khi gia công, hàn lắp và hoàn thiện thẻ định vị nóc xe.
+
+\begin{figure}[H]
+\centering
+\begin{minipage}{0.47\textwidth}
+  \centering
+  \includegraphics[width=\textwidth]{mat_tren_cua_xe.png}
+  \par\vspace{2pt}{\footnotesize a) Mặt trên gắn phẳng thẻ ArUco ở $h_{\text{tag}} = 60\text{ mm}$}
+\end{minipage}
+\hfill
+\begin{minipage}{0.47\textwidth}
+  \centering
+  \includegraphics[width=\textwidth]{mat_duoi_cua_xe.png}
+  \par\vspace{2pt}{\footnotesize b) Mặt gầm: cặp động cơ N20 và 5 mắt TCRT5000L}
+\end{minipage}
+\par\vspace{6pt}
+\begin{minipage}{0.47\textwidth}
+  \centering
+  \includegraphics[width=\textwidth]{mat_nghieng_cua_xe.png}
+  \par\vspace{2pt}{\footnotesize c) Góc nhìn nghiêng kết cấu cơ điện tử hai tầng}
+\end{minipage}
+\hfill
+\begin{minipage}{0.47\textwidth}
+  \centering
+  \includegraphics[width=\textwidth]{anh_sau_xe.png}
+  \par\vspace{2pt}{\footnotesize d) Đội hình 6 robot tự hành hoàn chỉnh của hai phe}
+\end{minipage}
+\caption{Sản phẩm phần cứng thực tế của cụm 6 robot tự hành sau khi chế tạo hoàn chỉnh}
+\label{fig:robot_hardware}
+\end{figure}
+
+Bộ điều phối trung tâm \textbf{ESP32 Coordinator} sử dụng bo mạch ESP32 DevKit 38 chân tích hợp chip chuyển đổi giao tiếp USB-UART CH340 kết nối trực tiếp bằng cáp USB ngắn chống nhiễu vào Raspberry Pi 3 ở tốc độ $115200\text{ bps}$ (cấu hình 8N1), đặt cố định cạnh mép sa bàn để phủ sóng đồng đều tới cả 6 xe trong bán kính $1{,}5\text{ m}$.
+
+\section{Thiết kế phần mềm và hệ thống điều khiển}
+
+\subsection{Thiết kế bộ điều khiển chuyển động PID 200 Hz, khóa trôi tĩnh và phanh hãm chủ động}
+Trên mỗi robot, quá trình di chuyển từ nút hiện tại tới điểm mốc tiếp theo $(x_g, y_g)$ được thực thi bởi máy trạng thái hữu hạn gồm ba pha tuần tự: \texttt{NAV\_TURN} (xoay tại chỗ hướng mũi xe về đích) $\to$ \texttt{NAV\_DRIVE} (tiến thẳng bám vạch và đếm quãng đường tới tâm nút) $\to$ \texttt{NAV\_FINAL\_TURN} (xoay căn chỉnh hướng cuối nếu có yêu cầu). Toàn bộ các phép tính cập nhật tư thế và luật điều khiển chạy xác định ở chu kỳ $\Delta t = 5\text{ ms}$ ($200\text{ Hz}$):
+
+\begin{enumerate}
+  \item \textbf{Hợp nhất cảm biến góc hướng và khóa trôi điểm không khi đứng yên:} Do chip MPU6050 trên PCB được bố trí xoay ngược $180^\circ$ về phía đuôi xe so với mũi tên thẻ ArUco và hệ tọa độ bàn cờ có trục $+Y$ hướng xuống dưới (quay thuận chiều kim đồng hồ làm góc $\theta$ tăng), góc hướng thực của đầu xe được chuẩn hóa chính xác về miền $(-\pi, \pi]$ theo công thức:
+  \begin{equation}
+    \theta_k = \text{wrap}_{\pi}\big(\theta^{\text{raw}}_k + \pi + \theta_{\text{offset}}\big), \qquad \Delta\theta^{\text{raw}}_k =
+    \begin{cases}
+      0 & \text{nếu xe đứng yên} \\
+      0{,}85\,\Delta\theta_{\text{gyro},k} + 0{,}15\,\Delta\theta_{\text{enc},k} & \text{nếu xe chuyển động}
+    \end{cases}
+    \label{eq:gyro_fusion_lock}
+  \end{equation}
+  Khi lệnh điều khiển hai bánh bằng $0$ và không phát sinh xung Encoder mới (\texttt{stationary = true}), tích phân con quay được khóa cứng $\Delta\theta^{\text{raw}}_k = 0$ để giữ góc hướng ổn định tuyệt đối $0{,}000\text{ rad/s}$, đồng thời nếu xe đứng yên liên tục trên $1{,}0\text{ s}$ và độ biến thiên vận tốc góc nhỏ, bộ ước lượng tự động cập nhật trượt giá trị độ lệch không tải $b_{\text{gyro}}$. Ngoài ra, tại điểm mốc đầu tiên (\texttt{wp\_index = 0}) của mỗi hành trình mới, hằng số bù $\theta_{\text{offset}}$ được đồng bộ trực tiếp theo góc đo tuyệt đối $\theta_{\text{cam}}$ gửi từ Camera ArUco xuống, xóa sạch mọi sai số tích lũy từ các lượt trước.
+  \item \textbf{Điều khiển xoay tại chỗ PD có bù vùng chết và xung phanh ngược:} Sai số góc hướng về đích là $e_{\theta,k} = \text{wrap}_{\pi}(\theta_{\text{đích}} - \theta_k)$. Thành phần tích phân được đặt $K_{i,\text{turn}} = 0$ để loại bỏ hiện tượng tích phân dồn (\textit{windup}) gây lắc qua lại quanh góc đích khi vượt ma sát tĩnh; tín hiệu điều khiển xoay dùng luật PD ($K_{p,\text{turn}} = 135{,}0$, $K_{d,\text{turn}} = 22{,}0$) kết hợp giảm tốc tuyến tính trong vùng hãm $0{,}45\text{ rad}$ ($\approx 25^\circ$) và bù ngưỡng chết động cơ $u_{\min,\text{turn}} = 90\text{ PWM}$ (trên thang $255$, trần $u_{\max,\text{turn}} = 130\text{ PWM}$). Ngay khi $|e_{\theta,k}| \le 0{,}05\text{ rad}$ ($\approx 2{,}8^\circ$), hệ thống phát một \textbf{xung phanh điện từ ngược chiều} biên độ $65\text{ PWM}$ trong đúng $20\text{ ms}$ để triệt tiêu quán tính quay của rô-to trước khi chuyển sang pha chạy thẳng.
+  \item \textbf{Điều khiển chạy thẳng kết hợp bám vạch TCRT5000L và dừng ngã tư:} Dữ liệu 5 kênh ADC của dãy TCRT5000L được chuẩn hóa về $[0, 1]$ theo mẫu nền trắng/vạch đen lưu trong bộ nhớ NVS (\texttt{Preferences}) và tính sai số vị trí tâm vạch theo trung bình có trọng số:
+  \begin{equation}
+    e_{\text{line},k} = \frac{\sum_{i=1}^{5} w_i \cdot s_{i,k}}{\sum_{i=1}^{5} s_{i,k}}, \qquad (w_1, w_2, w_3, w_4, w_5) = (-2,\ -1,\ 0,\ +1,\ +2)
+    \label{eq:line_centroid}
+  \end{equation}
+  Tốc độ hai bánh được điều chỉnh vi sai quanh tốc độ cơ sở ($u_{\min,\text{drive}} = 68\text{ PWM}$) bởi bộ PID bám vạch ($K_{p,\text{line}} = 28{,}0$, $K_{i,\text{line}} = 1{,}5$ có kẹp chống bão hòa $\pm 40$, $K_{d,\text{line}} = 18{,}0$); trong $80\text{ mm}$ cuối cùng trước khi vào giao điểm nhiều vạch cắt nhau, xe khóa giữ hướng thẳng theo con quay hồi chuyển để không bị kéo lệch bởi các nhánh đường chéo $45^\circ$. Quãng đường chặng $s_{\text{leg}}$ được đo độc lập từ trung bình xung hai Encoder ($450{,}0\text{ mm}$ cho cạnh thẳng hoặc $636{,}4\text{ mm}$ cho cạnh chéo): khi còn cách đích $\le 75\text{ mm}$, xe giảm tốc mượt và kích hoạt cửa sổ bắt vạch ngang ngã tư để dừng chính xác tại tâm nút (dung sai $10\text{ mm}$), đồng thời có tường chắn phần cứng ngắt khẩn cấp nếu vượt quá đích $> 30\text{ mm}$.
+\end{enumerate}
+
+\subsection{Kiến trúc phần mềm nhúng đa luồng trên Robot và ESP32 Coordinator}
+Trên mỗi \textbf{Robot tự hành}, phần mềm nhúng tách biệt hoàn toàn ngữ cảnh vô tuyến và ngữ cảnh điều khiển thông qua 3 hàng đợi FreeRTOS không chặn (Hình~\ref{fig:robot_rtos}): các hàm gọi lại thu/phát ESP-NOW chạy trên Nhân 0 đẩy gói lệnh $18\text{ byte}$ vào \texttt{s\_rxQueue} ($16$ phần tử) và kết quả truyền vào \texttt{s\_sendResultQueue} ($4$ phần tử); hai trình phục vụ ngắt đặt trong bộ nhớ tốc độ cao \texttt{IRAM} (\texttt{isr\_enc\_a}, \texttt{isr\_enc\_b}) đếm xung hai bánh tức thời; còn Nhân 1 thực thi độc quyền vòng lặp điều khiển $200\text{ Hz}$, phát gói trạng thái \texttt{MOVING} định kỳ mỗi $150\text{ ms}$ và đẩy các bản tin hoàn thành (\texttt{REACHED}/\texttt{ARRIVED}) vào hàng đợi phát lại tin cậy \texttt{s\_txQueue} (tối đa $2$ lần thử lại nếu mất ACK tầng MAC).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  scale=0.87, transform shape,
+  node distance=0.48cm and 0.65cm,
+  blk/.style={rectangle, draw=blue!70!black, fill=blue!5, rounded corners=3pt, text width=3.8cm, align=center, inner sep=4.5pt, font=\scriptsize},
+  que/.style={rectangle, draw=orange!80!black, fill=orange!10, rounded corners=2pt, text width=2.75cm, align=center, inner sep=3.8pt, font=\scriptsize\bfseries},
+  arr/.style={->, >=Stealth, line width=0.85pt, black!80}
+]
+  \node[blk, draw=teal!75!black, fill=teal!6] (wifi_rx) {\textbf{Wi-Fi / ESP-NOW (Core 0)}\\Callback \texttt{on\_recv}\\Lọc MAC, $18\text{B}$ \& \texttt{robot\_id}};
+  \node[blk, draw=teal!75!black, fill=teal!6, below=0.85cm of wifi_rx] (wifi_tx) {\textbf{Wi-Fi / ESP-NOW (Core 0)}\\Callback \texttt{on\_sent}\\Báo trạng thái truyền MAC};
+  \node[blk, draw=purple!70!black, fill=purple!6, below=0.8cm of wifi_tx] (isr) {\textbf{Ngắt phần cứng (IRAM ISR)}\\\texttt{isr\_enc\_a()}, \texttt{isr\_enc\_b()}\\Đếm xung vuông pha A/B};
+
+  \node[que, right=0.75cm of wifi_rx] (q_rx) {\texttt{s\_rxQueue}\\($16 \times 18\text{B}$)};
+  \node[que, right=0.75cm of wifi_tx] (q_res) {\texttt{s\_sendResultQueue}\\($4 \times \text{uint8\_t}$)};
+  \node[que, below=0.4cm of q_res] (q_tx) {\texttt{s\_txQueue}\\($16 \times 28\text{B}$)};
+
+  \node[blk, right=0.75cm of q_rx, text width=4.65cm, yshift=-1.3cm, minimum height=4.15cm] (loop) {
+    \textbf{Vòng lặp điều khiển $200\text{ Hz}$ (Core 1)}\\
+    \rule{4.3cm}{0.4pt}\\[2pt]
+    1. \texttt{drive\_update()}: Đọc Encoder + MPU6050 I2C, khóa trôi tĩnh, cập nhật \texttt{g\_pose}\\
+    2. \texttt{comms\_poll()}: Rút lệnh từ \texttt{s\_rxQueue}\\
+    3. \texttt{run\_nav()}: \texttt{TURN $\to$ DRIVE $\to$ FINAL\_TURN}\\
+    4. Phát Telemetry \texttt{MOVING} mỗi $150\text{ ms}$\\
+    5. \texttt{comms\_service()}: Quản lý phát lại \texttt{s\_txQueue}
+  };
+
+  \draw[arr] (wifi_rx.east) -- (q_rx.west);
+  \draw[arr] (q_rx.east) -- (loop.west |- q_rx);
+  \draw[arr] (wifi_tx.east) -- (q_res.west);
+  \draw[arr] (q_res.east) -- (loop.west |- q_res);
+  \draw[arr] (loop.west |- q_tx) -- (q_tx.east);
+  \draw[arr] (q_tx.west) -- ++(-0.32,0) |- (wifi_tx.east);
+  \draw[arr] (isr.east) -- node[below, font=\tiny] {\texttt{volatile s\_ticksA/B}} (loop.west |- isr);
+\end{tikzpicture}
+\caption{Kiến trúc tách lớp bất đồng bộ giữa truyền thông, ngắt IRAM và điều khiển $200\text{ Hz}$ trên Robot ESP32}
+\label{fig:robot_rtos}
+\end{figure}
+
+Trên \textbf{ESP32 Coordinator}, phần mềm được thiết kế chuyên biệt trên hệ điều hành thời gian thực \textbf{FreeRTOS gồm 5 tác vụ độc lập ghim cố định vào hai nhân xử lý} (\texttt{xTaskCreatePinnedToCore}), giao tiếp qua 3 hàng đợi và 1 nhóm cờ sự kiện \texttt{xRobotAckEvent} như trình bày tại Hình~\ref{fig:coord_rtos} và Bảng~\ref{tab:coord_rtos_table}. Thiết kế này giải quyết triệt để bài toán bất đối xứng thời gian: trong khi \texttt{task\_cmd\_handler} trên Nhân 1 đang ngủ chờ robot thực thi một chặng di chuyển kéo dài vài giây trên nhóm cờ sự kiện, các tác vụ trên Nhân 0 và \texttt{task\_robot\_status} vẫn liên tục chuyển tiếp luồng bản tin tọa độ \texttt{MOVING} $150\text{ ms}$ của xe lên Raspberry Pi mà không mất một dòng dữ liệu nào.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  scale=0.86, transform shape,
+  node distance=0.42cm and 0.55cm,
+  tsk/.style={rectangle, draw=blue!75!black, fill=blue!6, rounded corners=3pt, text width=3.95cm, align=center, inner sep=4.5pt, font=\scriptsize},
+  sync/.style={rectangle, draw=orange!80!black, fill=orange!10, rounded corners=2pt, text width=3.15cm, align=center, inner sep=3.8pt, font=\scriptsize\bfseries},
+  arr/.style={->, >=Stealth, line width=0.85pt, black!80}
+]
+  \node[tsk, draw=teal!75!black, fill=teal!6] (urx) {\textbf{\texttt{task\_uart\_rx}} (Core 0, Prio 4)\\Đọc dòng JSON-Lines từ UART0\\Phân tích thành \texttt{PiCommand}};
+  \node[tsk, draw=teal!75!black, fill=teal!6, below=0.48cm of urx] (utx) {\textbf{\texttt{task\_uart\_tx}} (Core 0, Prio 5)\\Ghi tuần tự \texttt{PiResponse} ra UART0\\(Mức ưu tiên cao nhất)};
+  \node[tsk, draw=teal!75!black, fill=teal!6, below=0.48cm of utx] (hb) {\textbf{\texttt{task\_heartbeat}} (Core 0, Prio 1)\\Chu kỳ $5000\text{ ms}$: Ping xe im lặng,\\báo \texttt{system\_info} \& sĩ số trực tuyến};
+  \node[tsk, draw=purple!75!black, fill=purple!6, below=0.48cm of hb] (cb) {\textbf{Callback \texttt{on\_espnow\_recv}} (Core 0)\\Thu gói $28\text{B}$ từ 6 địa chỉ MAC xe};
+
+  \node[sync, right=0.62cm of urx] (qcmd) {\texttt{xCmdQueue}\\($8 \times \texttt{PiCommand}$)};
+  \node[sync, right=0.62cm of utx] (qtx) {\texttt{xTxQueue}\\($32 \times \texttt{PiResponse}$)};
+  \node[sync, right=0.62cm of cb] (qrx) {\texttt{xRobotRxQueue}\\($32 \times 28\text{B Status}$)};
+  \node[sync, right=0.62cm of hb, draw=red!70!black, fill=red!8] (ev) {\texttt{xRobotAckEvent}\\(\texttt{EventGroup}: 6 bit ACK\\+ 6 bit ERR cho R1..R6)};
+
+  \node[tsk, right=0.8cm of qcmd, text width=4.2cm] (cmdh) {\textbf{\texttt{task\_cmd\_handler}} (Core 1, Prio 3)\\Phát khung ESP-NOW $18\text{B}$ \& chờ bit\\trên \texttt{EventGroup} (Timeout $15\text{ s}$ /\\Điểm danh đồng loạt $400\text{ ms}$)};
+  \node[tsk, right=0.8cm of qrx, text width=4.2cm, yshift=0.88cm] (rstat) {\textbf{\texttt{task\_robot\_status}} (Core 1, Prio 2)\\Cập nhật \texttt{robot\_registry}, bật bit\\ACK/ERR \& đẩy Pose thời gian thực};
+
+  \draw[arr] (urx.east) -- (qcmd.west);
+  \draw[arr] (qcmd.east) -- (cmdh.west);
+  \draw[arr] (qtx.west) -- (utx.east);
+  \draw[arr] (hb.east) -- ++(0.3,0) |- ($(qtx.south west)+(0,0.1)$);
+  \draw[arr] (cb.east) -- (qrx.west);
+  \draw[arr] (qrx.east) -- (rstat.west |- qrx);
+  \draw[arr] (rstat.west |- ev) -- (ev.east);
+  \draw[arr] (ev.east) ++(0,0.2) -- ++(0.32,0) |- (cmdh.south);
+  \draw[arr] (cmdh.south) ++(-0.55,0) |- (qtx.east);
+  \draw[arr] (rstat.north) |- ($(qtx.south east)+(0,0.1)$);
+\end{tikzpicture}
+\caption{Kiến trúc đa nhiệm 5 tác vụ FreeRTOS trên 2 nhân của bộ điều phối ESP32 Coordinator}
+\label{fig:coord_rtos}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Cấu hình phân bổ nhân, mức ưu tiên, ngăn xếp và vai trò của 5 tác vụ FreeRTOS trên Coordinator}
+\label{tab:coord_rtos_table}
+\footnotesize
+\begin{tabular}{|L{2.7cm}|C{1.15cm}|C{1.2cm}|C{1.35cm}|L{6.9cm}|}
+\hline
+\textbf{Tên tác vụ} & \textbf{Nhân} & \textbf{Ưu tiên} & \textbf{Stack (B)} & \textbf{Cơ chế đồng bộ và nhiệm vụ điều phối} \\
+\hline
+\texttt{task\_uart\_tx} & Core 0 & 5 & $3.072$ & Rút tuần tự từ \texttt{xTxQueue} xuất ra UART0; giữ độc quyền ghi cổng nối tiếp tránh trộn lẫn ký tự JSON giữa các tác vụ. \\ \hline
+\texttt{task\_uart\_rx} & Core 0 & 4 & $6.144$ & Đọc dòng JSON-Lines từ Pi, kiểm tra cấu trúc và đẩy vào \texttt{xCmdQueue} (chờ tối đa $200\text{ ms}$); phát ngay bản tin \texttt{fault} nếu lỗi cú pháp. \\ \hline
+\texttt{task\_cmd\_handler} & Core 1 & 3 & $8.192$ & Thực thi lệnh xuống từng xe qua ESP-NOW; hỗ trợ cả chờ hoàn thành waypoint ($15\text{ s}$) và phát \texttt{PING} đồng loạt 6 xe trong cửa sổ $400\text{ ms}$. \\ \hline
+\texttt{task\_robot\_status} & Core 1 & 2 & $6.144$ & Giải mã gói $28\text{B}$ từ \texttt{xRobotRxQueue}, phân biệt tức thời bit thành công (\texttt{ROBOT\_ACK\_BIT}) với bit lỗi phần cứng (\texttt{ROBOT\_ERR\_BIT}). \\ \hline
+\texttt{task\_heartbeat} & Core 0 & 1 & $4.096$ & Chu kỳ $5.000\text{ ms}$: thăm dò xe im lặng $> 5\text{ s}$, đánh dấu ngoại tuyến nếu $> 10\text{ s}$ và gửi báo cáo danh sách trực tuyến cùng bộ nhớ Heap trống. \\ \hline
+\end{tabular}
+\end{table}
+
+\subsection{Thiết kế giao thức truyền thông hai tầng và Giao diện giám sát Web}
+Giao thức truyền thông được thiết kế chuyên biệt hóa theo đặc tính vật lý của từng chặng:
+\begin{itemize}
+  \item \textbf{Chặng Pi $\leftrightarrow$ Coordinator (USB-UART0, $115200\text{ bps}$, JSON-Lines):} Mỗi bản tin là một đối tượng JSON khép kín trên một dòng kết thúc bằng \texttt{\textbackslash n}, gồm các trường chuẩn \texttt{version}, \texttt{seq}, \texttt{type} và \texttt{payload}. Chiều xuống gồm các lệnh \texttt{waypoint}, \texttt{set\_led}, \texttt{ping}, \texttt{emergency\_stop}; chiều lên gồm \texttt{ack}, \texttt{robot\_status}, \texttt{system\_info} và \texttt{fault}. Khi mở cổng Serial nối với chip CH340, trình điều khiển trên Pi chủ động hạ các đường \texttt{DTR/RTS} để ngăn hiện tượng tự động đặt lại (\textit{auto-reset}) ESP32 Coordinator.
+  \item \textbf{Chặng Coordinator $\leftrightarrow$ 6 Robot (ESP-NOW $2{,}4\text{ GHz}$, khung nhị phân đóng gói chặt \texttt{\_\_attribute\_\_((packed))}):} Để tối thiểu hóa thời gian chiếm dụng kênh vô tuyến dưới $1\text{ ms}$, mọi gói lệnh chiều xuống (\texttt{RobotCmdPacket} và \texttt{RobotLedPacket}) có kích thước cố định \textbf{$18\text{ byte}$} và gói trạng thái chiều lên (\texttt{RobotStatusPacket}) có kích thước cố định \textbf{$28\text{ byte}$} (được kiểm tra cứng ngay lúc biên dịch bằng \texttt{static\_assert}), mang đầy đủ tọa độ Odometry thực (\texttt{float x\_mm, y\_mm, yaw\_rad}), tổng xung hai bánh (\texttt{int32\_t tick\_A, tick\_B}), chỉ số \texttt{rssi\_dbm} và mã lỗi phần cứng \texttt{error\_code} (Hình~\ref{fig:espnow_frames}).
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  box/.style={rectangle, draw=blue!70!black, fill=blue!5, rounded corners=3pt, text width=13.5cm, align=left, inner sep=5.5pt, font=\scriptsize}
+]
+  \node[box] (cmd) {\textbf{Khung lệnh chiều xuống -- \texttt{RobotCmdPacket} (18 byte cố định):}\\
+  \texttt{cmd\_type (1B)} $\mid$ \texttt{robot\_id (1B)} $\mid$ \texttt{move\_id (1B)} $\mid$ \texttt{wp\_index (1B)} $\mid$ \texttt{wp\_count (1B)} $\mid$ \texttt{x\_mm (int16, 2B)} $\mid$ \texttt{y\_mm (int16, 2B)} $\mid$ \texttt{heading\_mrad (int16, 2B)} $\mid$ \texttt{speed (1B)} $\mid$ \texttt{reserved (6B)}};
+  \node[box, below=0.38cm of cmd, draw=teal!75!black, fill=teal!5] (st) {\textbf{Khung phản hồi chiều lên -- \texttt{RobotStatusPacket} (28 byte cố định):}\\
+  \texttt{robot\_id (1B)} $\mid$ \texttt{status (1B)} $\mid$ \texttt{move\_id (1B)} $\mid$ \texttt{wp\_index (1B)} $\mid$ \texttt{battery\_pct (1B)} $\mid$ \texttt{rssi\_dbm (int8, 1B)} $\mid$ \texttt{error\_code (1B)} $\mid$ \texttt{reserved (1B)} $\mid$ \texttt{x\_mm (float, 4B)} $\mid$ \texttt{y\_mm (float, 4B)} $\mid$ \texttt{yaw\_rad (float, 4B)} $\mid$ \texttt{tick\_A (int32, 4B)} $\mid$ \texttt{tick\_B (int32, 4B)}};
+\end{tikzpicture}
+\caption{Cấu trúc trường byte của giao thức nhị phân ESP-NOW hai chiều giữa Coordinator và 6 Robot}
+\label{fig:espnow_frames}
+\end{figure}
+
+\textbf{Giao diện giám sát và điều khiển Web} được phát triển bằng React, TypeScript và giao tiếp hai chiều bất đồng bộ qua WebSocket với máy chủ Python trên Raspberry Pi (Hình~\ref{fig:web_ui_combined}). Giao diện được bọc lớp bảo vệ chống lỗi dữ liệu (\texttt{ErrorBoundary}) và tích hợp đầy đủ bốn nhóm tính năng phục vụ cả vận hành thi đấu lẫn kiểm tra kỹ thuật: (1) Màn hình chẩn đoán tiền khởi động kiểm tra trạng thái hiệu chuẩn camera và điểm danh đội hình xe; (2) Chế độ \textit{Debug phần cứng} cho phép vào bàn kiểm thử ngay cả khi chỉ bật nguồn $1$ xe đơn lẻ và chỉ hiển thị đúng các xe đang hiện diện thực tế; (3) Màn hình trận đấu hiển thị song song bàn cờ số và luồng video nắn phẳng đẳng hướng $1040 \times 800\text{ px}$ kèm nút \textit{Đồng bộ thế cờ từ Camera} cập nhật tức thời vị trí thực của các xe trên sa bàn lên mô hình logic; và (4) Cửa sổ nhật ký giám sát trực tiếp từng gói JSON-Lines TX/RX trên cổng UART0.
+
+\begin{figure}[H]
+\centering
+\begin{minipage}{0.485\textwidth}
+  \centering
+  \includegraphics[width=\textwidth]{web.png}
+  \par\vspace{2pt}{\footnotesize a) Màn hình kiểm tra phần cứng và điểm danh 6 robot}
+\end{minipage}
+\hfill
+\begin{minipage}{0.485\textwidth}
+  \centering
+  \includegraphics[width=\textwidth]{giao_dien_trong_tran_co_camera.png}
+  \par\vspace{2pt}{\footnotesize b) Giao diện trận đấu tích hợp luồng Camera ArUco trực tiếp}
+\end{minipage}
+\caption{Giao diện giám sát và điều khiển hệ thống đa robot qua trình duyệt Web}
+\label{fig:web_ui_combined}
+\end{figure}
+
+\subsection{Tích hợp phần mềm trung tâm trên Raspberry Pi 3}
+Tầng xử lý trung tâm trên Raspberry Pi 3 được tổ chức thành 4 dịch vụ không chặn giao tiếp qua không gian trạng thái chia sẻ an toàn luồng (\texttt{MorrisBackend}):
+\begin{itemize}
+  \item \textbf{Dịch vụ thị giác HTTP/MJPEG (\texttt{camera\_service.py}):} Chạy luồng thu nhận khung ảnh riêng biệt để luôn giữ khung mới nhất không trễ bộ đệm, xuất đồng thời điểm cuối \texttt{/video} (ảnh gốc kèm nhãn hướng xe), \texttt{/warped} (ảnh nắn phẳng đẳng hướng $1040 \times 800\text{ px}$) và \texttt{/status} (tọa độ chiếu phẳng 3D kèm cờ an toàn \texttt{control\_calibrated}).
+  \item \textbf{Động cơ trạng thái ván đấu và đồng bộ thực tế (\texttt{backend.py}):} Quản lý máy trạng thái luật chơi, kích hoạt \texttt{minimax.py} và \texttt{board\_planner.py}, đồng thời cung cấp hàm \texttt{sync\_board\_from\_camera()} cho phép quét tọa độ 3D tức thời của các xe hiện diện trên bàn cờ ($0..8$) và bãi đỗ (\texttt{bay\_1..6}) để khôi phục thế cờ thực tế chỉ bằng một nút bấm trên giao diện Web.
+  \item \textbf{Trình điều phối nối tiếp và máy chủ WebSocket (\texttt{serial\_coordinator.py}, \texttt{websocket\_server.py}):} Duy trì luồng đọc bất đồng bộ JSON-Lines từ Coordinator, phát trực tuyến nhật ký gói tin và bảng trạng thái \texttt{present\_robot\_ids} lên trình duyệt với độ trễ dưới $20\text{ ms}$.
+\end{itemize}
+
+\section{Tích hợp hệ thống}
+
+\subsection{Quy trình tích hợp phần cứng -- phần mềm theo từng tầng}
+Để cô lập sớm các nguồn lỗi giao tiếp liên tầng, hệ thống được tích hợp theo quy trình tăng dần từ dưới lên trên: (1) Kiểm chuẩn độc lập từng robot ở Tầng 3 (hiệu chuẩn độ lệch không tải MPU6050, học mẫu tương phản trắng/đen cho 5 mắt TCRT5000L lưu vào NVS thông qua nút cứng \texttt{GPIO 4}, kiểm tra chiều Encoder và chiều cầu H DRV8833 bằng nút chạy thử \texttt{GPIO 13}); (2) Tích hợp mạng sao ESP-NOW giữa Tầng 2 (Coordinator) và 6 robot, xác nhận điểm danh đồng loạt 6 địa chỉ MAC và độ ổn định kênh 1 ở $2{,}4\text{ GHz}$; (3) Tích hợp cầu nối USB-UART0 với Tầng 1 (Raspberry Pi) và dịch vụ Camera ArUco chiếu 3D ở độ cao $1400\text{ mm}$; và (4) Khép kín vòng lặp điều phối tự động từ giao diện Web qua động cơ Minimax xuống sa bàn vật lý.
+
+\subsection{Chu trình vận hành khép kín và cơ chế xác minh -- hiệu chỉnh liên phân hệ}
+Hình~\ref{fig:closed_loop_sequence} mô tả tuần tự tương tác thời gian thực giữa các phân hệ trong một chu kỳ nước đi hoàn chỉnh cùng hai lớp bảo vệ khép kín:
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  font=\scriptsize,
+  lifeline/.style={rectangle, draw=blue!80!black, fill=blue!8, rounded corners=2pt, font=\scriptsize\bfseries, minimum width=2.2cm, minimum height=0.65cm, align=center},
+  msg/.style={->, >=Stealth, line width=0.75pt, blue!75!black},
+  ret/.style={->, >=Stealth, line width=0.75pt, teal!75!black, dashed}
+]
+  \node[lifeline] (l_cam) at (0,0) {Camera 3D\\($1400\text{ mm}$)};
+  \node[lifeline] (l_pi)  at (3.6,0) {Raspberry Pi\\(Minimax + Planner)};
+  \node[lifeline] (l_co)  at (7.5,0) {Coordinator\\(FreeRTOS)};
+  \node[lifeline] (l_rb)  at (11.3,0) {Robot $R_k$\\(PID $200\text{ Hz}$)};
+
+  \foreach \n in {l_cam, l_pi, l_co, l_rb} {
+    \draw[gray!70, line width=0.7pt] (\n.south) -- ++(0,-6.45);
+  }
+
+  \draw[ret] (0,-0.75) -- node[above] {1. Pose 3D khởi đầu $(x_0, y_0, \theta_{\text{cam}})$ \& Thế cờ $B$} (3.6,-0.75);
+  \node[draw=blue!60!black, fill=white, rounded corners=2pt, inner sep=2.5pt] at (3.6,-1.45) {2. Minimax chọn $a^* \to$ BFS/LIFO sinh chuỗi waypoint};
+  \draw[msg] (3.6,-2.15) -- node[above] {3. JSON \texttt{waypoint} (\texttt{wp=0}: đồng bộ gốc; \texttt{wp=1..m}: đích)} (7.5,-2.15);
+  \draw[msg] (7.5,-2.65) -- node[above] {4. ESP-NOW \texttt{RobotCmdPacket} ($18\text{B}$)} (11.3,-2.65);
+
+  \node[draw=orange!80!black, fill=orange!6, rounded corners=2pt, inner sep=2.5pt] at (11.3,-3.35) {5. Nạp $\theta_{\text{cam}}$, thực thi \texttt{TURN} $\to$ \texttt{DRIVE} ($200\text{ Hz}$)};
+  \draw[ret] (11.3,-4.05) -- node[above] {6. Telemetry \texttt{MOVING} ($28\text{B}$ mỗi $150\text{ ms}$)} (7.5,-4.05);
+  \draw[ret] (7.5,-4.35) -- node[above] {Giám sát lệch hành lang ($90 / 150\text{ mm}$) \& Watchdog $1{,}2\text{ s}$} (3.6,-4.35);
+
+  \draw[ret] (11.3,-5.0) -- node[above] {7. Báo \texttt{ARRIVED} + Odometry cuối} (7.5,-5.0);
+  \draw[ret] (7.5,-5.3) -- node[above] {JSON \texttt{ack (completed)}} (3.6,-5.3);
+  \draw[ret] (0,-5.85) -- node[above] {8. Chờ ổn định $150\text{ ms}$, đọc Pose 3D tươi đối chiếu ($\le 40\text{ mm}$)} (3.6,-5.85);
+  \draw[msg, red!75!black] (3.6,-6.3) -- node[above, font=\tiny] {9. (Nếu sai số $> 40\text{ mm}$) Phát tối đa 1 micro-waypoint vi chỉnh tâm nút} (7.5,-6.3);
+\end{tikzpicture}
+\caption{Biểu đồ trình tự tích hợp khép kín một chu kỳ nước đi và cơ chế giám sát -- xác minh hai tầng}
+\label{fig:closed_loop_sequence}
+\end{figure}
+
+\begin{itemize}
+  \item \textbf{Giám sát an toàn trong hành trình (\textit{In-transit Corridor Watchdog}):} Trong suốt quá trình robot di chuyển giữa hai điểm mốc $\mathbf{a} \to \mathbf{b}$, Raspberry Pi tính khoảng cách vuông góc từ tọa độ phản hồi $150\text{ ms}$ tới đoạn thẳng quy hoạch. Nếu độ lệch vượt ngưỡng cảnh báo $90\text{ mm}$, hệ thống ghi nhật ký cảnh báo sớm; nếu vượt ngưỡng nguy hiểm $150\text{ mm}$ hoặc mất tín hiệu quá $1{,}2\text{ s}$, lệnh dừng khẩn cấp \texttt{emergency\_stop} được phát tức thời để ngăn va chạm sang các nút lân cận.
+  \item \textbf{Xác minh chéo hai nguồn và vi chỉnh sau khi đến đích (\textit{Dual-Source Post-Arrival Verification}):} Khi robot gửi báo cáo \texttt{ARRIVED}, tầng trung tâm kiểm tra đồng thời sai số Odometry ($\|\mathbf{p}_{\text{odom}} - \mathbf{p}_{\text{đích}}\|_2 \le 35\text{ mm}$) và chờ $150\text{ ms}$ cho thân xe hết dao động cơ khí rồi lấy mẫu ảnh mới từ Camera ArUco (tuổi mẫu $\le 0{,}5\text{ s}$, chỉ kích hoạt khi \texttt{control\_calibrated = true}) để kiểm tra sai số thực tế ($\|\mathbf{p}_{\text{cam}} - \mathbf{p}_{\text{đích}}\|_2 \le 40\text{ mm}$). Nếu xe dừng lệch vượt ngưỡng này, hệ thống tự động phát tối đa $1$ điểm mốc vi chỉnh ngắn dựa trên tọa độ thật vừa đo để kéo robot về đúng tâm nút giao trước khi chuyển lượt.
+\end{itemize}
+
+\section{Kết luận chương 2}
+Chương 2 đã phân tích định lượng các yêu cầu hệ thống và đề xuất giải pháp tổng thể theo kiến trúc lai phân tầng 3 lớp, phân định rõ vai trò không chồng lấn giữa 5 phân hệ từ nhận thức đến chấp hành. Trọng tâm của chương đã trình bày sâu sắc thiết kế bộ giải quyết định Minimax độ sâu $d = 8$ (làm rõ cấu trúc $5.390$ trạng thái hợp lệ, hàm lượng giá phân tầng trọng số, cắt tỉa Alpha-Beta, bảng băm chuyển vị và cơ chế tra cứu lịch sử theo nhóm đối xứng $D_4$), giải thuật điều phối nhường đường hợp tác đa robot BFS -- LIFO Stack trên đồ thị mạng vạch 15 đỉnh, cùng mô hình định vị thị giác chiếu phẳng 3D bù thị sai độ cao thẻ xe ở $H_{\text{cam}} = 1400\text{ mm}$. Đồng thời, chương đã hoàn thiện thiết kế phần cứng PCB hai lớp cho cụm 6 robot, phần mềm nhúng đa nhiệm FreeRTOS trên Coordinator, bộ điều khiển PID $200\text{ Hz}$ có khóa trôi tĩnh và quy trình tích hợp xác minh khép kín, sẵn sàng cho giai đoạn kiểm chứng thực nghiệm tại Chương 3.

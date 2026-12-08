@@ -6,10 +6,13 @@ is injected so simulation can be tested without a camera, serial port, or robot.
 
 from collections import deque
 from dataclasses import dataclass, field
+import logging
 import math
 import time
 from time import monotonic
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple, Union
+
+log = logging.getLogger(__name__)
 
 from .board_model import (
     BAY_ENTRY_NODES,
@@ -62,11 +65,16 @@ DEFAULT_BAYS_MM: Dict[int, PointMm] = {
     6: (1040.0, 900.0),
 }
 
-MOTION_SPEED_MM_S = 150.0
+MOTION_SPEED_MM_S = 110.0
 ODOM_VERIFY_TOL_MM = 35.0
 CAMERA_VERIFY_TOL_MM = 40.0
+CAMERA_HEADING_VERIFY_TOL_RAD = 0.28   # ~16 do: dung sai goc huong Camera ArUco sau thao tac
 CAMERA_SETTLE_WAIT_S = 0.15
 CAMERA_FRESH_MAX_AGE_S = 0.5
+
+
+def _wrap_angle_rad(angle: float) -> float:
+    return math.atan2(math.sin(angle), math.cos(angle))
 
 
 @dataclass
@@ -84,6 +92,9 @@ class RobotRuntime:
     heading_rad: float = 0.0
     tick_a: Optional[int] = None
     tick_b: Optional[int] = None
+    line_state: Optional[int] = None
+    line_bits: Optional[str] = None
+    line_verified: Optional[bool] = None
     led_color: Optional[str] = None
 
     def __post_init__(self) -> None:
@@ -185,6 +196,70 @@ class MorrisBackend:
                     return dict(p)
         return None
 
+    def _match_board_node_index(self, x_mm: float, y_mm: float, tol_mm: float = 45.0) -> Optional[int]:
+        """Xác định điểm đích (x_mm, y_mm) có phải là một nút trên bàn cờ 0..8 hay không (loại trừ bãi đỗ)."""
+        for nid, (nx, ny) in self.board_nodes_mm.items():
+            if math.hypot(float(x_mm) - float(nx), float(y_mm) - float(ny)) <= tol_mm:
+                return int(nid)
+        return None
+
+    @staticmethod
+    def _classify_board_node_kind(node_idx: Optional[int]) -> str:
+        if node_idx is None:
+            return "NODE_BAY"
+        if node_idx == 4:
+            return "NODE_CENTER"
+        if node_idx in (0, 2, 6, 8):
+            return "NODE_CORNER"
+        return "NODE_EDGE"
+
+    @staticmethod
+    def _evaluate_line_bits_for_board_node(
+        node_idx: Optional[int],
+        target_heading_rad: float,
+        line_bits: Optional[str],
+        line_verified: Optional[bool],
+    ) -> Tuple[Optional[bool], str]:
+        """Kiểm tra trạng thái 5 mắt TCRT5000L khi xe dừng tại nút bàn cờ 0..8.
+
+        Trả về `(None, "no_telemetry")` nếu gói phản hồi từ phần cứng cũ chưa gửi `line_bits`/`line_verified`.
+        """
+        bits = str(line_bits).strip() if isinstance(line_bits, str) else ""
+        has_bits = len(bits) == 5 and all(c in ("0", "1") for c in bits)
+        if not has_bits and line_verified is None:
+            return None, "no_telemetry"
+        if node_idx is None:
+            return True, "staging_bay_exempt"
+        if line_verified is True:
+            return True, f"firmware_verified({bits or 'ok'})"
+        if line_verified is False:
+            if bits == "11111":
+                return False, "all_white_pointing_outside_line(11111)"
+            return False, f"firmware_line_unverified({bits or 'unmatched'})"
+
+        # Nếu chỉ có chuỗi `line_bits` mà không có cờ `line_verified` tường minh:
+        if bits == "11111":
+            return False, "all_white_pointing_outside_line(11111)"
+        core3 = bits[1:4]
+        if node_idx == 4:  # B2 NODE_CENTER
+            ok = "0" in core3
+            return ok, f"center_core({bits})"
+        if node_idx in (0, 2, 6, 8):  # NODE_CORNER
+            a = abs(_wrap_angle_rad(target_heading_rad))
+            is_diag = abs(a - math.pi / 4.0) < 0.38 or abs(a - 3.0 * math.pi / 4.0) < 0.38
+            if is_diag:
+                ok = core3 in ("101", "001", "100", "000")
+            else:
+                ok = bits not in ("11111", "11100", "00111", "11110", "01111") and (
+                    core3 in ("101", "001", "100") or bits[2] == "0"
+                )
+            return ok, f"corner_check({bits})"
+        # NODE_EDGE (B1, B3, A2, C2)
+        ok = bits in ("11011", "10011", "11001", "10001") or (
+            bits[2] == "0" and bits not in ("11100", "00111")
+        )
+        return ok, f"edge_check({bits})"
+
     def _verify_waypoint_closed_loop(
         self,
         robot_id: int,
@@ -193,17 +268,31 @@ class MorrisBackend:
         target_pose: Tuple[float, float, float],
         ack_payload: Dict[str, Any],
     ) -> Dict[str, Any]:
-        """Xác minh khép kín 2 bước (Odometry + Camera ArUco tươi) ngay sau mỗi waypoint (index > 0).
-
-        - Bước 1 (Odometry): So sánh (x_mm, y_mm) từ gói ACK 28-byte với (target_x, target_y) (ngưỡng ±35 mm).
-        - Bước 2 (Camera ArUco): Chờ ~150 ms lấy frame mới nhất không stale (đã bù 60 mm):
-          + Nếu sai số Camera <= 40 mm -> verified_by = "camera+odom".
-          + Nếu thẻ bị khuất tạm thời nhưng Odometry <= 35 mm -> verified_by = "odom_only".
-          + Nếu Camera đo lệch > 40 mm -> kích hoạt tối đa 1 lần micro-waypoint bù sai số (wp_index = 0 đồng bộ
-            pose/heading thật từ Camera + wp_index = 1 tiến nốt về đích). Nếu vẫn lệch > 40 mm -> VERIFICATION_FAILED.
-        """
+        """Nghiệm thu kép khép kín (Camera ArUco tươi + Bitmask 5 mắt cảm biến line + Odometry) sau mỗi waypoint (index > 0)."""
         target_x, target_y, target_heading = float(target_pose[0]), float(target_pose[1]), float(target_pose[2])
         robot = self.robots.get(robot_id)
+        target_board_node = self._match_board_node_index(target_x, target_y)
+        node_label = NODE_LABELS[target_board_node] if target_board_node is not None else "BAY/PATH"
+        node_kind = self._classify_board_node_kind(target_board_node)
+
+        # Cập nhật trạng thái cảm biến line từ gói ACK / robot_status
+        line_bits = ack_payload.get("line_bits")
+        line_verified_flag = ack_payload.get("line_verified")
+        line_state_val = ack_payload.get("line_state")
+        if robot is not None:
+            if line_state_val is not None:
+                robot.line_state = int(line_state_val)
+            if isinstance(line_bits, str):
+                robot.line_bits = line_bits
+            if line_verified_flag is not None:
+                robot.line_verified = bool(line_verified_flag)
+
+        line_ok, line_detail = self._evaluate_line_bits_for_board_node(
+            target_board_node,
+            target_heading,
+            line_bits if isinstance(line_bits, str) else None,
+            bool(line_verified_flag) if line_verified_flag is not None else None,
+        )
 
         # Cập nhật pose odometry từ gói ACK (nếu có)
         odom_x = ack_payload.get("x_mm")
@@ -240,30 +329,99 @@ class MorrisBackend:
                 else (float(odom_yaw) if odom_yaw is not None else target_heading)
             )
             cam_err_mm = math.hypot(cam_x - target_x, cam_y - target_y)
+            cam_heading_err_rad = abs(_wrap_angle_rad(cam_heading_rad - target_heading))
+            cam_heading_ok = cam_heading_err_rad <= CAMERA_HEADING_VERIFY_TOL_RAD
+
             if cam_err_mm <= CAMERA_VERIFY_TOL_MM:
                 if robot is not None:
                     robot.x_mm = cam_x
                     robot.y_mm = cam_y
                     robot.heading_rad = cam_heading_rad
+
+                if target_board_node is not None and line_ok is True:
+                    status_badge = f"CAMERA + LINE_BITS={line_bits or 'OK'} OK"
+                    verified_by = "camera+line+odom"
+                    log.info(
+                        "[DUAL-VERIFY] Robot %d at %s (%s): %s | cam_err=%.1fmm heading_err=%.1fdeg (%s)",
+                        robot_id,
+                        node_label,
+                        node_kind,
+                        status_badge,
+                        cam_err_mm,
+                        math.degrees(cam_heading_err_rad),
+                        line_detail,
+                    )
+                elif target_board_node is not None and line_ok is False:
+                    status_badge = "CAMERA OK / LINE UNVERIFIED"
+                    verified_by = "camera_only_line_warn"
+                    warn_msg = (
+                        f"camera_ok_but_line_unverified:{node_label}({node_kind}):"
+                        f"bits={line_bits or 'N/A'}:{line_detail}"
+                    )
+                    log.warning(
+                        "[DUAL-VERIFY] Robot %d at %s (%s): Camera ArUco OK (err=%.1fmm, heading_err=%.1fdeg) "
+                        "nhưng đầu dò line chưa bắt chuẩn vạch (%s, line_bits=%s)",
+                        robot_id,
+                        node_label,
+                        node_kind,
+                        cam_err_mm,
+                        math.degrees(cam_heading_err_rad),
+                        line_detail,
+                        line_bits,
+                    )
+                    self._emit(
+                        "transit_warning",
+                        robot_id=robot_id,
+                        node=node_label,
+                        node_kind=node_kind,
+                        line_bits=line_bits,
+                        line_verified=False,
+                        cam_error_mm=round(cam_err_mm, 1),
+                        heading_error_deg=round(math.degrees(cam_heading_err_rad), 1),
+                        message=warn_msg,
+                    )
+                else:
+                    status_badge = "CAMERA+ODOM OK"
+                    verified_by = "camera+odom"
+
+                if target_board_node is not None and not cam_heading_ok:
+                    log.warning(
+                        "[DUAL-VERIFY] Robot %d at %s: góc hướng Camera lệch %.1f deg so với mục tiêu %.1f deg",
+                        robot_id,
+                        node_label,
+                        math.degrees(cam_heading_err_rad),
+                        math.degrees(target_heading),
+                    )
+
                 self._emit(
                     "waypoint_verified",
                     robot_id=robot_id,
                     wp_index=waypoint_index,
                     wp_count=waypoint_count,
-                    status="CAMERA+ODOM OK",
-                    verified_by="camera+odom",
+                    node=node_label,
+                    node_kind=node_kind,
+                    status=status_badge,
+                    verified_by=verified_by,
                     target_x_mm=round(target_x, 1),
                     target_y_mm=round(target_y, 1),
                     x_mm=round(cam_x, 1),
                     y_mm=round(cam_y, 1),
                     cam_error_mm=round(cam_err_mm, 1),
+                    cam_heading_error_deg=round(math.degrees(cam_heading_err_rad), 1),
+                    cam_heading_ok=cam_heading_ok,
                     odom_error_mm=round(odom_err_mm, 1) if odom_err_mm is not None else None,
+                    line_bits=line_bits,
+                    line_verified=line_ok,
                 )
                 return {
                     "ok": True,
-                    "verified_by": "camera+odom",
+                    "verified_by": verified_by,
                     "cam_error_mm": round(cam_err_mm, 1),
+                    "cam_heading_error_deg": round(math.degrees(cam_heading_err_rad), 1),
+                    "cam_heading_ok": cam_heading_ok,
                     "odom_error_mm": round(odom_err_mm, 1) if odom_err_mm is not None else None,
+                    "line_bits": line_bits,
+                    "line_verified": line_ok,
                     "ack": ack_payload,
                 }
 
@@ -505,6 +663,12 @@ class MorrisBackend:
                     robot.tick_a = int(async_event["tick_A"])
                 if async_event.get("tick_B") is not None:
                     robot.tick_b = int(async_event["tick_B"])
+                if async_event.get("line_state") is not None:
+                    robot.line_state = int(async_event["line_state"])
+                if isinstance(async_event.get("line_bits"), str):
+                    robot.line_bits = str(async_event["line_bits"])
+                if async_event.get("line_verified") is not None:
+                    robot.line_verified = bool(async_event["line_verified"])
                 self._emit_robot_status(
                     robot,
                     move_id=async_event.get("move_id"),
@@ -564,6 +728,9 @@ class MorrisBackend:
                     "heading_deg": round((math.degrees(r.heading_rad) + 90.0) % 360.0, 1),
                     "battery": r.battery,
                     "rssi_dbm": r.rssi_dbm,
+                    "line_state": r.line_state,
+                    "line_bits": r.line_bits,
+                    "line_verified": r.line_verified,
                     "qr_seen": qr_seen,
                     "present": rid in present_set,
                 }
@@ -790,7 +957,7 @@ class MorrisBackend:
             "present_robot_ids": snap["present_robot_ids"],
         }
 
-    def debug_move_robot(self, robot_id: int, target_node: int, speed: int = 120) -> Dict[str, Any]:
+    def debug_move_robot(self, robot_id: int, target_node: int, speed: int = 100) -> Dict[str, Any]:
         """Điều khiển trực tiếp 1 xe bất kỳ tới ô đích trong chế độ Debug (chỉ cần >= 1 xe)."""
         if robot_id not in self.robots:
             raise IllegalMove(f"unknown robot_id={robot_id}")
@@ -1164,6 +1331,9 @@ class MorrisBackend:
             "heading_mrad": int(round(robot.heading_rad * 1000)),
             "tick_A": robot.tick_a,
             "tick_B": robot.tick_b,
+            "line_state": robot.line_state,
+            "line_bits": robot.line_bits,
+            "line_verified": robot.line_verified,
         }
         if move_id is not None:
             payload["move_id"] = int(move_id)

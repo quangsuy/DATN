@@ -1,4 +1,5 @@
 import ctypes
+from pathlib import Path
 import re
 import unittest
 
@@ -6,8 +7,19 @@ from .coordinator_protocol import decode_message, hex_to_rgb
 from .serial_coordinator import SerialCoordinatorTransport
 from .test_serial_coordinator import FakeSerial
 
-HEADER = r"c:\Users\Quang\Downloads\DATN\coordinator_esp32\espnow_protocol.h"
-ROBOT_HEADER = r"c:\Users\Quang\Downloads\DATN\code_xe\espnow_protocol.h"
+
+def _find_repo_header(subpath: str) -> Path:
+    """Tìm đường dẫn tương đối đa nền tảng (Windows & Linux Pi) tới các header C++ của firmware."""
+    here = Path(__file__).resolve()
+    for anc in (here.parents[2], *here.parents):
+        cand = anc / subpath
+        if cand.is_file():
+            return cand
+    return here.parents[2] / subpath
+
+
+HEADER = _find_repo_header("coordinator_esp32/espnow_protocol.h")
+ROBOT_HEADER = _find_repo_header("code_xe/espnow_protocol.h")
 
 C_TYPES = {
     "uint8_t": ctypes.c_uint8,
@@ -53,6 +65,8 @@ class SetLedAndFirmwareLayoutTests(unittest.TestCase):
             self.assertEqual(struct_size(source, "RobotStatusPacket"), 28)
             self.assertIn("static_assert(sizeof(RobotCmdPacket)    == 18", source)
             self.assertIn("static_assert(sizeof(RobotStatusPacket) == 28", source)
+            self.assertIn("uint8_t  line_state;", source)
+            self.assertIn("LINE_STATE_VERIFIED", source)
             self.assertNotIn("_Static_assert", source)
 
 

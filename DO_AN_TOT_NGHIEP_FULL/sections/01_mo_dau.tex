@@ -1,0 +1,48 @@
+% ==================== MỞ ĐẦU ====================
+\clearpage
+\pagenumbering{arabic}
+\pagestyle{fancy}
+\markboth{Mở đầu}{}
+
+\chapter*{MỞ ĐẦU}
+\addcontentsline{toc}{chapter}{MỞ ĐẦU}
+
+\section*{1. Đặt vấn đề và tính cấp thiết của đề tài}
+Trong quá trình tự động hóa sản xuất và kho vận hiện đại, các hệ thống đa robot di động (\textit{Multi-Robot Systems} -- MRS) và robot bầy đàn đang dần thay thế các tác tử đơn lẻ nhờ khả năng chia sẻ tải công việc, mở rộng linh hoạt và duy trì hoạt động ngay cả khi một phần tử gặp sự cố. Tuy nhiên, việc triển khai một đội hình nhiều robot vật lý cùng hoạt động trong không gian hẹp đặt ra một bài toán kỹ thuật liên ngành phức tạp: hệ thống không chỉ cần một thuật toán ra quyết định chiến thuật đúng đắn ở tầng logic, mà còn phải chuyển hóa quyết định đó thành chuỗi quỹ đạo không va chạm, truyền thông độ trễ thấp và điều khiển chuyển động chính xác trước các nhiễu loạn cơ điện tử thực tế (trượt bánh xe, trôi con quay hồi chuyển, biến thiên ánh sáng và thị sai hình học của camera).
+
+Phần lớn các nghiên cứu cơ bản về thuật toán tìm kiếm đối kháng như Minimax thường chỉ dừng lại ở môi trường mô phỏng phần mềm thuần túy, nơi trạng thái bàn cờ được giả định biết trước chính xác và mọi hành động diễn ra tức thời không có kích thước vật lý. Ngược lại, nhiều mô hình xe tự hành dò vạch truyền thống chỉ giải quyết bài toán điều khiển cục bộ cho một xe đơn lẻ mà thiếu tầng suy luận chiến thuật và điều phối nhường đường hợp tác giữa nhiều xe. Trò chơi đối kháng Cờ ba quân (\textit{Three Men's Morris}) với 6 robot tự hành chia làm hai phe hoạt động trên cùng một đồ thị lưới vật lý là một bài toán kiểm chứng tiêu biểu để kết nối hai miền nghiên cứu trên: mỗi nước đi chiến thuật của thuật toán Minimax kéo theo yêu cầu định vị toàn cục theo thời gian thực, giải quyết xung đột hành lang giữa các thân xe vật lý và xác minh sai số dừng tại nút giao. Xuất phát từ yêu cầu khoa học và thực tiễn đó, nhóm lựa chọn thực hiện đề tài: \textbf{``Nghiên cứu, ứng dụng thuật toán Minimax trong bài toán ra quyết định và điều phối Robot bầy đàn''}.
+
+\section*{2. Mục tiêu nghiên cứu}
+Mục tiêu tổng quát của đề tài là nghiên cứu, thiết kế và chế tạo hoàn chỉnh một hệ thống đa robot tự hành hoạt động khép kín từ khâu nhận thức thị giác, ra quyết định chiến thuật Minimax, điều phối quỹ đạo không va chạm đến điều khiển chấp hành phần cứng. Các mục tiêu cụ thể bao gồm:
+\begin{enumerate}
+  \item Mô hình hóa toán học bài toán ra quyết định trên đồ thị Cờ ba quân và thiết kế thuật toán Minimax tích hợp cắt tỉa Alpha-Beta, sắp xếp nước đi ưu tiên, bảng băm chuyển vị và cơ chế tra cứu kinh nghiệm đối xứng nhóm $D_4$, đáp ứng thời gian phản hồi thực trên máy tính nhúng.
+  \item Đề xuất giải pháp quy hoạch đường đi và điều phối nhường đường hợp tác đa bước dựa trên tìm kiếm theo chiều rộng (BFS), giải thuật A* và cấu trúc ngăn xếp (LIFO Stack), bảo đảm 6 robot di chuyển bám đúng mạng vạch vật lý mà không va chạm và không làm sai lệch trạng thái logic của ván đấu.
+  \item Xây dựng hệ thống nhận thức thị giác máy tính từ trên cao sử dụng thẻ mốc ArUco ở độ cao treo camera $1400\text{ mm}$, nắn phẳng đẳng hướng khung chữ nhật $1040 \times 800\text{ điểm ảnh}$ và chiếu phẳng 3D bù thị sai cho thẻ gắn trên nóc xe ($h_{\text{tag}} = 60\text{ mm}$).
+  \item Thiết kế mạch nguyên lý, mạch in PCB hai lớp và chế tạo đồng bộ cụm 6 robot vi sai dùng vi điều khiển ESP32-WROOM-32D cùng bộ điều phối trung tâm ESP32 Coordinator chạy hệ điều hành thời gian thực FreeRTOS, kết nối khép kín với giao diện giám sát Web.
+  \item Thiết lập quy trình thực nghiệm định lượng có đối chứng để đánh giá độc lập từng phân hệ (ra quyết định, điều phối đa robot, định vị thị giác, điều khiển -- truyền thông) và kiểm chứng vận hành tích hợp toàn hệ thống.
+\end{enumerate}
+
+\section*{3. Đối tượng và phạm vi nghiên cứu}
+\begin{itemize}
+  \item \textbf{Đối tượng nghiên cứu:} Thuật toán tìm kiếm đối kháng Minimax và các kỹ thuật tăng tốc duyệt cây; thuật toán quy hoạch lộ trình và giải phóng nút nghẽn đa robot trên đồ thị rời rạc; phương pháp định vị thị giác ArUco bù thị sai 3D kết hợp đo lường quán tính -- bộ mã hóa vòng quay (Odometry); kiến trúc phần mềm nhúng thời gian thực FreeRTOS, truyền thông ESP-NOW và điều khiển chuyển động PID trên robot hai bánh vi sai.
+  \item \textbf{Phạm vi nghiên cứu:} Hệ thống thực nghiệm gồm 6 robot tự hành đồng nhất (chia thành hai đội, mỗi đội 3 robot, kích thước bao mỗi xe khoảng $110 \times 105 \times 60\text{ mm}$) vận hành trong môi trường phẳng trong nhà trên sa bàn kích thước $1362 \times 1022\text{ mm}$ (vùng lưới chiến thuật $3 \times 3$ kích thước $900 \times 900\text{ mm}$, bước lưới $450\text{ mm}$, độ rộng vạch dẫn đường $30\text{ mm}$ và 6 ô chờ hai bên). Trong khuôn khổ đề tài, hệ thống áp dụng kiến trúc điều phối tập trung kết hợp điều khiển chấp hành cục bộ (lai phân tầng), các robot thực thi chuyển động tuần tự theo lịch điều phối đã kiểm chứng an toàn hành lang.
+\end{itemize}
+
+\section*{4. Phương pháp nghiên cứu và đóng góp chính}
+Đề tài kết hợp chặt chẽ bốn phương pháp: (1) \textit{phân tích lý thuyết và quy nạp ngược} để xác lập giá trị tối ưu lý thuyết trò chơi của toàn bộ $5.390$ trạng thái hợp lệ làm chuẩn đối chiếu (\textit{ground-truth oracle}); (2) \textit{mô hình hóa hình học và thiết kế thuật toán} cho tầng điều phối và định vị chiếu 3D; (3) \textit{thiết kế cơ điện tử và lập trình nhúng thời gian thực} trên phần cứng thực tế; và (4) \textit{thực nghiệm tách biệt từng nhân tố} (\textit{ablation study}) để lượng hóa đóng góp của từng kỹ thuật đề xuất.
+
+Các đóng góp kỹ thuật cụ thể của đồ án gồm:
+\begin{itemize}
+  \item Xây dựng bộ giải quyết định Minimax độ sâu $d = 8$ có hàm lượng giá đa tiêu chí phân tầng chặt chẽ kết hợp bảng tra cứu lịch sử đối xứng $D_4$, giảm trên $83\%$ số nút duyệt ở cùng độ sâu nhờ cắt tỉa và bảng băm, đạt độ trễ trung bình dưới $55\text{ ms}$.
+  \item Giải quyết trọn vẹn sự chênh lệch giữa nước đi logic và ràng buộc vật lý trên sa bàn bằng thuật toán điều phối nhường đường dây chuyền BFS -- LIFO Stack bám 100\% cạnh vạch dẫn đường.
+  \item Khắc phục hiện tượng méo tỷ lệ khung hình chữ nhật và sai số thị sai độ cao thẻ xe ở biên bàn cờ bằng mô hình chiếu phẳng 3D có cơ chế tự phát hiện sai lệch hình học camera, hạ sai số định vị tại nút biên xa từ $79{,}4\text{ mm}$ xuống dưới $10\text{ mm}$ trong điều kiện hiệu chuẩn chuẩn xác.
+  \item Hoàn thiện nền tảng phần cứng -- phần mềm mở gồm 6 robot PCB hai lớp, bộ điều phối FreeRTOS 5 tác vụ và giao diện Web hỗ trợ cả chế độ thi đấu lẫn chế độ gỡ lỗi phần cứng đơn lẻ và đồng bộ thế cờ trực tiếp từ camera.
+\end{itemize}
+
+\section*{5. Bố cục của đồ án}
+Ngoài phần Mở đầu, Kết luận và Hướng phát triển, Danh mục tài liệu tham khảo và Phụ lục, nội dung chính của quyển đồ án được cấu trúc theo quy trình giải quyết bài toán kỹ thuật thành 3 chương:
+\begin{itemize}
+  \item \textbf{Chương 1 -- Giới thiệu và tổng quan về bài toán ra quyết định và điều phối đa robot:} Tổng quan về hệ thống đa robot và robot bầy đàn, phân tích các kiến trúc điều khiển, tổng quan các phương pháp ra quyết định đối kháng, quy hoạch đường đi -- tránh va chạm và phát biểu chặt chẽ bài toán nghiên cứu của đề tài.
+  \item \textbf{Chương 2 -- Đề xuất giải pháp và thiết kế hệ thống ra quyết định, điều phối đa robot:} Phân tích định lượng yêu cầu hệ thống; đề xuất kiến trúc lai phân tầng 3 lớp và phân định rõ vai trò từng phân hệ; thiết kế chi tiết giải pháp Minimax, điều phối đa robot BFS/A*/LIFO, định vị thị giác chiếu 3D, phần cứng 6 robot, phần mềm nhúng FreeRTOS/PID và quy trình tích hợp khép kín.
+  \item \textbf{Chương 3 -- Thực nghiệm và đánh giá kết quả:} Thiết lập môi trường và chỉ số đo kiểm; trình bày kết quả thực nghiệm đối chứng cho từng phân hệ (Minimax, điều phối đa robot, định vị 3D, điều khiển PID và truyền thông ESP-NOW, tích hợp toàn hệ thống) kèm phân tích thảo luận khách quan.
+\end{itemize}

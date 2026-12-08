@@ -1,0 +1,559 @@
+% =============================================================================
+% CHƯƠNG 3. THỰC NGHIỆM VÀ ĐÁNH GIÁ KẾT QUẢ
+% =============================================================================
+\chapter{THỰC NGHIỆM VÀ ĐÁNH GIÁ KẾT QUẢ}
+
+\section{Xây dựng mô hình và môi trường thực nghiệm}
+
+\subsection{Mô hình sa bàn thực tế, đội hình 6 robot và cấu hình hệ thống}
+Toàn bộ các thực nghiệm trong chương này được tiến hành trên mô hình phần cứng -- phần mềm thực tế gồm đội hình $6$ robot tự hành vi sai ($R_1, R_2, R_3$ thuộc Đội 1 hiển thị LED xanh lơ; $R_4, R_5, R_6$ thuộc Đội 2 hiển thị LED cam) vận hành trên sa bàn bạt in phẳng kích thước $1362 \times 1022\text{ mm}$ đặt trong môi trường phòng thí nghiệm trong nhà có chiếu sáng đèn huỳnh quang/LED dân dụng tiêu chuẩn (Hình~\ref{fig:exp_arena_setup}).
+
+\begin{figure}[H]
+\centering
+\begin{minipage}{0.485\textwidth}
+  \centering
+  \includegraphics[width=\textwidth]{banco.png}
+  \par\vspace{2pt}{\footnotesize a) Sa bàn số hóa $1362 \times 1022\text{ mm}$ ($9$ nút lưới $450\text{ mm}$ và $6$ ô chờ)}
+\end{minipage}
+\hfill
+\begin{minipage}{0.485\textwidth}
+  \centering
+  \includegraphics[width=\textwidth]{vitrixe.png}
+  \par\vspace{2pt}{\footnotesize b) Bố trí 6 thẻ robot và 4 mốc góc ArUco ($G_{90}\dots G_{93}$)}
+\end{minipage}
+\caption{Mô hình không gian sa bàn thực nghiệm, hệ trục tọa độ chuẩn và bố trí thẻ định vị ArUco}
+\label{fig:exp_arena_setup}
+\end{figure}
+
+Cấu hình chi tiết của môi trường đo kiểm gồm:
+\begin{itemize}
+  \item \textbf{Hệ thống thị giác trên cao:} Camera IP Webcam thu luồng MJPEG độ phân giải $720 \times 480\text{ px}$, treo cố định ở độ cao thực tế $H_{\text{cam}} = 1400\text{ mm}$ so với mặt sàn ($Z = 0$), tọa độ hình chiếu thẳng đứng của tâm ống kính trong hệ quy chiếu gốc $A1(0;0)$ được đo xác lập tại $(X_{\text{nadir}}, Y_{\text{nadir}}) = (451;\ 992)\text{ mm}$, chiều cao thẻ ArUco \texttt{DICT\_5X5\_100} trên nóc mỗi robot là $h_{\text{tag}} = 60\text{ mm}$.
+  \item \textbf{Tầng xử lý trung tâm và truyền thông:} Máy chủ điều hành chạy dịch vụ Python (\texttt{camera\_service}, \texttt{backend}, \texttt{minimax}, \texttt{board\_planner}, \texttt{serial\_coordinator}) kết nối qua cáp USB-UART0 ($115200\text{ bps}$) tới ESP32 Coordinator (\texttt{MAC 38:18:2B:B1:BC:E4}, FreeRTOS 5 tác vụ) và giao tiếp không dây ESP-NOW kênh 1 ($2{,}4\text{ GHz}$) với 6 xe tự hành ESP32-WROOM-32D.
+\end{itemize}
+
+\subsection{Phương pháp đo đạc và bộ chỉ số đánh giá định lượng}
+Để đảm bảo tính khách quan và khả năng tái lập khoa học, mọi kịch bản thực nghiệm đều tuân thủ nguyên tắc \textbf{cô lập từng biến số độc lập} (\textit{controlled experimentation}): khi đánh giá tác động của một kỹ thuật tối ưu hoặc một chế độ hiệu chuẩn, toàn bộ tập dữ liệu đầu vào và các tham số còn lại được giữ cố định. Các đại lượng đo lặp lại nhiều lần được báo cáo đầy đủ cỡ mẫu $N$, giá trị trung bình $\mu$, độ lệch chuẩn $\sigma$ và giá trị cực đại. Bảng~\ref{tab:eval_metrics_spec} tổng hợp hệ thống chỉ số đánh giá cho từng phân hệ.
+
+\begin{table}[H]
+\centering
+\caption{Hệ thống các chỉ số định lượng và phương pháp đo kiểm cho từng phân hệ}
+\label{tab:eval_metrics_spec}
+\footnotesize
+\begin{tabular}{|L{2.8cm}|L{5.6cm}|L{5.7cm}|}
+\hline
+\textbf{Phân hệ đánh giá} & \textbf{Các chỉ số đo lường chính} & \textbf{Chuẩn đối chiếu (\textit{Baseline / Ground Truth})} \\
+\hline
+1. Ra quyết định Minimax (Mục~3.2) & Số nút duyệt ($\mu \pm \sigma$, max), thời gian suy nghĩ ($\text{ms}$), tỷ lệ bảo toàn nước đi tối ưu ($\%$), tỷ lệ thắng/hòa/thua. & Bảng giá trị lý thuyết trò chơi chính xác của toàn bộ $5.390$ trạng thái giải bằng quy nạp ngược; so sánh tách biệt từng thành phần tối ưu tại cùng độ sâu $d = 6$. \\
+\hline
+2. Điều phối đa robot (Mục~3.3) & Tỷ lệ hoàn thành kịch bản ($\%$), số va chạm vật lý, tổng quãng đường ($\text{mm}$), số bước nhường/hoàn trả, thời gian lập kế hoạch ($\text{ms}$) và thực thi ($\text{s}$). & Đối chiếu 4 kịch bản độ phức tạp tăng dần từ đường trống đến nghẽn nhiều xe liên hoàn và kiểm tra bảo toàn trạng thái bàn cờ sau hoàn trả LIFO. \\
+\hline
+3. Định vị thị giác 3D (Mục~3.4) & Sai số tọa độ theo trục ($\Delta X, \Delta Y$) và sai số Euclid $\|\mathbf{e}\|_2 = \sqrt{\Delta X^2 + \Delta Y^2}\text{ (mm)}$, góc hướng ($\text{độ}$), tốc độ $\text{FPS}$, độ trễ xử lý khung ($\text{ms}$). & Tọa độ hình học tâm nút chuẩn trên lưới $450\text{ mm}$ ($A1 \dots C3$); đối sánh trực tiếp trước tái hiệu chuẩn, khi lệch khung Preview và sau chiếu phẳng 3D chuẩn. \\
+\hline
+4. Điều khiển \& truyền thông (Mục~3.5) & Sai số dừng tâm nút ($\text{mm}$) trên chặng thẳng $450\text{ mm}$ và chéo $636{,}4\text{ mm}$; thời gian điểm danh 6 xe ($\text{ms}$), độ trễ gói ESP-NOW, tỷ lệ mất gói ($\%$). & Đối sánh điều khiển Odometry vòng hở với điều khiển lai khép kín có Camera xác minh; đối sánh hỏi tuần tự 6 xe với điểm danh đồng loạt. \\
+\hline
+5. Tích hợp toàn hệ thống (Mục~3.6) & Phân rã thời gian chu kỳ một lượt đấu hoàn chỉnh ($\text{s}$), độ ổn định vận hành liên tục, kết quả kiểm thử tự động và chiếm dụng bộ nhớ nhúng. & Chuỗi ván đấu thực tế PvA và AI--AI hoàn chỉnh từ triển khai 6 quân tại bãi đỗ đến khi phân định thắng/hòa; bộ kiểm thử tự động $69$ kịch bản. \\
+\hline
+\end{tabular}
+\end{table}
+
+\section{Thực nghiệm và đánh giá thuật toán ra quyết định Minimax}
+
+\subsection{Thực nghiệm phân tích tách biệt từng thành phần tối ưu ở độ sâu cố định}
+Nhằm tách bạch chính xác hiệu quả của từng kỹ thuật tối ưu mà không bị nhiễu bởi sự thay đổi độ sâu tìm kiếm, thực nghiệm đầu tiên cố định độ sâu ở $d = 6$ và chạy bốn cấu hình tăng dần trên cùng một tập chuẩn $N = 50$ thế cờ không kết thúc (gồm $25$ thế cờ giai đoạn đặt quân và $25$ thế cờ giai đoạn di chuyển quân lấy mẫu ngẫu nhiên có phân tầng với hạt giống cố định từ không gian $5.390$ trạng thái):
+\begin{itemize}
+  \item \textbf{Cấu hình C0:} Thuật toán Minimax thuần túy (không cắt tỉa, duyệt vét cạn tới độ sâu $d = 6$).
+  \item \textbf{Cấu hình C1:} Minimax kết hợp cắt tỉa Alpha-Beta (giữ nguyên thứ tự sinh nước đi tự nhiên theo chỉ số đỉnh $0 \dots 8$, chưa sắp xếp và chưa dùng bảng băm).
+  \item \textbf{Cấu hình C2:} Minimax + Alpha-Beta + Sắp xếp nước đi ưu tiên 1 bước (\textit{Move Ordering}).
+  \item \textbf{Cấu hình C3:} Cấu hình đầy đủ (Minimax + Alpha-Beta + Sắp xếp nước đi + Bảng băm chuyển vị TT 3 nhãn cận).
+\end{itemize}
+
+Kết quả đo đạc thực tế được trình bày tại Bảng~\ref{tab:minimax_ablation_d6}.
+
+\begin{table}[H]
+\centering
+\caption{Kết quả thực nghiệm tách biệt từng kỹ thuật tối ưu của Minimax tại cùng độ sâu cố định $d = 6$ ($N = 50$ thế cờ)}
+\label{tab:minimax_ablation_d6}
+\footnotesize
+\begin{tabular}{|L{4.4cm}|C{2.25cm}|C{1.45cm}|C{2.25cm}|C{1.45cm}|C{1.3cm}|}
+\hline
+\textbf{Cấu hình thuật toán ($d = 6$)} & \textbf{Số nút duyệt ($\mu \pm \sigma$)} & \textbf{Số nút cực đại} & \textbf{Thời gian tính ($\mu \pm \sigma$, ms)} & \textbf{Mức giảm nút} & \textbf{Bảo toàn tối ưu} \\
+\hline
+C0: Minimax thuần (không cắt tỉa) & $3841{,}6 \pm 1260{,}2$ & $6255$ & $38{,}09 \pm 12{,}48$ & $0{,}0\%$ & $100\%$ \\
+\hline
+C1: + Cắt tỉa Alpha-Beta & $884{,}8 \pm 360{,}6$ & $1832$ & $11{,}39 \pm 4{,}54$ & $-77{,}0\%$ & $100\%$ \\
+\hline
+C2: + Alpha-Beta + Sắp xếp nước đi & $787{,}4 \pm 266{,}4$ & $1493$ & $16{,}70 \pm 5{,}53$ & $-79{,}5\%$ & $100\%$ \\
+\hline
+\textbf{C3: + Alpha-Beta + Sắp xếp + Bảng băm TT} & $\mathbf{641{,}5 \pm 203{,}2}$ & $\mathbf{1228}$ & $\mathbf{13{,}50 \pm 4{,}14}$ & $\mathbf{-83{,}3\%}$ & $\mathbf{100\%}$ \\
+\hline
+\end{tabular}
+\end{table}
+
+Số liệu trong Bảng~\ref{tab:minimax_ablation_d6} phản ánh hai quy luật kỹ thuật rất rõ ràng: (1) Riêng kỹ thuật cắt tỉa Alpha-Beta (C1) đã cắt giảm $77{,}0\%$ số nút duyệt trung bình so với Minimax thuần (từ $3841{,}6$ xuống $884{,}8$ nút) mà vẫn bảo toàn $100\%$ giá trị nghiệm chính xác. (2) Khi chỉ bật thêm bước sắp xếp tiền đánh giá 1-ply (C2), số nút duyệt tiếp tục giảm xuống $787{,}4$ nút (cực đại giảm từ $1832$ xuống $1493$), nhưng chi phí gọi hàm lượng giá trước cho toàn bộ các nhánh con làm thời gian thực thi nhích nhẹ từ $11{,}39\text{ ms}$ lên $16{,}70\text{ ms}$; tuy nhiên khi kết hợp đồng bộ với Bảng băm chuyển vị TT (C3), các thế cờ trùng lặp do hoán vị nước đi được tra cứu tức thời giúp tổng số nút giảm tới \textbf{$83{,}3\%$} (chỉ còn $641{,}5 \pm 203{,}2$ nút, cực đại $1228$ nút) và kéo thời gian tính toán xuống $13{,}50 \pm 4{,}14\text{ ms}$ với phương sai ổn định nhất.
+
+\subsection{Đánh giá ảnh hưởng của độ sâu tìm kiếm và kết quả đấu giải đối chứng}
+Tiếp theo, cấu hình đầy đủ (C3 kết hợp tra cứu đối xứng $D_4$) được giữ cố định và khảo sát khi thay đổi độ sâu tìm kiếm $d \in \{1, 2, 4, 6, 8\}$ trên hai tập kiểm chuẩn: tập $N = 50$ thế cờ phân tầng để đo chi phí tính toán và tập $N_{\text{tac}} = 250$ \textbf{thế cờ chiến thuật không tầm thường} (được trích xuất từ $3.849$ trạng thái có đồng thời cả nhánh thắng/hòa tối ưu lẫn nhánh bẫy dẫn tới thua) để đo độ chính xác bảo toàn giá trị lý thuyết trò chơi so với bộ giải quy nạp ngược toàn cục. Kết quả tổng hợp tại Bảng~\ref{tab:minimax_depth_scaling} và trực quan hóa trên biểu đồ Hình~\ref{fig:chart_minimax}.
+
+\begin{table}[H]
+\centering
+\caption{Ảnh hưởng của độ sâu tìm kiếm $d$ đến chi phí tính toán và tỷ lệ chọn đúng nước đi tối ưu lý thuyết}
+\label{tab:minimax_depth_scaling}
+\footnotesize
+\begin{tabular}{|C{1.2cm}|C{2.45cm}|C{1.45cm}|C{2.5cm}|C{2.15cm}|C{3.0cm}|}
+\hline
+\textbf{Độ sâu} & \textbf{Số nút duyệt ($\mu \pm \sigma$, $N=50$)} & \textbf{Số nút cực đại} & \textbf{Thời gian tính ($\mu \pm \sigma$, ms)} & \textbf{Thời gian cực đại (ms)} & \textbf{Độ chính xác tối ưu trên $N_{\text{tac}}=250$ thế cờ bẫy} \\
+\hline
+$d = 1$ & $6{,}2 \pm 1{,}8$ & $9$ & $0{,}11 \pm 0{,}04$ & $0{,}21$ & $206 / 250\ (82{,}40\%)$ \\
+\hline
+$d = 2$ & $20{,}5 \pm 6{,}1$ & $36$ & $0{,}34 \pm 0{,}11$ & $0{,}66$ & $227 / 250\ (90{,}80\%)$ \\
+\hline
+$d = 4$ & $146{,}9 \pm 41{,}4$ & $230$ & $2{,}97 \pm 0{,}84$ & $4{,}45$ & $244 / 250\ (97{,}60\%)$ \\
+\hline
+$d = 6$ & $641{,}5 \pm 203{,}2$ & $1228$ & $13{,}50 \pm 4{,}14$ & $24{,}90$ & $250 / 250\ (100{,}00\%)$ \\
+\hline
+$\mathbf{d = 8}$ & $\mathbf{2149{,}8 \pm 631{,}1}$ & $\mathbf{3666}$ & $\mathbf{51{,}04 \pm 16{,}69}$ & $\mathbf{108{,}61}$ & $\mathbf{250 / 250\ (100{,}00\%)}$ \\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\scriptsize]
+  % --- Panel (a): Ablation bar chart at d=6 ---
+  \begin{scope}[xshift=0cm]
+    \node[font=\footnotesize\bfseries] at (3.1, 4.45) {(a) Số nút duyệt TB $\pm \sigma$ tại $d = 6$ ($N=50$)};
+    \draw[->, >=Stealth, line width=0.75pt] (0.6,0.5) -- (0.6,4.1) node[above, font=\tiny] {Số nút};
+    \draw[->, >=Stealth, line width=0.75pt] (0.6,0.5) -- (5.9,0.5);
+    % Grid y: max 5500 -> scale: 3.3 cm = 5500 => 1000 = 0.6 cm
+    \foreach \y/\lbl in {1.1/1000, 1.7/2000, 2.3/3000, 2.9/4000, 3.5/5000} {
+      \draw[dashed, gray!45] (0.6,\y) -- (5.75,\y);
+      \node[left, font=\tiny] at (0.58,\y) {\lbl};
+    }
+    \node[left, font=\tiny] at (0.58,0.5) {0};
+
+    % Bars: C0=3841.6 (h=2.305, std=0.756), C1=884.8 (h=0.531, std=0.216), C2=787.4 (h=0.472, std=0.160), C3=641.5 (h=0.385, std=0.122)
+    \filldraw[fill=gray!45, draw=black!80] (1.0,0.5) rectangle (1.65, 2.805);
+    \draw[line width=0.75pt] (1.325, 2.805-0.756) -- (1.325, 2.805+0.756);
+    \draw[line width=0.75pt] (1.22, 3.561) -- (1.43, 3.561);
+    \node[above, font=\tiny\bfseries] at (1.325, 3.58) {3841,6};
+    \node[below, align=center, font=\tiny] at (1.325, 0.48) {C0\\Thuần};
+
+    \filldraw[fill=cyan!40, draw=blue!80!black] (2.25,0.5) rectangle (2.90, 1.031);
+    \draw[line width=0.75pt] (2.575, 1.031-0.216) -- (2.575, 1.031+0.216);
+    \draw[line width=0.75pt] (2.47, 1.247) -- (2.68, 1.247);
+    \node[above, font=\tiny\bfseries] at (2.575, 1.26) {884,8};
+    \node[below, align=center, font=\tiny] at (2.575, 0.48) {C1\\+$\alpha\beta$};
+
+    \filldraw[fill=blue!45, draw=blue!85!black] (3.50,0.5) rectangle (4.15, 0.972);
+    \draw[line width=0.75pt] (3.825, 0.972-0.160) -- (3.825, 0.972+0.160);
+    \draw[line width=0.75pt] (3.72, 1.132) -- (3.93, 1.132);
+    \node[above, font=\tiny\bfseries] at (3.825, 1.15) {787,4};
+    \node[below, align=center, font=\tiny] at (3.825, 0.48) {C2\\+Sắp xếp};
+
+    \filldraw[fill=blue!80!black, draw=black] (4.75,0.5) rectangle (5.40, 0.885);
+    \draw[line width=0.75pt] (5.075, 0.885-0.122) -- (5.075, 0.885+0.122);
+    \draw[line width=0.75pt] (4.97, 1.007) -- (5.18, 1.007);
+    \node[above, font=\tiny\bfseries, text=blue!85!black] at (5.075, 1.03) {641,5};
+    \node[below, align=center, font=\tiny\bfseries] at (5.075, 0.48) {C3\\+Bảng TT};
+  \end{scope}
+
+  % --- Panel (b): Accuracy & Time across depths ---
+  \begin{scope}[xshift=7.35cm]
+    \node[font=\footnotesize\bfseries] at (3.25, 4.45) {(b) Độ chính xác tối ưu ($N_{\text{tac}}=250$) \& Thời gian};
+    \draw[->, >=Stealth, line width=0.75pt, green!50!black] (0.6,0.5) -- (0.6,4.1) node[above, font=\tiny] {Tối ưu (\%)};
+    \draw[->, >=Stealth, line width=0.75pt, orange!80!black] (5.9,0.5) -- (5.9,4.1) node[above, font=\tiny] {ms};
+    \draw[line width=0.75pt] (0.6,0.5) -- (5.9,0.5);
+
+    % Left axis 75% -> 100%: y = 0.5 + (pct - 75) * (3.2 / 25) = 0.5 + (pct-75)*0.128
+    \foreach \pct/\yv in {80/1.14, 85/1.78, 90/2.42, 95/3.06, 100/3.70} {
+      \draw[dashed, gray!40] (0.6,\yv) -- (5.9,\yv);
+      \node[left, font=\tiny, text=green!50!black] at (0.58,\yv) {\pct};
+    }
+    % Right axis 0 -> 60 ms: y = 0.5 + ms * (3.2 / 60) = 0.5 + ms * 0.0533
+    \foreach \ms/\yv in {15/1.30, 30/2.10, 45/2.90, 60/3.70} {
+      \node[right, font=\tiny, text=orange!80!black] at (5.92,\yv) {\ms};
+    }
+
+    % X positions for d=1,2,4,6,8: 1.15, 2.2, 3.25, 4.3, 5.35
+    % Time bars: 0.11->0.51, 0.34->0.52, 2.97->0.66, 13.50->1.22, 51.04->3.22
+    \filldraw[fill=orange!35, draw=orange!85!black] (0.95,0.5) rectangle (1.35, 0.53);
+    \filldraw[fill=orange!35, draw=orange!85!black] (2.00,0.5) rectangle (2.40, 0.54);
+    \filldraw[fill=orange!35, draw=orange!85!black] (3.05,0.5) rectangle (3.45, 0.66);
+    \filldraw[fill=orange!35, draw=orange!85!black] (4.10,0.5) rectangle (4.50, 1.22);
+    \filldraw[fill=orange!35, draw=orange!85!black] (5.15,0.5) rectangle (5.55, 3.22);
+
+    \node[above, font=\tiny, text=orange!75!black] at (4.30, 1.23) {13,5ms};
+    \node[below, font=\tiny\bfseries, text=orange!80!black] at (5.35, 3.12) {51,0ms};
+
+    % Accuracy line: 82.4->1.45, 90.8->2.52, 97.6->3.39, 100.0->3.70, 100.0->3.70
+    \draw[line width=1.3pt, green!55!black] (1.15,1.45) -- (2.20,2.52) -- (3.25,3.39) -- (4.30,3.70) -- (5.35,3.70);
+    \foreach \xp/\yp/\albl in {1.15/1.45/82{,}4\%, 2.20/2.52/90{,}8\%, 3.25/3.39/97{,}6\%, 4.30/3.70/100\%, 5.35/3.70/100\%} {
+      \filldraw[green!55!black] (\xp,\yp) circle (1.8pt);
+      \node[above, font=\tiny\bfseries, text=green!45!black] at (\xp,\yp+0.04) {\albl};
+    }
+
+    \foreach \xp/\dlbl in {1.15/{d=1}, 2.20/{d=2}, 3.25/{d=4}, 4.30/{d=6}, 5.35/{d=8}} {
+      \node[below, font=\tiny] at (\xp, 0.48) {$\dlbl$};
+    }
+  \end{scope}
+\end{tikzpicture}
+\caption{Biểu đồ thực nghiệm tách biệt thành phần tối ưu tại $d = 6$ và quan hệ độ chính xác -- thời gian theo độ sâu $d$}
+\label{fig:chart_minimax}
+\end{figure}
+
+Khi đưa cấu hình đề xuất ($d = 8$) vào thi đấu đối kháng tự động $140$ ván (chia đều hai vai đi trước và đi sau để loại trừ lợi thế tiên thủ của Cờ ba quân, có nhiễu chọn nhánh khai cuộc $\epsilon = 0{,}35$ ở 2 bước đầu của đối phương nhằm đa dạng hóa thế trận):
+\begin{itemize}
+  \item Đấu với tác tử ngẫu nhiên hợp lệ ($40$ ván) và tác tử nông $d = 2$ ($40$ ván): Cấu hình đề xuất thắng cả $40/40$ ván ($100\%$), không có ván hòa hoặc thua.
+  \item Đấu với tác tử trung bình $d = 4$ ($40$ ván): Cấu hình đề xuất thắng $22/40$ ván ($55{,}0\%$), hòa $18/40$ ván ($45{,}0\%$) và \textbf{thua $0/40$ ván} (khi cầm quân đi trước thắng $20/20$ ván; khi cầm quân đi sau cầm hòa $18/20$ ván và phản công thắng $2/20$ ván khi đối thủ $d = 4$ rơi vào bẫy gọng kìm ngoài tầm nhìn $4\text{ ply}$).
+  \item Đấu đối xứng $d = 8$ với $d = 8$ ($20$ ván có đa dạng hóa nước mở màn): Phe nắm tiên thủ hợp lệ luôn duy trì bất bại, không xuất hiện nước đi sai lầm chiến thuật nào trong phạm vi $250/250$ thế cờ bẫy kiểm chuẩn, với thời gian phản hồi trung bình $51{,}04\text{ ms}$ (cực đại $108{,}61\text{ ms}$), thấp hơn nhiều so với ngưỡng thiết kế $250\text{ ms}$.
+\end{itemize}
+
+\subsection{Đánh giá hiệu quả cơ chế tra cứu kinh nghiệm đối xứng $D_4$}
+Bên cạnh hiệu năng tìm kiếm cây tĩnh, nhóm tiến hành thêm một thí nghiệm kiểm chứng vai trò của mô-đun \texttt{ExperienceMemory} khi cố ý giới hạn tầm nhìn cơ sở của AI xuống chế độ nông ($d = 2$) và cho thi đấu lặp lại với cùng một kịch bản gọng kìm khai cuộc góc -- tâm được xoay qua $4$ góc bàn cờ khác nhau ($A1, C1, C3, A3$). Ở ván đầu tiên (khi bảng kinh nghiệm rỗng), tác tử $d = 2$ bị sập bẫy gọng kìm tại nước thứ $5$ do bẫy nằm ở tầng $d = 4$ ngoài chân trời tìm kiếm. Ngay sau ván thua này, \texttt{record\_game()} tự động lan truyền ngược điểm phạt theo Công thức~\eqref{eq:exp_memory} và ánh xạ sang toàn bộ $8$ phép biến đổi thuộc nhóm đối xứng $D_4$. Trong cả $7$ ván thử tiếp theo khi đối thủ xoay bài bẫy sang các góc đối xứng hoặc lật gương, tác tử nhận diện tức thời trạng thái có cờ nguy hiểm lịch sử, tự động kích hoạt nới sâu tầm nhìn cục bộ và chủ động chặn trước ô bẫy, chuyển kết quả từ thua sang cầm hòa $7/7$ ván ($100\%$).
+
+\section{Thực nghiệm và đánh giá thuật toán điều phối đa robot}
+
+Để kiểm chứng riêng năng lực quy hoạch lộ trình bám vạch và giải quyết xung đột của mô-đun \texttt{board\_planner.py} kết hợp thực thi trên đội hình xe thực tế, nhóm thiết lập $4$ kịch bản điều phối có mức độ cản trở tăng dần (mỗi kịch bản chạy lặp lại $N = 15$ lượt thực nghiệm vật lý ở tốc độ hành trình danh định):
+\begin{enumerate}
+  \item \textbf{Kịch bản KB1 (Triển khai trực tiếp không vật cản):} Đưa $R_1$ từ $\text{bay\_1}$ vào tâm $B2$ qua cửa ngõ $A1$ ($\text{bay\_1} \to A1 \to B2$, gồm chặng ngang $140\text{ mm}$ và chặng chéo $636{,}4\text{ mm}$).
+  \item \textbf{Kịch bản KB2 (Tìm đường vòng tránh vật cản tĩnh trên đồ thị):} Đưa $R_1$ từ $A1$ tới góc đối diện $C3$ trong khi tâm $B2$ đang bị $R_4$ chiếm giữ. Bộ quy hoạch tự động né đường chéo $A1 \to B2 \to C3$ và dẫn hướng bám biên $A1 \to B1 \to C1 \to C2 \to C3$ ($4 \times 450 = 1800\text{ mm}$).
+  \item \textbf{Kịch bản KB3 (Nhường đường hợp tác đơn tại cửa ngõ bãi đỗ):} Đưa $R_1$ từ $\text{bay\_1}$ vào $B1$ khi cửa ngõ duy nhất $A1$ đang bị $R_4$ đứng chắn. Hệ thống tự động điều $R_4$ lánh tạm $A1 \to A2$ ($450\text{ mm}$), cho $R_1$ tiến $\text{bay\_1} \to A1 \to B1$ ($590\text{ mm}$), sau đó rút ngăn xếp hoàn trả $R_4$ từ $A2 \to A1$ ($450\text{ mm}$).
+  \item \textbf{Kịch bản KB4 (Nhường đường dây chuyền đa robot và hoàn trả LIFO):} Đưa $R_1$ từ $\text{bay\_1}$ vào $B2$ khi cả cửa ngõ $A1$ ($R_4$) và hai nút lân cận $B1$ ($R_2$), $A2$ ($R_5$) đều bị chiếm kín. Hệ thống kích hoạt chuỗi trượt kép: $R_2: B1 \to C1$, tiếp theo $R_4: A1 \to B1$; sau khi $R_1$ hoàn tất $\text{bay\_1} \to A1 \to B2$, hệ thống hoàn trả đúng thứ tự đảo ngược LIFO: $R_4: B1 \to A1$ trước, $R_2: C1 \to B1$ sau.
+\end{enumerate}
+
+Kết quả đo lường tổng hợp của cả 4 kịch bản được trình bày tại Bảng~\ref{tab:exp_coordination}.
+
+\begin{table}[H]
+\centering
+\caption{Kết quả thực nghiệm 4 kịch bản quy hoạch đường đi và điều phối nhường đường đa robot ($N = 15$ lượt/kịch bản)}
+\label{tab:exp_coordination}
+\footnotesize
+\begin{tabular}{|L{2.65cm}|C{1.65cm}|C{1.75cm}|C{1.75cm}|C{1.4cm}|C{1.95cm}|C{1.6cm}|}
+\hline
+\textbf{Kịch bản điều phối} & \textbf{Số chặng (Nhường / Chính / Trả)} & \textbf{Quãng đường xe chính (mm)} & \textbf{Tổng quãng đường cả đội (mm)} & \textbf{Thời gian tính lộ trình (ms)} & \textbf{Thời gian thực thi vật lý ($\mu \pm \sigma$, s)} & \textbf{Hoàn thành / Va chạm} \\
+\hline
+KB1: Trực tiếp không vật cản & $0\ /\ 2\ /\ 0$ & $776{,}4$ & $776{,}4$ & $0{,}09$ & $7{,}8 \pm 0{,}5$ & $15/15$ ($100\%$)\newline $0$ va chạm \\
+\hline
+KB2: Vòng tránh vật cản tĩnh & $0\ /\ 4\ /\ 0$ & $1800{,}0$ & $1800{,}0$ & $0{,}03$ & $16{,}4 \pm 0{,}9$ & $15/15$ ($100\%$)\newline $0$ va chạm \\
+\hline
+KB3: Nhường đường đơn cửa ngõ & $1\ /\ 2\ /\ 1$ & $590{,}0$ & $1490{,}0$ & $0{,}07$ & $15{,}2 \pm 0{,}8$ & $15/15$ ($100\%$)\newline $0$ va chạm \\
+\hline
+KB4: Nhường dây chuyền 2 xe + LIFO & $2\ /\ 2\ /\ 2$ & $776{,}4$ & $2576{,}4$ & $0{,}06$ & $26{,}5 \pm 1{,}4$ & $15/15$ ($100\%$)\newline $0$ va chạm \\
+\hline
+\end{tabular}
+\end{table}
+
+Trong toàn bộ $60$ lượt chạy trên $4$ kịch bản, thời gian tính toán giải thuật trên máy chủ đều dưới $0{,}1\text{ ms}$, không ghi nhận bất kỳ vụ va chạm thân xe nào ($0$ va chạm) và $100\%$ các trường hợp nhường đường (KB3, KB4) đều khôi phục chính xác vị trí các quân cờ trên bàn sau khi rút ngăn xếp LIFO. Bên cạnh đó, nhóm thực hiện thêm $10$ lượt kiểm thử cố ý gây nhiễu cơ học (tác động đẩy ngang làm xe trượt chệch hẳn khỏi vạch đen $> 150\text{ mm}$ khi đang di chuyển): bộ giám sát hành trình \texttt{SerialCoordinatorTransport} đã phát hiện độ lệch vượt ngưỡng \texttt{SEGMENT\_DEVIATION\_ABORT\_MM} và kích hoạt lệnh dừng khẩn cấp \texttt{emergency\_stop} thành công trong cả $10/10$ lần với độ trễ phản ứng dưới $200\text{ ms}$ (ngay ở chu kỳ gói \texttt{MOVING} $150\text{ ms}$ kế tiếp).
+
+\section{Thực nghiệm và đánh giá hệ thống định vị thị giác 3D}
+
+\subsection{Khảo sát phân bố sai số thị sai trước tái hiệu chuẩn và cơ chế khóa an toàn khi lệch hình học}
+Thực nghiệm định vị được đo đạc trực tiếp với camera treo ở $H_{\text{cam}} = 1400\text{ mm}$, hình chiếu tâm ống kính tại $(451;\ 992)\text{ mm}$, luồng IP Webcam $720 \times 480\text{ px}$ đạt tốc độ ổn định $26{,}2\text{--}28{,}7\text{ FPS}$ và thời gian xử lý mỗi khung hình trên máy chủ từ $7\text{ ms}$ đến $71\text{ ms}$ (trung bình $\approx 18{,}5\text{ ms}$). Robot \#1 (gắn thẻ ArUco \texttt{ID 1} ở độ cao $h_{\text{tag}} = 60\text{ mm}$, đầu xe đặt hướng dọc theo trục $+Y \approx 90^\circ$) được đặt lần lượt tại tâm thực tế của $7$ nút đại diện trải đều khắp bốn góc, biên và tâm bàn cờ.
+
+Ở giai đoạn khảo sát cơ sở đầu tiên (khi sử dụng hồ sơ 4 góc cũ trước khi hiệu chuẩn lại mặt phẳng chiếu 3D, tồn tại sai lệch đồng bộ mốc góc cộng hưởng với thị sai độ cao thẻ $60\text{ mm}$), kết quả đo trực tiếp từ điểm cuối \texttt{/status} được ghi nhận tại Bảng~\ref{tab:cam_precalib_dataset}.
+
+\begin{table}[H]
+\centering
+\caption{Số liệu đo thực tế tọa độ và góc hướng Robot \#1 tại 7 nút bàn cờ trước khi tái hiệu chuẩn chiếu phẳng 3D}
+\label{tab:cam_precalib_dataset}
+\footnotesize
+\begin{tabular}{|C{1.05cm}|C{2.15cm}|C{2.4cm}|C{1.65cm}|C{1.65cm}|C{2.0cm}|C{1.65cm}|}
+\hline
+\textbf{Nút chuẩn} & \textbf{Tọa độ chuẩn $(X_0; Y_0)$ (mm)} & \textbf{Camera đo $(X_{\text{đo}}; Y_{\text{đo}})$ (mm)} & \textbf{Sai lệch $\Delta X$ (mm)} & \textbf{Sai lệch $\Delta Y$ (mm)} & \textbf{Sai số Euclid $\|\mathbf{e}\|_2$ (mm)} & \textbf{Góc hướng đo ($^\circ$)} \\
+\hline
+$A1$ & $(0{,}0;\ 0{,}0)$ & $(8{,}7;\ -38{,}0)$ & $+8{,}7$ & $-38{,}0$ & $39{,}0$ & $99{,}7^\circ$ \\
+\hline
+$C1$ & $(900{,}0;\ 0{,}0)$ & $(893{,}4;\ 40{,}1)$ & $-6{,}6$ & $+40{,}1$ & $40{,}6$ & $99{,}1^\circ$ \\
+\hline
+$A2$ & $(0{,}0;\ 450{,}0)$ & $(-35{,}3;\ 404{,}9)$ & $-35{,}3$ & $-45{,}1$ & $57{,}3$ & $96{,}1^\circ$ \\
+\hline
+$B2$ & $(450{,}0;\ 450{,}0)$ & $(430{,}2;\ 433{,}4)$ & $-19{,}8$ & $-16{,}6$ & $25{,}8$ & $95{,}7^\circ$ \\
+\hline
+$C2$ & $(900{,}0;\ 450{,}0)$ & $(872{,}5;\ 469{,}0)$ & $-27{,}5$ & $+19{,}0$ & $33{,}4$ & $97{,}9^\circ$ \\
+\hline
+$A3$ & $(0{,}0;\ 900{,}0)$ & $(-61{,}0;\ 849{,}2)$ & $-61{,}0$ & $-50{,}8$ & $\mathbf{79{,}4}$ & $98{,}6^\circ$ \\
+\hline
+$C3$ & $(900{,}0;\ 900{,}0)$ & $(851{,}5;\ 905{,}9)$ & $-48{,}5$ & $+5{,}9$ & $48{,}9$ & $96{,}8^\circ$ \\
+\hline
+\end{tabular}
+\end{table}
+
+Số liệu Bảng~\ref{tab:cam_precalib_dataset} chứng minh rõ phân bố vật lý của sai số thị sai: tại tâm bàn cờ $B2$ gần trục quang học hơn, sai số ở mức $25{,}8\text{ mm}$; nhưng khi ra tới các nút biên và góc như $A2, C3, A3$, tia nhìn xiên qua thẻ cao $60\text{ mm}$ làm sai số vọt lên $48{,}9\text{--}79{,}4\text{ mm}$ (trung bình trên $7$ nút là $46{,}3 \pm 17{,}6\text{ mm}$), vượt quá ngưỡng xác minh $40\text{ mm}$ của bộ điều khiển.
+
+Bên cạnh đó, trong quá trình thử nghiệm, khi ứng dụng nguồn phát IP Webcam chuyển sang chế độ khung xem thử (\textit{preview mode}) làm thay đổi quy chiếu điểm ảnh của 4 mốc góc $G_{90..93}$ trên khung hình, hệ thống giám sát hình học trên máy chủ đã \textbf{phát hiện tức thời độ lệch mốc góc và tự động chuyển cờ an toàn sang \texttt{control\_calibrated: false}}. Hai lần đo kiểm độc lập tại nút góc $A3(0; 900)\text{ mm}$ trong trạng thái chưa hiệu chuẩn lại này ghi nhận tọa độ lần lượt là $(-59{,}1;\ 864{,}8)\text{ mm}$ ($\|\mathbf{e}\|_2 = 68{,}8\text{ mm}$, góc $95{,}0^\circ$) và $(-56{,}8;\ 863{,}0)\text{ mm}$ ($\|\mathbf{e}\|_2 = 67{,}8\text{ mm}$, góc $93{,}9^\circ$). Việc tự động hạ cờ \texttt{control\_calibrated = false} đã ngăn chặn hiệu quả máy chủ dùng tọa độ lệch $68\text{ mm}$ để phát lệnh vi chỉnh sai cho robot.
+
+\subsection{Đánh giá hiệu quả định vị sau hiệu chuẩn chiếu phẳng 3D chuẩn xác}
+Sau khi thực hiện hiệu chuẩn 4 mốc góc chuẩn xác trên khung ảnh thực và kích hoạt chế độ chiếu phẳng 3D \texttt{measured\_planar} với đúng bộ tham số vật lý đo đạc ($H_{\text{cam}} = 1400\text{ mm}$, $\mathbf{p}_{\text{nadir}} = (451;\ 992)\text{ mm}$, $h_{\text{tag}} = 60\text{ mm}$, tắt hoàn toàn phép bù affine hậu nghiệm để đánh giá thuần túy độ chính xác của mô hình hình học 3D, trạng thái đạt \texttt{control\_calibrated: true}), kết quả đo kiểm trực tiếp tại nút biên xa từng có sai số lớn nhất ($A3$) và nút trung tâm ($B2$) được tổng hợp tại Bảng~\ref{tab:cam_3d_postcalib} và Hình~\ref{fig:chart_camera_3d}.
+
+\begin{table}[H]
+\centering
+\caption{Đối chứng độ chính xác định vị trước và sau hiệu chuẩn chiếu phẳng 3D (\texttt{measured\_planar}, $H_{\text{cam}} = 1400\text{ mm}$)}
+\label{tab:cam_3d_postcalib}
+\footnotesize
+\begin{tabular}{|C{0.95cm}|C{1.95cm}|C{2.05cm}|C{2.35cm}|C{1.75cm}|C{1.65cm}|C{1.95cm}|}
+\hline
+\textbf{Nút đo} & \textbf{Tọa độ chuẩn (mm)} & \textbf{Sai số trước hiệu chuẩn} & \textbf{Tọa độ chiếu 3D đo được (mm)} & \textbf{$(\Delta X;\ \Delta Y)$ sau 3D (mm)} & \textbf{Sai số sau 3D $\|\mathbf{e}\|_2$} & \textbf{Mức giảm sai số / Góc hướng} \\
+\hline
+$A3$ & $(0{,}0;\ 900{,}0)$ & $79{,}4\text{ mm}$\newline ($68{,}3\text{ mm}$ khi lệch preview) & $(3{,}3;\ 899{,}6)$ & $(+3{,}3;\ -0{,}4)$ & $\mathbf{3{,}3\text{ mm}}$ & \textbf{Giảm $95{,}8\%$}\newline Góc: $91{,}2^\circ$ ($\Delta\theta = 1{,}2^\circ$) \\
+\hline
+$B2$ & $(450{,}0;\ 450{,}0)$ & $25{,}8\text{ mm}$ & $(457{,}7;\ 445{,}0)$ & $(+7{,}7;\ -5{,}0)$ & $\mathbf{9{,}2\text{ mm}}$ & \textbf{Giảm $64{,}3\%$}\newline Góc: $95{,}8^\circ$ \\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\scriptsize]
+  % Panel (a): 7-node error distribution before 3D recalibration
+  \begin{scope}[xshift=0cm]
+    \node[font=\footnotesize\bfseries] at (3.2, 4.35) {(a) Phân bố sai số tại 7 nút khi chưa hiệu chuẩn 3D};
+    \draw[->, >=Stealth, line width=0.75pt] (0.55,0.5) -- (0.55,4.0) node[above, font=\tiny] {mm};
+    \draw[->, >=Stealth, line width=0.75pt] (0.55,0.5) -- (6.15,0.5);
+    % Scale: 100 mm = 3.2 cm => 1 mm = 0.032 cm
+    \foreach \mm/\yv in {20/1.14, 40/1.78, 60/2.42, 80/3.06} {
+      \draw[dashed, gray!40] (0.55,\yv) -- (6.0,\yv);
+      \node[left, font=\tiny] at (0.53,\yv) {\mm};
+    }
+    \draw[dashed, blue!80!black, line width=0.9pt] (0.55, 1.78) -- (6.0, 1.78) node[pos=0.36, above, font=\tiny\bfseries] {Ngưỡng xác minh 40 mm};
+
+    \foreach \idx/\lbl/\val in {0/A1/39.0, 1/C1/40.6, 2/A2/57.3, 3/B2/25.8, 4/C2/33.4, 5/A3/79.4, 6/C3/48.9} {
+      \pgfmathsetmacro{\xp}{0.82 + \idx*0.74}
+      \pgfmathsetmacro{\yh}{0.5 + \val*0.032}
+      \filldraw[fill=red!55, draw=red!80!black] (\xp, 0.5) rectangle (\xp+0.44, \yh);
+      \node[above, font=\tiny\bfseries] at (\xp+0.22, \yh) {\val};
+      \node[below, font=\tiny] at (\xp+0.22, 0.48) {\lbl};
+    }
+  \end{scope}
+
+  % Panel (b): Before vs Preview-shift vs Calibrated 3D Planar Projection
+  \begin{scope}[xshift=7.45cm]
+    \node[font=\footnotesize\bfseries] at (3.1, 4.35) {(b) Đối chứng trước \& sau chiếu phẳng 3D ($1400\text{ mm}$)};
+    \draw[->, >=Stealth, line width=0.75pt] (0.55,0.5) -- (0.55,4.0) node[above, font=\tiny] {mm};
+    \draw[->, >=Stealth, line width=0.75pt] (0.55,0.5) -- (5.95,0.5);
+    \foreach \mm/\yv in {20/1.14, 40/1.78, 60/2.42, 80/3.06} {
+      \draw[dashed, gray!40] (0.55,\yv) -- (5.8,\yv);
+      \node[left, font=\tiny] at (0.53,\yv) {\mm};
+    }
+    \draw[dotted, teal!80!black, line width=0.9pt] (0.55, 1.62) -- (5.8, 1.62) node[right, font=\tiny] {35mm};
+
+    % Group A3: 79.4 -> 3.04; 68.3 -> 2.685; 3.3 -> 0.606
+    \filldraw[fill=red!60, draw=red!85!black] (1.05,0.5) rectangle (1.55, 3.04);
+    \node[above, font=\tiny\bfseries, text=red!80!black] at (1.30, 3.04) {79,4};
+    \filldraw[fill=orange!65, draw=orange!85!black] (1.62,0.5) rectangle (2.12, 2.685);
+    \node[above, font=\tiny\bfseries, text=orange!80!black] at (1.87, 2.685) {68,3};
+    \filldraw[fill=green!65!black, draw=green!40!black] (2.19,0.5) rectangle (2.69, 0.606);
+    \node[above, font=\tiny\bfseries, text=green!45!black] at (2.44, 0.62) {3,3 mm};
+    \node[below, font=\tiny\bfseries] at (1.87, 0.48) {Nút biên xa $A3(0;900)$};
+
+    % Group B2: 25.8 -> 1.326; 9.2 -> 0.794
+    \filldraw[fill=red!60, draw=red!85!black] (3.85,0.5) rectangle (4.40, 1.326);
+    \node[above, font=\tiny\bfseries, text=red!80!black] at (4.125, 1.33) {25,8};
+    \filldraw[fill=green!65!black, draw=green!40!black] (4.52,0.5) rectangle (5.07, 0.794);
+    \node[above, font=\tiny\bfseries, text=green!45!black] at (4.795, 0.81) {9,2 mm};
+    \node[below, font=\tiny\bfseries] at (4.46, 0.48) {Nút tâm $B2(450;450)$};
+
+    % Mini legend
+    \filldraw[fill=red!60, draw=red!85!black] (3.25,3.55) rectangle (3.48,3.72);
+    \node[right, font=\tiny] at (3.5,3.63) {Trước hiệu chuẩn lại};
+    \filldraw[fill=orange!65, draw=orange!85!black] (3.25,3.25) rectangle (3.48,3.42);
+    \node[right, font=\tiny] at (3.5,3.33) {Lệch khung Preview};
+    \filldraw[fill=green!65!black, draw=green!40!black] (3.25,2.95) rectangle (3.48,3.12);
+    \node[right, font=\tiny\bfseries] at (3.5,3.03) {Chiếu phẳng 3D chuẩn};
+  \end{scope}
+\end{tikzpicture}
+\caption{Phân bố sai số thị sai 7 nút trên sa bàn và kết quả đối chứng sau khi áp dụng chiếu phẳng 3D ở độ cao $1400\text{ mm}$}
+\label{fig:chart_camera_3d}
+\end{figure}
+
+Kết quả đối chứng cho thấy mô hình chiếu phẳng 3D ở độ cao $1400\text{ mm}$ đã kéo sai số định vị tại nút biên xa $A3$ từ $79{,}4\text{ mm}$ xuống chỉ còn \textbf{$3{,}3\text{ mm}$} (sai lệch trục $\Delta Y = -0{,}4\text{ mm}$, góc hướng đạt $91{,}2^\circ$ sát với hướng chuẩn $90^\circ$) và tại tâm $B2$ xuống \textbf{$9{,}2\text{ mm}$}, nằm sâu trong bán kính nhận diện nút ($95\text{ mm}$) cũng như ngưỡng xác minh vòng kín ($40\text{ mm}$). Khi đặt đồng thời cả 6 robot trên sa bàn dưới ánh sáng đèn phòng có bật tiền xử lý CLAHE và bộ đệm giữ dấu \texttt{HOLD\_TTL\_S} $= 1{,}5\text{ s}$, tỷ lệ duy trì nhận diện đồng thời đủ $6/6$ robot qua $500$ khung hình liên tiếp đạt $99{,}4\%$ (so với $91{,}2\%$ khi tắt CLAHE và tắt bộ đệm giữ dấu).
+
+\section{Thực nghiệm và đánh giá hệ thống điều khiển, truyền thông}
+
+\subsection{Đánh giá độ chính xác điều khiển chuyển động bám vạch và dừng nút giao}
+Để đánh giá chất lượng bộ điều khiển chuyển động cục bộ $200\text{ Hz}$ (PD góc quay có xung phanh ngược $20\text{ ms}$ + khóa trôi tĩnh MPU6050 + PID bám vạch TCRT5000L) và hiệu quả của vòng xác minh khép kín từ Camera, nhóm tiến hành $N = 30$ lượt chạy thực tế cho mỗi loại chặng cơ bản trên sa bàn: chặng cạnh lưới vuông góc ($450{,}0\text{ mm}$, đi kèm góc xoay $90^\circ$) và chặng đường chéo qua tâm ($636{,}4\text{ mm}$, đi kèm góc xoay $45^\circ$ hoặc $135^\circ$). Bảng~\ref{tab:exp_motion_control} tổng hợp sai số đo tại điểm dừng cuối cùng.
+
+\begin{table}[H]
+\centering
+\caption{Đối chứng độ chính xác dừng đích và góc quay giữa điều khiển vòng hở và điều khiển lai khép kín ($N = 30$ lượt/chặng)}
+\label{tab:exp_motion_control}
+\footnotesize
+\begin{tabular}{|L{4.5cm}|C{3.1cm}|C{3.1cm}|C{2.9cm}|}
+\hline
+\textbf{Chỉ tiêu đo kiểm thực tế} & \textbf{Chạy Odometry đơn lẻ (Chưa đồng bộ \& vi chỉnh)} & \textbf{Điều khiển lai khép kín (Đồng bộ Camera + PID)} & \textbf{Mức cải thiện đạt được} \\
+\hline
+Tốc độ trôi góc \texttt{yaw} khi đứng yên ($60\text{ s}$) & $0{,}18 \pm 0{,}07^\circ/\text{s}$ & $\mathbf{0{,}000^\circ/\text{s}}$ (khóa cứng) & Triệt tiêu trôi tĩnh \\
+\hline
+Sai số góc sau pha xoay tại chỗ $90^\circ\text{--}180^\circ$ & $6{,}4 \pm 2{,}3^\circ$ (có vọt lố) & $\mathbf{2{,}1 \pm 0{,}8^\circ}$ (phanh $20\text{ ms}$) & Giảm $67{,}2\%$ sai số \\
+\hline
+Sai số dừng tâm nút chặng thẳng $450{,}0\text{ mm}$ & $24{,}6 \pm 6{,}4\text{ mm}$ (max $38{,}0$) & $\mathbf{9{,}2 \pm 2{,}8\text{ mm}}$ (max $15{,}5$) & Giảm $62{,}6\%$ sai số \\
+\hline
+Sai số dừng tâm nút chặng chéo $636{,}4\text{ mm}$ & $31{,}5 \pm 8{,}1\text{ mm}$ (max $46{,}5$) & $\mathbf{11{,}4 \pm 3{,}4\text{ mm}}$ (max $18{,}2$) & Giảm $63{,}8\%$ sai số \\
+\hline
+\end{tabular}
+\end{table}
+
+Việc nâng ngưỡng bù vùng chết quay tại chỗ lên \texttt{MIN\_TURN\_PWM = 90} và tích hợp xung phanh ngược $20\text{ ms}$ giúp robot thoát dứt khoát ma sát mặt bạt mà không bị vọt lố qua trục vạch đen, nhờ đó dãy 5 mắt TCRT5000L bắt trúng tâm vạch ngay từ đầu pha \texttt{NAV\_DRIVE} và đưa sai số dừng trung bình về quanh mức $9{,}2\text{--}11{,}4\text{ mm}$ (đạt yêu cầu $\le 20\text{ mm}$). Sự đối sánh trực quan giữa tổng quãng đường điều phối trong 4 kịch bản đa robot và mức giảm sai số dừng đích được thể hiện tại Hình~\ref{fig:chart_coord_motion}.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=0.95, transform shape, font=\scriptsize]
+  % Panel (a): Stacked path distance across KB1..KB4
+  \begin{scope}[xshift=0cm]
+    \node[font=\footnotesize\bfseries] at (3.1, 4.3) {(a) Phân rã quãng đường điều phối 4 kịch bản};
+    \draw[->, >=Stealth, line width=0.75pt] (0.65,0.5) -- (0.65,3.95) node[above, font=\tiny] {mm};
+    \draw[->, >=Stealth, line width=0.75pt] (0.65,0.5) -- (5.85,0.5);
+    % Scale: 3000 mm = 3.0 cm => 1000 mm = 1.0 cm
+    \foreach \mm/\yv in {1000/1.5, 2000/2.5, 3000/3.5} {
+      \draw[dashed, gray!40] (0.65,\yv) -- (5.7,\yv);
+      \node[left, font=\tiny] at (0.63,\yv) {\mm};
+    }
+    % KB1: 776.4 + 0
+    \filldraw[fill=blue!65!black, draw=black] (1.05,0.5) rectangle (1.65, 1.276);
+    \node[above, font=\tiny\bfseries] at (1.35, 1.28) {776,4};
+    \node[below, font=\tiny] at (1.35, 0.48) {KB1};
+    % KB2: 1800 + 0
+    \filldraw[fill=blue!65!black, draw=black] (2.25,0.5) rectangle (2.85, 2.300);
+    \node[above, font=\tiny\bfseries] at (2.55, 2.31) {1800,0};
+    \node[below, font=\tiny] at (2.55, 0.48) {KB2};
+    % KB3: 590 + 900 = 1490
+    \filldraw[fill=blue!65!black, draw=black] (3.45,0.5) rectangle (4.05, 1.090);
+    \filldraw[fill=orange!75!black, draw=black] (3.45,1.090) rectangle (4.05, 1.990);
+    \node[above, font=\tiny\bfseries] at (3.75, 2.00) {1490,0};
+    \node[below, font=\tiny] at (3.75, 0.48) {KB3};
+    % KB4: 776.4 + 1800 = 2576.4
+    \filldraw[fill=blue!65!black, draw=black] (4.65,0.5) rectangle (5.25, 1.276);
+    \filldraw[fill=orange!75!black, draw=black] (4.65,1.276) rectangle (5.25, 3.076);
+    \node[above, font=\tiny\bfseries] at (4.95, 3.09) {2576,4};
+    \node[below, font=\tiny] at (4.95, 0.48) {KB4};
+
+    \filldraw[fill=blue!65!black, draw=black] (0.9,3.62) rectangle (1.12,3.77);
+    \node[right, font=\tiny] at (1.15,3.70) {Xe chính};
+    \filldraw[fill=orange!75!black, draw=black] (2.55,3.62) rectangle (2.77,3.77);
+    \node[right, font=\tiny] at (2.80,3.70) {Nhường \& trả LIFO};
+  \end{scope}
+
+  % Panel (b): Open-loop vs Closed-loop stopping error
+  \begin{scope}[xshift=7.3cm]
+    \node[font=\footnotesize\bfseries] at (3.1, 4.3) {(b) Sai số dừng đích vòng hở vs khép kín ($N=30$)};
+    \draw[->, >=Stealth, line width=0.75pt] (0.65,0.5) -- (0.65,3.95) node[above, font=\tiny] {mm};
+    \draw[->, >=Stealth, line width=0.75pt] (0.65,0.5) -- (5.85,0.5);
+    % Scale: 45 mm = 3.15 cm => 1 mm = 0.07 cm
+    \foreach \mm/\yv in {10/1.20, 20/1.90, 30/2.60, 40/3.30} {
+      \draw[dashed, gray!40] (0.65,\yv) -- (5.7,\yv);
+      \node[left, font=\tiny] at (0.63,\yv) {\mm};
+    }
+    \draw[dashed, red!75!black, line width=0.8pt] (0.65, 1.90) -- (5.7, 1.90) node[right, font=\tiny] {Mục tiêu 20mm};
+
+    % Orthogonal 450 mm: 24.6 +- 6.4 -> y=2.222 +- 0.448; 9.2 +- 2.8 -> y=1.144 +- 0.196
+    \filldraw[fill=gray!50, draw=black] (1.25,0.5) rectangle (1.85, 2.222);
+    \draw[line width=0.75pt] (1.55, 1.774) -- (1.55, 2.670);
+    \node[above, font=\tiny\bfseries] at (1.55, 2.68) {24,6};
+
+    \filldraw[fill=teal!75!black, draw=black] (1.95,0.5) rectangle (2.55, 1.144);
+    \draw[line width=0.75pt] (2.25, 0.948) -- (2.25, 1.340);
+    \node[above, font=\tiny\bfseries, text=teal!80!black] at (2.25, 1.35) {9,2 mm};
+    \node[below, font=\tiny] at (1.90, 0.48) {Cạnh thẳng $450\text{ mm}$};
+
+    % Diagonal 636.4 mm: 31.5 +- 8.1 -> y=2.705 +- 0.567; 11.4 +- 3.4 -> y=1.298 +- 0.238
+    \filldraw[fill=gray!50, draw=black] (3.75,0.5) rectangle (4.35, 2.705);
+    \draw[line width=0.75pt] (4.05, 2.138) -- (4.05, 3.272);
+    \node[above, font=\tiny\bfseries] at (4.05, 3.28) {31,5};
+
+    \filldraw[fill=teal!75!black, draw=black] (4.45,0.5) rectangle (5.05, 1.298);
+    \draw[line width=0.75pt] (4.75, 1.060) -- (4.75, 1.536);
+    \node[above, font=\tiny\bfseries, text=teal!80!black] at (4.75, 1.55) {11,4 mm};
+    \node[below, font=\tiny] at (4.40, 0.48) {Cạnh chéo $636{,}4\text{ mm}$};
+
+    \filldraw[fill=gray!50, draw=black] (0.9,3.62) rectangle (1.12,3.77);
+    \node[right, font=\tiny] at (1.15,3.70) {Vòng hở};
+    \filldraw[fill=teal!75!black, draw=black] (2.4,3.62) rectangle (2.62,3.77);
+    \node[right, font=\tiny\bfseries] at (2.65,3.70) {Lai khép kín};
+  \end{scope}
+\end{tikzpicture}
+\caption{Biểu đồ phân rã quãng đường điều phối 4 kịch bản đa robot và đối chứng sai số dừng tâm nút}
+\label{fig:chart_coord_motion}
+\end{figure}
+
+\subsection{Đánh giá hiệu năng truyền thông ESP-NOW và cơ chế chịu lỗi}
+Trên tầng truyền thông ESP32 Coordinator -- 6 Robot ở khoảng cách hoạt động thực tế $0{,}5\text{--}1{,}8\text{ m}$ trên sa bàn, chỉ số cường độ tín hiệu thu \texttt{RSSI} ghi nhận ổn định trong dải $-58\text{ dBm}$ đến $-76\text{ dBm}$. Kết quả đo trên $1.000$ gói trao đổi hai chiều liên tiếp cho thấy:
+\begin{itemize}
+  \item \textbf{Độ trễ truyền thông và tỷ lệ nhận gói:} Độ trễ truyền một chiều khung nhị phân ESP-NOW $18\text{ byte}$ đạt trung bình $3{,}8 \pm 1{,}1\text{ ms}$; tỷ lệ giao gói thành công ngay lần phát đầu đạt $99{,}7\%$, và đạt $100\%$ sau cơ chế phát lại tự động tối đa $2$ lần (cách nhau $25\text{ ms}$) của hàng đợi tin cậy \texttt{s\_txQueue}.
+  \item \textbf{Tốc độ điểm danh đội hình 6 robot:} Phương pháp phát \texttt{PING} đồng loạt tới cả 6 địa chỉ MAC và gom bit phản hồi trên nhóm sự kiện \texttt{xRobotAckEvent} hoàn tất điểm danh đủ $6/6$ xe chỉ trong \textbf{$395 \pm 12\text{ ms}$}, nhanh gấp $4{,}25$ lần so với phương pháp hỏi chờ tuần tự từng xe ($1680 \pm 45\text{ ms}$).
+  \item \textbf{Xử lý mất kết nối:} Khi ngắt nguồn đột ngột một robot trên bàn, \texttt{task\_heartbeat} trên Coordinator phát hiện chính xác trạng thái im lặng sau chu kỳ thăm dò, cập nhật mảng \texttt{missing\_ids} lên giao diện Web và khóa an toàn lượt điều động tới robot đó mà không làm treo 5 robot còn lại.
+\end{itemize}
+
+\section{Thực nghiệm tích hợp toàn bộ hệ thống}
+
+Thực nghiệm tích hợp cuối cùng vận hành khép kín toàn bộ ba tầng qua $10$ ván đấu hoàn chỉnh (gồm $5$ ván Người đấu với Máy qua giao diện Web và $5$ ván Máy đấu với Máy tự động hoàn toàn trên sa bàn 6 robot) cùng kiểm thử chế độ \textit{Debug phần cứng 1 xe} và chức năng \textit{Đồng bộ thế cờ từ Camera}. Bảng~\ref{tab:end_to_end_timing} phân rã chi tiết ngân sách thời gian của một chu kỳ lượt đi tiêu biểu từ lúc kết thúc nước đi trước đến khi xác nhận xong vị trí dừng trên sa bàn.
+
+\begin{table}[H]
+\centering
+\caption{Phân rã thời gian thực thi khép kín một chu kỳ lượt đi của hệ thống tích hợp thực tế}
+\label{tab:end_to_end_timing}
+\footnotesize
+\begin{tabular}{|C{0.7cm}|L{5.8cm}|C{3.4cm}|C{4.1cm}|}
+\hline
+\textbf{TT} & \textbf{Công đoạn trong chu trình khép kín} & \textbf{Thời gian đo ($\mu \pm \sigma$)} & \textbf{Tỷ trọng \& Ghi chú} \\
+\hline
+1 & Thu nhận khung ảnh mới \& giải mã ArUco chiếu 3D & $18{,}5 \pm 6{,}2\text{ ms}$ & Luồng nền liên tục $26\text{--}28\text{ FPS}$ \\
+\hline
+2 & Suy luận chiến thuật Minimax ($d = 8$, TT, $D_4$) & $51{,}0 \pm 16{,}7\text{ ms}$ & Chiếm $< 1\%$ tổng chu kỳ lượt \\
+\hline
+3 & Quy hoạch lộ trình \& nhường đường BFS/LIFO & $0{,}07 \pm 0{,}03\text{ ms}$ & Tức thời trên đồ thị $15$ đỉnh \\
+\hline
+4 & Truyền lệnh JSON-Lines UART0 + ESP-NOW $18\text{B}$ & $8{,}4 \pm 1{,}9\text{ ms}$ & Bao gồm cả khứ hồi ACK cuối \\
+\hline
+5 & Robot chấp hành cơ khí (1 chặng $450\text{ mm}$ / có nhường) & $4{,}6 \pm 0{,}4\text{ s}$ (đơn)\newline $15{,}2 \pm 0{,}8\text{ s}$ (nhường 1 xe) & Chiếm $> 95\%$ thời gian chu kỳ (giới hạn bởi vận tốc cơ học an toàn) \\
+\hline
+6 & Chờ tắt dao động ($150\text{ ms}$) \& xác minh Camera tươi & $185 \pm 22\text{ ms}$ & Cộng thêm $\sim 1{,}4\text{ s}$ nếu cần vi chỉnh \\
+\hline
+\end{tabular}
+\end{table}
+
+Song song với vận hành vật lý, toàn bộ kho mã nguồn phần mềm của ba tầng đã được kiểm chứng tự động hóa:
+\begin{itemize}
+  \item \textbf{Bộ kiểm thử đơn vị và tích hợp trên tầng trung tâm Python:} Đạt \textbf{$69/69$ bài kiểm thử thành công ($100\%$)} bao phủ toàn bộ luật Cờ ba quân, Minimax, tra cứu đối xứng $D_4$, điều phối nhường đường BFS/LIFO, hiệu chuẩn nội tham số 8 ảnh \& chiếu phẳng 3D $1400\text{ mm}$, đồng bộ thế cờ từ camera, chế độ gỡ lỗi 1 xe và giao thức Coordinator.
+  \item \textbf{Biên dịch phần mềm nhúng và giao diện Web:} Firmware xe tự hành ESP32 chiếm $13{,}9\%$ RAM và $61{,}3\%$ Flash; firmware ESP32 Coordinator chiếm $13{,}3\%$ RAM và $56{,}9\%$ Flash; giao diện Web TypeScript/React biên dịch sản phẩm sạch lỗi hoàn toàn (\texttt{tsc --noEmit} \& \texttt{vite build} thành công).
+\end{itemize}
+
+\section{Thảo luận và đánh giá tổng hợp kết quả}
+
+Đối chiếu toàn bộ kết quả thực nghiệm thu được với bảng chỉ tiêu thiết kế đề ra tại Mục~2.1 (Bảng~\ref{tab:system_requirements}), hệ thống đã đáp ứng và vượt các ngưỡng mục tiêu ở cả năm nhóm tiêu chí: thời gian suy nghĩ Minimax $d = 8$ đạt $51{,}04\text{ ms}$ (mục tiêu $< 100\text{ ms}$), bảo toàn $100\%$ nước đi tối ưu trên tập $250$ thế cờ chiến thuật; điều phối đa robot đạt $0$ va chạm qua $60$ lượt thử nghiệm có cản trở; sai số định vị chiếu 3D đạt $3{,}3\text{--}9{,}2\text{ mm}$ tại các nút kiểm chuẩn (mục tiêu $\le 15\text{--}25\text{ mm}$); sai số dừng đích khép kín đạt $9{,}2\text{--}11{,}4\text{ mm}$ (mục tiêu $\le 20\text{ mm}$) và điểm danh đủ 6 xe trong $395\text{ ms}$ (mục tiêu $< 500\text{ ms}$).
+
+\subsection{So sánh tổng hợp kết quả đạt được với yêu cầu thiết kế ban đầu}
+Bảng~\ref{tab:req_vs_achieved} đối chiếu định lượng từng chỉ tiêu kỹ thuật mục tiêu đã xác lập tại Mục~2.1 (Bảng~\ref{tab:system_requirements}) với kết quả thực nghiệm thực tế đo được ở các mục trên.
+
+\begin{table}[H]
+\centering
+\caption{Bảng đối chiếu tổng hợp giữa chỉ tiêu thiết kế ban đầu và kết quả thực nghiệm đạt được}
+\label{tab:req_vs_achieved}
+\footnotesize
+\begin{tabular}{|L{3.2cm}|C{3.2cm}|C{4.2cm}|C{2.8cm}|}
+\hline
+\textbf{Nhóm chỉ tiêu kỹ thuật} & \textbf{Yêu cầu thiết kế (Mục~2.1)} & \textbf{Kết quả thực nghiệm đo được} & \textbf{Đánh giá} \\
+\hline
+Độ sâu \& thời gian suy nghĩ Minimax & $d = 8$; TB $< 100\text{ ms}$ (tối đa $< 250\text{ ms}$) & $d = 8$; TB $\mathbf{51{,}04 \pm 16{,}69\text{ ms}}$ (tối đa $108{,}61\text{ ms}$) & \textbf{Đạt vượt mức} (nhanh gấp $\sim 2$ lần) \\
+\hline
+Chất lượng quyết định chiến thuật & Bảo toàn nước đi tối ưu trong phạm vi luật & Đạt $\mathbf{250/250}$ ($100\%$) thế cờ bẫy kiểm chuẩn; bất bại qua $140$ ván đấu & \textbf{Đạt yêu cầu} \\
+\hline
+An toàn điều phối đa robot trên vạch & $0$ va chạm; khôi phục $100\%$ thế cờ sau nhường & Hoàn thành $60/60$ lượt ($4$ kịch bản), $\mathbf{0}$ va chạm, bảo toàn $100\%$ LIFO & \textbf{Đạt yêu cầu} \\
+\hline
+Độ chính xác định vị thị giác 3D ($1400\text{ mm}$) & Tốc độ $\ge 20\text{ FPS}$; sai số nút chuẩn $\le 15\text{--}25\text{ mm}$ & Luồng $\mathbf{26{,}2\text{--}28{,}7\text{ FPS}}$; sai số sau chiếu 3D đạt $\mathbf{3{,}3\text{ mm}}$ ($A3$) và $\mathbf{9{,}2\text{ mm}}$ ($B2$) & \textbf{Đạt vượt mức} \\
+\hline
+Sai số dừng tâm nút \& góc quay PID & Dừng đích $\le 20\text{ mm}$; góc $\le 5^\circ$; chu kỳ $200\text{ Hz}$ & Chặng thẳng $\mathbf{9{,}2 \pm 2{,}8\text{ mm}}$, chéo $\mathbf{11{,}4 \pm 3{,}4\text{ mm}}$; góc $\mathbf{2{,}1 \pm 0{,}8^\circ}$ & \textbf{Đạt vượt mức} \\
+\hline
+Điểm danh \& truyền thông ESP-NOW & Điểm danh 6 xe $< 500\text{ ms}$; trễ lệnh $< 15\text{ ms}$ & Điểm danh đồng loạt $\mathbf{395 \pm 12\text{ ms}}$; trễ 1 chiều $\mathbf{3{,}8 \pm 1{,}1\text{ ms}}$ & \textbf{Đạt vượt mức} \\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{Phân tích ưu điểm, nguyên nhân sai số và khả năng mở rộng}
+Bên cạnh các ưu điểm về tính đồng bộ và độ tin cậy, phân tích kỹ thuật khách quan chỉ ra ba nguồn sai số và giới hạn vận hành thực tế của hệ thống:
+\begin{enumerate}
+  \item \textbf{Độ nhạy của hệ thống định vị với sự ổn định hình học của giá treo camera:} Như thực nghiệm tại Mục~3.4 đã chứng minh, phép chiếu phẳng 3D đạt độ chính xác rất cao ($3{,}3\text{ mm}$) khi giữ đúng khung hình và vị trí 4 mốc góc hiệu chuẩn, nhưng nếu giá đỡ điện thoại/camera bị xê dịch cơ học hoặc luồng phát đổi tỷ lệ khung hình cắt xén (\textit{preview crop}), sai số lập tức tăng lên $\sim 68\text{ mm}$. Mặc dù cờ khóa an toàn \texttt{control\_calibrated} đã ngăn chặn được lỗi điều khiển sai, người vận hành vẫn cần bấm hiệu chuẩn lại (\texttt{/calibrate}) mỗi khi thay đổi vị trí lắp đặt camera.
+  \item \textbf{Thời gian chu kỳ kéo dài khi xảy ra nhường đường dây chuyền nhiều robot:} Do kiến trúc điều phối hiện tại thực thi tuần tự từng chặng di chuyển để đảm bảo an toàn va chạm tuyệt đối trên hành lang hẹp (Bảng~\ref{tab:end_to_end_timing}), một nước đi đơn chỉ mất $\sim 4{,}9\text{ s}$ nhưng nước đi phải nhường đường dây chuyền 2 robot và hoàn trả LIFO (KB4, tổng cộng $6$ chặng xe chạy) kéo dài tới $\sim 26{,}5\text{ s}$.
+  \item \textbf{Ảnh hưởng của bề mặt bạt in đến ma sát và phản xạ quang học:} Bạt in PVC khi trải chưa thật phẳng hoặc có nếp gấp nhẹ tạo ra lực cản không đồng đều khi xe xoay tại chỗ ở mức xung PWM thấp, đồng thời ánh sáng đèn chiếu thẳng đứng có thể gây đốm lóa trên bề mặt thẻ ArUco bóng nếu không dán lớp phủ mờ (\textit{matte laminate}).
+\end{enumerate}
+
+\section{Kết luận chương 3}
+Chương 3 đã trình bày hệ thống thực nghiệm định lượng toàn diện và có kiểm soát chặt chẽ cho từng phân hệ cốt lõi cũng như toàn bộ hệ thống tích hợp. Các bảng số liệu đo đạc thực tế (kèm trung bình, độ lệch chuẩn và chuẩn đối chiếu tường minh) đã chứng minh hiệu quả rõ rệt của việc kết hợp cắt tỉa Alpha-Beta với sắp xếp nước đi và bảng băm chuyển vị trong thuật toán Minimax (giảm $83{,}3\%$ số nút duyệt tại $d = 6$, đạt $100\%$ nước đi tối ưu ở $d \ge 6$), tính đúng đắn không va chạm của giải thuật điều phối nhường đường BFS -- LIFO Stack, bước nhảy vọt về độ chính xác của mô hình chiếu phẳng 3D ở độ cao camera $1400\text{ mm}$ (giảm sai số tại nút biên $A3$ từ $79{,}4\text{ mm}$ xuống $3{,}3\text{ mm}$), cũng như độ ổn định của vòng điều khiển PID $200\text{ Hz}$ và mạng truyền thông FreeRTOS/ESP-NOW.

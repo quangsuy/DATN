@@ -51,6 +51,7 @@ typedef struct {
     uint8_t    last_move_id;
     uint8_t    last_wp_index;
     uint8_t    last_error_code; // ma loi gan nhat tu RobotStatusPacket
+    uint8_t    line_state;      // bits0..4=S1..S5, bit5=contrast_ok, bit6=line_verified
     float      x_mm;            // odometry gan nhat tu xe (RobotStatusPacket.x_mm)
     float      y_mm;
     float      yaw_rad;

@@ -55,14 +55,20 @@ static const uint8_t COORDINATOR_MAC[6] = {0x38, 0x18, 0x2B, 0xB1, 0xBC, 0xE4};
 #define PWM_MAX 255
 #define MIN_DRIVE_PWM                                                          \
   68 // PWM toi thieu thang ma sat mat bat khi chay thang/giam toc vao nut
+#define MAX_DRIVE_PWM                                                          \
+  100 // Ha toc do chay thang toi da de xe chay dam, khong nhoe anh IP Webcam va bam line chinh xac
 #define MIN_TURN_PWM                                                           \
   90 // PWM toi thieu thang vung chet dong co N20 khi quay tai cho
 #define MAX_TURN_PWM                                                           \
-  130 // gioi han PWM quay tai cho de tranh vot lo qua goc dich
+  110 // Ha toc do quay tai cho toi da de triet tieu truot quan tinh va dung chuan vach
 #define TURN_SLOW_ZONE_RAD                                                     \
   0.45f                   // ~25 do: giam toc tuyen tinh khi sap cham goc dich
 #define TURN_BRAKE_MS 20  // xung phanh nguoc nhe (ms) triet tieu quan tinh quay
 #define TURN_BRAKE_PWM 65 // luc phanh nguoc nhe khi cham nguong goc dich
+#define LINE_VERIFY_SETTLE_MS 45 // cho on dinh 45 ms sau khi dung de loc 5 mat TCRT5000L
+#define LINE_SEEK_MAX_RAD 0.22f  // goc nhich tim vach toi da (~12.6 do) khi doc 11111 o nut bien/goc
+#define LINE_SEEK_PWM 90         // xung quay cham nhich tim vach
+#define LINE_SEEK_TIMEOUT_MS 900 // gioi han thoi gian nhich tim vạch an toan (ms)
 #define LINE_RUN_BASE_PWM 80 // toc do co so khi di thang (nut IO13)
 #define LINE_RUN_MIN_BASE                                                      \
   52 // toc do co so thap nhat khi vao cua gat (tu dong giam tu 80 -> 52)
@@ -169,20 +175,22 @@ static const uint8_t COORDINATOR_MAC[6] = {0x38, 0x18, 0x2B, 0xB1, 0xBC, 0xE4};
 #define PIN_SENSOR_2 39 // SENSOR_VN
 #define PIN_SENSOR_3 34 // giua
 #define PIN_SENSOR_4 35
-#define PIN_SENSOR_5 32 // ngoai cung doi dien (tat ca la ADC1, chay duoc cung WiFi)
+#define PIN_SENSOR_5                                                           \
+  32 // ngoai cung doi dien (tat ca la ADC1, chay duoc cung WiFi)
 
-#define SENSOR_PITCH_MM 17.78f   // PCB: 700 mil giua 2 cam bien lien tiep
-#define SENSOR1_IS_RIGHT 1       // cam bien 1 o BEN PHAI xe (nhin tu tren xuong)
-#define SENSOR_FORWARD_MM 40.0f  // khoang cach tu truc banh toi mang cam bien
-#define LINE_IS_DARK 1           // 1 = vach TOI tren nen SANG; 0 = nguoc lai
-#define SENSOR_MIN_CONTRAST 300  // chenh lech ADC toi thieu giua vach va nen
+#define SENSOR_PITCH_MM 17.78f  // PCB: 700 mil giua 2 cam bien lien tiep
+#define SENSOR1_IS_RIGHT 1      // cam bien 1 o BEN PHAI xe (nhin tu tren xuong)
+#define SENSOR_FORWARD_MM 40.0f // khoang cach tu truc banh toi mang cam bien
+#define LINE_IS_DARK 1          // 1 = vach TOI tren nen SANG; 0 = nguoc lai
+#define SENSOR_MIN_CONTRAST 300 // chenh lech ADC toi thieu giua vach va nen
 #define SENSOR_ADAPT_RATE 0.0002f
 #define SENSOR_FIXED_CAL 0
 #define SENSOR_FIXED_LO 500
 #define SENSOR_FIXED_HI 2800
 #define SENSOR_DEBUG 0
 
-// ----- Hieu chinh vi tri bang vach (luoi chuan 450 mm, duong cheo 636.4 mm) -----
+// ----- Hieu chinh vi tri bang vach (luoi chuan 450 mm, duong cheo 636.4 mm)
+// -----
 #define BOARD_NODE_SPACING_MM 450.0f
 #define LINE_WIDTH_MM 30.0f
 #define LINE_NODE_RADIUS_MM 60.0f

@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.28 (MiKTeX 25.12) (preloaded format=pdflatex 2026.7.5)  28 NOV 2026 20:52
+This is pdfTeX, Version 3.141592653-2.6-1.40.28 (MiKTeX 25.12) (preloaded format=pdflatex 2026.7.5)  8 DEC 2026 01:09
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -991,6 +991,31 @@ File: tikzlibraryshapes.geometric.code.tex 2025-08-29 v3.1.11a (3.1.11a)
 pgflibraryshapes.geometric.code.tex
 File: pgflibraryshapes.geometric.code.tex 2025-08-29 v3.1.11a (3.1.11a)
 ))
+(C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/pgf/frontendlayer/tik
+z/libraries\tikzlibrarybackgrounds.code.tex
+File: tikzlibrarybackgrounds.code.tex 2025-08-29 v3.1.11a (3.1.11a)
+\pgf@layerbox@background=\box77
+\pgf@layerboxsaved@background=\box78
+)
+(C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/pgf/frontendlayer/tik
+z/libraries\tikzlibrarydecorations.pathreplacing.code.tex
+(C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/pgf/frontendlayer/tik
+z/libraries\tikzlibrarydecorations.code.tex
+(C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/pgf/modules\pgfmodule
+decorations.code.tex
+\pgfdecoratedcompleteddistance=\dimen303
+\pgfdecoratedremainingdistance=\dimen304
+\pgfdecoratedinputsegmentcompleteddistance=\dimen305
+\pgfdecoratedinputsegmentremainingdistance=\dimen306
+\pgf@decorate@distancetomove=\dimen307
+\pgf@decorate@repeatstate=\count335
+\pgfdecorationsegmentamplitude=\dimen308
+\pgfdecorationsegmentlength=\dimen309
+)
+\tikz@lib@dec@box=\box79
+)
+(C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/pgf/libraries/decorat
+ions\pgflibrarydecorations.pathreplacing.code.tex))
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/fancyhdr\fancyhdr.sty
 Package: fancyhdr 2025/02/07 v5.2 Extensive control of page headers and footers
 
@@ -1015,18 +1040,18 @@ Package: caption 2023/08/05 v3.6o Customizing captions (AR)
 
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/caption\caption3.sty
 Package: caption3 2023/07/31 v2.4d caption3 kernel (AR)
-\caption@tempdima=\dimen303
-\captionmargin=\dimen304
-\caption@leftmargin=\dimen305
-\caption@rightmargin=\dimen306
-\caption@width=\dimen307
-\caption@indent=\dimen308
-\caption@parindent=\dimen309
-\caption@hangindent=\dimen310
+\caption@tempdima=\dimen310
+\captionmargin=\dimen311
+\caption@leftmargin=\dimen312
+\caption@rightmargin=\dimen313
+\caption@width=\dimen314
+\caption@indent=\dimen315
+\caption@parindent=\dimen316
+\caption@hangindent=\dimen317
 Package caption Info: Standard document class detected.
 )
-\c@caption@flags=\count335
-\c@continuedfloat=\count336
+\c@caption@flags=\count336
+\c@continuedfloat=\count337
 Package caption Info: float package is loaded.
 Package caption Info: longtable package is loaded.
 
@@ -1079,20 +1104,20 @@ Package: gettitlestring 2019/12/15 v1.6 Cleanup title references (HO)
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/kvoptions\kvoptions.sty
 Package: kvoptions 2022-06-15 v3.15 Key value format for package options (HO)
 ))
-\c@section@level=\count337
+\c@section@level=\count338
 )
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/etoolbox\etoolbox.sty
 Package: etoolbox 2025/10/02 v2.5m e-TeX tools for LaTeX (JAW)
-\etb@tempcnta=\count338
+\etb@tempcnta=\count339
 )
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/stringenc\stringenc.s
 ty
 Package: stringenc 2019/11/29 v1.12 Convert strings between diff. encodings (HO
 )
 )
-\@linkdim=\dimen311
-\Hy@linkcounter=\count339
-\Hy@pagecounter=\count340
+\@linkdim=\dimen318
+\Hy@linkcounter=\count340
+\Hy@pagecounter=\count341
  (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/hyperref\pd1enc.def
 File: pd1enc.def 2025-07-12 v7.01o Hyperref: PDFDocEncoding definition (HO)
 Now handling font encoding PD1 ...
@@ -1100,7 +1125,7 @@ Now handling font encoding PD1 ...
 ) (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/intcalc\intcalc.sty
 Package: intcalc 2019/12/15 v1.3 Expandable calculations with integers (HO)
 )
-\Hy@SavedSpaceFactor=\count341
+\Hy@SavedSpaceFactor=\count342
  (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/hyperref\puenc.def
 File: puenc.def 2025-07-12 v7.01o Hyperref: PDF Unicode definition (HO)
 Now handling font encoding PU ...
@@ -1113,14 +1138,14 @@ Package hyperref Info: Plain pages OFF on input line 4210.
 Package hyperref Info: Backreferencing OFF on input line 4215.
 Package hyperref Info: Implicit mode ON; LaTeX internals redefined.
 Package hyperref Info: Bookmarks ON on input line 4462.
-\c@Hy@tempcnt=\count342
+\c@Hy@tempcnt=\count343
 
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/url\url.sty
 \Urlmuskip=\muskip18
 Package: url 2013/09/16  ver 3.4  Verb mode for urls, etc.
 )
 LaTeX Info: Redefining \url on input line 4801.
-\XeTeXLinkMargin=\dimen312
+\XeTeXLinkMargin=\dimen319
 
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/bitset\bitset.sty
 Package: bitset 2019/12/09 v1.3 Handle bit-vector datatype (HO)
@@ -1130,9 +1155,9 @@ Package: bitset 2019/12/09 v1.3 Handle bit-vector datatype (HO)
 Package: bigintcalc 2019/12/15 v1.5 Expandable calculations on big integers (HO
 )
 ))
-\Fld@menulength=\count343
-\Field@Width=\dimen313
-\Fld@charsize=\dimen314
+\Fld@menulength=\count344
+\Field@Width=\dimen320
+\Fld@charsize=\dimen321
 Package hyperref Info: Hyper figures OFF on input line 6078.
 Package hyperref Info: Link nesting OFF on input line 6083.
 Package hyperref Info: Hyper index ON on input line 6086.
@@ -1140,16 +1165,16 @@ Package hyperref Info: backreferencing OFF on input line 6093.
 Package hyperref Info: Link coloring OFF on input line 6098.
 Package hyperref Info: Link coloring with OCG OFF on input line 6103.
 Package hyperref Info: PDF/A mode OFF on input line 6108.
-\Hy@abspage=\count344
-\c@Item=\count345
-\c@Hfootnote=\count346
+\Hy@abspage=\count345
+\c@Item=\count346
+\c@Hfootnote=\count347
 )
 Package hyperref Info: Driver (autodetected): hpdftex.
 
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/hyperref\hpdftex.def
 File: hpdftex.def 2025-07-12 v7.01o Hyperref driver for pdfTeX
-\Fld@listcount=\count347
-\c@bookmark@seq@number=\count348
+\Fld@listcount=\count348
+\c@bookmark@seq@number=\count349
 
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/rerunfilecheck\rerunfil
 echeck.sty
@@ -1164,8 +1189,8 @@ Package uniquecounter Info: New unique counter `rerunfilecheck' on input line 2
 )
 \Hy@SectionHShift=\skip79
 )
-LaTeX Font Info:    Trying to load font information for T5+ptm on input line 11
-8.
+LaTeX Font Info:    Trying to load font information for T5+ptm on input line 10
+7.
 
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/vntex\t5ptm.fd
 File: t5utm.fd 2005/08/24 Fontinst v1.929 font definitions for T5/ptm.
@@ -1173,33 +1198,33 @@ File: t5utm.fd 2005/08/24 Fontinst v1.929 font definitions for T5/ptm.
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/l3backend\l3backend-pdf
 tex.def
 File: l3backend-pdftex.def 2025-10-09 L3 backend support: PDF output (pdfTeX)
-\l__color_backend_stack_int=\count349
+\l__color_backend_stack_int=\count350
 ) (do_an_tot_nghiep.aux
 Package babel Info: 'vietnamese' activates 'vietnamese' shorthands.
 (babel)             Reported on input line 8.
 )
 \openout1 = `do_an_tot_nghiep.aux'.
 
-LaTeX Font Info:    Checking defaults for OML/cmm/m/it on input line 118.
-LaTeX Font Info:    ... okay on input line 118.
-LaTeX Font Info:    Checking defaults for OMS/cmsy/m/n on input line 118.
-LaTeX Font Info:    ... okay on input line 118.
-LaTeX Font Info:    Checking defaults for OT1/cmr/m/n on input line 118.
-LaTeX Font Info:    ... okay on input line 118.
-LaTeX Font Info:    Checking defaults for T1/cmr/m/n on input line 118.
-LaTeX Font Info:    ... okay on input line 118.
-LaTeX Font Info:    Checking defaults for TS1/cmr/m/n on input line 118.
-LaTeX Font Info:    ... okay on input line 118.
-LaTeX Font Info:    Checking defaults for OMX/cmex/m/n on input line 118.
-LaTeX Font Info:    ... okay on input line 118.
-LaTeX Font Info:    Checking defaults for U/cmr/m/n on input line 118.
-LaTeX Font Info:    ... okay on input line 118.
-LaTeX Font Info:    Checking defaults for T5/cmr/m/n on input line 118.
-LaTeX Font Info:    ... okay on input line 118.
-LaTeX Font Info:    Checking defaults for PD1/pdf/m/n on input line 118.
-LaTeX Font Info:    ... okay on input line 118.
-LaTeX Font Info:    Checking defaults for PU/pdf/m/n on input line 118.
-LaTeX Font Info:    ... okay on input line 118.
+LaTeX Font Info:    Checking defaults for OML/cmm/m/it on input line 107.
+LaTeX Font Info:    ... okay on input line 107.
+LaTeX Font Info:    Checking defaults for OMS/cmsy/m/n on input line 107.
+LaTeX Font Info:    ... okay on input line 107.
+LaTeX Font Info:    Checking defaults for OT1/cmr/m/n on input line 107.
+LaTeX Font Info:    ... okay on input line 107.
+LaTeX Font Info:    Checking defaults for T1/cmr/m/n on input line 107.
+LaTeX Font Info:    ... okay on input line 107.
+LaTeX Font Info:    Checking defaults for TS1/cmr/m/n on input line 107.
+LaTeX Font Info:    ... okay on input line 107.
+LaTeX Font Info:    Checking defaults for OMX/cmex/m/n on input line 107.
+LaTeX Font Info:    ... okay on input line 107.
+LaTeX Font Info:    Checking defaults for U/cmr/m/n on input line 107.
+LaTeX Font Info:    ... okay on input line 107.
+LaTeX Font Info:    Checking defaults for T5/cmr/m/n on input line 107.
+LaTeX Font Info:    ... okay on input line 107.
+LaTeX Font Info:    Checking defaults for PD1/pdf/m/n on input line 107.
+LaTeX Font Info:    ... okay on input line 107.
+LaTeX Font Info:    Checking defaults for PU/pdf/m/n on input line 107.
+LaTeX Font Info:    ... okay on input line 107.
 
 *geometry* driver: auto-detecting
 *geometry* detected driver: pdftex
@@ -1210,14 +1235,14 @@ LaTeX Font Info:    ... okay on input line 118.
 * layoutoffset:(h,v)=(0.0pt,0.0pt)
 * modes: 
 * h-part:(L,W,R)=(85.35826pt, 455.24411pt, 56.9055pt)
-* v-part:(T,H,B)=(56.9055pt, 731.23584pt, 56.9055pt)
+* v-part:(T,H,B)=(62.59596pt, 719.85492pt, 62.59596pt)
 * \paperwidth=597.50787pt
 * \paperheight=845.04684pt
 * \textwidth=455.24411pt
-* \textheight=731.23584pt
+* \textheight=719.85492pt
 * \oddsidemargin=13.08827pt
 * \evensidemargin=13.08827pt
-* \topmargin=-55.36449pt
+* \topmargin=-49.67403pt
 * \headheight=15.0pt
 * \headsep=25.0pt
 * \topskip=12.0pt
@@ -1239,16 +1264,16 @@ LaTeX Font Info:    ... okay on input line 118.
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/context/base/mkii\supp-pdf.mk
 ii
 [Loading MPS to PDF converter (version 2006.09.02).]
-\scratchcounter=\count350
-\scratchdimen=\dimen315
-\scratchbox=\box77
-\nofMPsegments=\count351
-\nofMParguments=\count352
+\scratchcounter=\count351
+\scratchdimen=\dimen322
+\scratchbox=\box80
+\nofMPsegments=\count352
+\nofMParguments=\count353
 \everyMPshowfont=\toks45
-\MPscratchCnt=\count353
-\MPscratchDim=\dimen316
-\MPnumerator=\count354
-\makeMPintoPDFobject=\count355
+\MPscratchCnt=\count354
+\MPscratchDim=\dimen323
+\MPnumerator=\count355
+\makeMPintoPDFobject=\count356
 \everyMPtoPDFconversion=\toks46
 )
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/epstopdf-pkg\epstopdf-b
@@ -1264,109 +1289,92 @@ File: epstopdf-sys.cfg 2021/03/18 v2.0 Configuration of epstopdf for MiKTeX
 Package caption Info: Begin \AtBeginDocument code.
 Package caption Info: hyperref package is loaded.
 Package caption Info: End \AtBeginDocument code.
-Package hyperref Info: Link coloring OFF on input line 118.
+Package hyperref Info: Link coloring OFF on input line 107.
  (do_an_tot_nghiep.out) (do_an_tot_nghiep.out)
 \@outlinefile=\write4
 \openout4 = `do_an_tot_nghiep.out'.
 
-<khung.png, id=318, 1051.93pt x 1434.35875pt>
-File: khung.png Graphic file (type png)
-<use khung.png>
-Package pdftex.def Info: khung.png  used on input line 127.
-(pdftex.def)             Requested size: 526.3971pt x 782.46513pt.
-<ptit_logo.png, id=320, 474.77374pt x 589.20125pt>
+ (sections/00_frontmatter.tex
+<ptit_logo.png, id=338, 474.77374pt x 589.20125pt>
 File: ptit_logo.png Graphic file (type png)
 <use ptit_logo.png>
-Package pdftex.def Info: ptit_logo.png  used on input line 135.
-(pdftex.def)             Requested size: 145.68144pt x 180.78946pt.
+Package pdftex.def Info: ptit_logo.png  used on input line 19.
+(pdftex.def)             Requested size: 72.55461pt x 90.0396pt.
 LaTeX Font Info:    Trying to load font information for OT1+ztmcm on input line
- 142.
-
+ 33.
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/psnfss\ot1ztmcm.fd
 File: ot1ztmcm.fd 2000/01/03 Fontinst v1.801 font definitions for OT1/ztmcm.
 )
 LaTeX Font Info:    Trying to load font information for OML+ztmcm on input line
- 142.
+ 33.
 
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/psnfss\omlztmcm.fd
 File: omlztmcm.fd 2000/01/03 Fontinst v1.801 font definitions for OML/ztmcm.
 )
 LaTeX Font Info:    Trying to load font information for OMS+ztmcm on input line
- 142.
+ 33.
 
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/psnfss\omsztmcm.fd
 File: omsztmcm.fd 2000/01/03 Fontinst v1.801 font definitions for OMS/ztmcm.
 )
 LaTeX Font Info:    Trying to load font information for OMX+ztmcm on input line
- 142.
+ 33.
 
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/psnfss\omxztmcm.fd
 File: omxztmcm.fd 2000/01/03 Fontinst v1.801 font definitions for OMX/ztmcm.
 )
-LaTeX Font Info:    Trying to load font information for OT1+ptm on input line 1
-42.
+LaTeX Font Info:    Trying to load font information for OT1+ptm on input line 3
+3.
 
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/psnfss\ot1ptm.fd
 File: ot1ptm.fd 2001/06/04 font definitions for OT1/ptm.
 )
 LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <12> not available
-(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 142.
+(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 33.
 LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <9> not available
-(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 142.
+(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 33.
 LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <7> not available
-(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 142.
-LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <14.4> not available
-(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 146.
-LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <10.95> not available
-(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 146.
-LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <8> not available
-(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 146.
-
-Underfull \hbox (badness 3138) in paragraph at lines 148--148
-[]|\T5/ptm/b/n/14.4 Nh‚m sinh vi∂n th¸c
- []
+(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 33.
 
 [1
 
 {C:/Users/Quang/AppData/Local/MiKTeX/fonts/map/pdftex/pdftex.map}{C:/Users/Quan
-g/AppData/Local/Programs/MiKTeX/fonts/enc/dvips/vntex/t5.enc} <./khung.png> <./
-ptit_logo.png (PNG copy)>]
-File: khung.png Graphic file (type png)
-<use khung.png>
-Package pdftex.def Info: khung.png  used on input line 169.
-(pdftex.def)             Requested size: 526.3971pt x 782.46513pt.
+g/AppData/Local/Programs/MiKTeX/fonts/enc/dvips/vntex/t5.enc} <./ptit_logo.png 
+(PNG copy)>]
 File: ptit_logo.png Graphic file (type png)
 <use ptit_logo.png>
-Package pdftex.def Info: ptit_logo.png  used on input line 178.
-(pdftex.def)             Requested size: 136.57462pt x 169.48843pt.
+Package pdftex.def Info: ptit_logo.png  used on input line 70.
+(pdftex.def)             Requested size: 69.70915pt x 86.50635pt.
 
 pdfTeX warning (ext4): destination with the same identifier (name{page.1}) has 
 been already used, duplicate ignored
 <to be read again> 
                    \relax 
-l.202 \end{titlepage}
-                      [1]
-LaTeX Font Info:    Trying to load font information for TS1+ptm on input line 2
-16.
+l.98 \end{titlepage}
+                     [1]
+LaTeX Font Info:    Trying to load font information for TS1+ptm on input line 1
+11.
 
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/psnfss\ts1ptm.fd
 File: ts1ptm.fd 2001/06/04 font definitions for TS1/ptm.
 )
-LaTeX Font Info:    Trying to load font information for T5+cmtt on input line 2
-29.
-
-(C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/vntex\t5cmtt.fd
-File: t5cmtt.fd 1999/05/25 v2.5h Standard LaTeX font definitions
-)
-Overfull \hbox (6.92812pt too wide) in paragraph at lines 236--242
-[][] 
- []
-
 [1
 
 
 {C:/Users/Quang/AppData/Local/Programs/MiKTeX/fonts/enc/dvips/base/8r.enc}]
-[2] [3
+[2]
+LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <10> not available
+(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 148.
+LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <7.4> not available
+(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 148.
+LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <6> not available
+(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 148.
+
+Overfull \hbox (1.8416pt too wide) in paragraph at lines 175--184
+ [][] 
+ []
+
+[3
 
 
 ] [4] [5
@@ -1376,14 +1384,9 @@ Overfull \hbox (6.92812pt too wide) in paragraph at lines 236--242
 
 
 ] (do_an_tot_nghiep.toc
-Overfull \hbox (1.20322pt too wide) in paragraph at lines 10--10
- [] [][]\T5/ptm/b/n/12 T NG QUAN Vó Hõ TH»NG ROBOT BÜY ^^^ÄN VÄ THUäT TOÅN RA Q
-UYòT 
- []
-
 Package babel Info: 'vietnamese' activates 'vietnamese' shorthands.
-(babel)             Reported on input line 24.
-[7
+(babel)             Reported on input line 27.
+ [7
 
 
 ] [8] [9])
@@ -1391,395 +1394,315 @@ Package babel Info: 'vietnamese' activates 'vietnamese' shorthands.
 \openout5 = `do_an_tot_nghiep.toc'.
 
  [10]
-Overfull \hbox (1.85675pt too wide) in alignment at lines 357--360
- [] [] [] 
- []
-
-
-Overfull \hbox (1.85675pt too wide) in alignment at lines 360--394
- [] [] [] 
- []
-
 ignored error: Infinite glue shrinkage found in box being split [11
 
 
 ] [12]
 (do_an_tot_nghiep.lot
-Overfull \hbox (4.6418pt too wide) in paragraph at lines 12--12
- [][] [][]\T5/ptm/m/n/12 ThÊng sË kˇ thu™t cıa m§ch h§ °p xung MP1584EN v† IC Í
-n °p LDO AMS1117- 
- []
+LaTeX Font Info:    Trying to load font information for T5+cmtt on input line 1
+6.
 
-)
+(C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/vntex\t5cmtt.fd
+File: t5cmtt.fd 1999/05/25 v2.5h Standard LaTeX font definitions
+))
 \tf@lot=\write6
 \openout6 = `do_an_tot_nghiep.lot'.
 
- [13
+
+[13
 
 
-] (do_an_tot_nghiep.lof)
+] (do_an_tot_nghiep.lof [14
+
+
+])
 \tf@lof=\write7
 \openout7 = `do_an_tot_nghiep.lof'.
 
- [14
-
-
-] [15]
+) (sections/01_mo_dau.tex [15]
 pdfTeX warning (ext4): destination with the same identifier (name{page.1}) has 
 been already used, duplicate ignored
 <to be read again> 
                    \relax 
-l.429     \item \textbf
-                       {Kh·∫Øc ph·ª•c sai s·ªë tr√¥i t√≠ch l≈©y (Cumulative ...
+l.20   \item X
+              √¢y d·ª±ng h·ªá th·ªëng nh·∫≠n th·ª©c th·ªã gi√°c m√°y t√≠nh t...
 [1
 
 
-] [2]
-LaTeX Font Info:    Font shape `T5/cmtt/bx/n' in size <12> not available
-(Font)              Font shape `T5/cmtt/m/n' tried instead on input line 450.
- [3] [4]
+] [2]) (sections/02_chuong1.tex [3]
 CH∆Ø∆†NG 1.
-LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <6> not available
-(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 484.
-LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <10> not available
-(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 486.
-LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <7.4> not available
-(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 486.
+[4
 
-Package fancyhdr Warning: \headheight is too small (15.0pt): 
-(fancyhdr)                Make it at least 25.55003pt, for example:
-(fancyhdr)                \setlength{\headheight}{25.55003pt}.
-(fancyhdr)                You might also make \topmargin smaller:
-(fancyhdr)                \addtolength{\topmargin}{-10.55003pt}.
-
-[5
-
-] [6] [7] [8]
-Overfull \hbox (14.47536pt too wide) in paragraph at lines 643--652
- [][] 
- []
-
-[9] [10]
-Overfull \hbox (116.85037pt too wide) in paragraph at lines 682--683
-\OT1/ztmcm/m/n/12 ([]\OML/ztmcm/m/it/12 ; []\OT1/ztmcm/m/n/12 )$ \T5/ptm/m/n/12
- k±m bÎ ba $\OT1/ztmcm/m/n/12 (\OML/ztmcm/m/it/12 V[]; d[]; []\OT1/ztmcm/m/n/12
- )$\T5/ptm/m/n/12 , vÓi $[] \OMS/ztmcm/m/n/12 2 f[]\OML/ztmcm/m/it/12 ; []; []\
-OMS/ztmcm/m/n/12 g$
- []
-
-[11] [12] [13] [14]
+] [5] [6] [7] [8] [9] [10] [11]) (sections/03_chuong2_part1.tex [12]
 CH∆Ø∆†NG 2.
-[15
-
-] [16]
-Overfull \hbox (10.10043pt too wide) in paragraph at lines 794--795
-\T5/ptm/m/n/12 cˆc bÎ vÓi thi∏t b‡ thu nh™n hºnh £nh IP Cam-era tr∂n cao (cÍng 
-HTTP MJPEG `:8085/video`)
- []
-
-
-Overfull \hbox (3.91133pt too wide) in paragraph at lines 794--795
-\T5/ptm/m/n/12 v† cung cßp d‡ch vˆ Web Dash-board t§i cÍng `:3000`, luÁng £nh ^
-^_¢ c≠t phØng `:8081/video`
- []
-
-[17] [18]
-LaTeX Font Info:    Font shape `T5/cmtt/bx/n' in size <8> not available
-(Font)              Font shape `T5/cmtt/m/n' tried instead on input line 882.
-
-Overfull \hbox (2.81924pt too wide) in paragraph at lines 909--910
- [][] 
- []
-
-[19] [20]
-Overfull \hbox (26.47534pt too wide) in paragraph at lines 935--946
- [][] 
- []
-
-
-Overfull \hbox (4.86928pt too wide) in paragraph at lines 951--952
-[]\T5/ptm/m/n/12 NhÌ s¸ lªch pha $\OT1/ztmcm/m/n/12 90[]$ \T5/ptm/m/n/12 gi˙a K
-∂nh A v† K∂nh B, ch˜Ïng trºnh phˆc vˆ ng≠t ngo†i (\T5/cmtt/m/n/12 IRAM_ATTR\T5/
-ptm/m/n/12 )
- []
-
-[21]
-LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <5> not available
-(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 1018.
-
-Overfull \hbox (45.5372pt too wide) in paragraph at lines 1035--1036
- [][] 
- []
-
-[22] [23] [24] [25] [26] [27]
-Overfull \hbox (17.51807pt too wide) in paragraph at lines 1260--1261
- [][] 
- []
-
-[28] [29]
-Overfull \hbox (86.20114pt too wide) in paragraph at lines 1288--1290
-\T5/ptm/b/n/12 (Tasks) ^^_Îc l™p \T5/ptm/m/n/12 ^^_˜Òc ghim cË ^^_‡nh v†o hai n
-h•n v™t l˛ cıa ESP32 thÊng qua h†m \T5/cmtt/m/n/12 xTaskCreatePinnedToCore()\T5
-/ptm/m/n/12 : 
- []
-
-
-Overfull \hbox (5.00584pt too wide) in paragraph at lines 1291--1292
-\T5/ptm/m/n/12 l∂n Pi \T5/cmtt/m/n/12 TaskSerialTx \T5/ptm/m/n/12 (◊u ti∂n 2) v
-† t°c vˆ tu¶n tra s˘c kh‰e ^^_Îi hºnh \T5/cmtt/m/n/12 TaskHealthMonitor
- []
-
-
-Overfull \hbox (24.61876pt too wide) in paragraph at lines 1294--1296
-\T5/ptm/m/n/12 to†n qua 3 h†ng ^^_Òi FIFO nguy∂n t˚ (\T5/cmtt/m/n/12 qSerialToE
-spNow\T5/ptm/m/n/12 , \T5/cmtt/m/n/12 qEspNowRxToLogic\T5/ptm/m/n/12 , \T5/cmtt
-/m/n/12 qLogicToSerialTx\T5/ptm/m/n/12 )
- []
-
-
-Overfull \hbox (255.75269pt too wide) in paragraph at lines 1324--1325
- [][] 
- []
-
-[30]
-Overfull \hbox (50.55476pt too wide) detected at line 1350
-[][][][] \OMS/ztmcm/m/n/12 7! \OT1/ztmcm/m/n/12 (80\OML/ztmcm/m/it/12 ; \OT1/zt
-mcm/m/n/12 80)\OML/ztmcm/m/it/12 ;  [] \OMS/ztmcm/m/n/12 7! \OT1/ztmcm/m/n/12 (
-720\OML/ztmcm/m/it/12 ; \OT1/ztmcm/m/n/12 80)\OML/ztmcm/m/it/12 ;  [] \OMS/ztmc
-m/m/n/12 7! \OT1/ztmcm/m/n/12 (720\OML/ztmcm/m/it/12 ; \OT1/ztmcm/m/n/12 720)\O
-ML/ztmcm/m/it/12 ;  [] \OMS/ztmcm/m/n/12 7! \OT1/ztmcm/m/n/12 (80\OML/ztmcm/m/i
-t/12 ; \OT1/ztmcm/m/n/12 720)
- []
-
-[31] [32] [33]
-CH∆Ø∆†NG 3.
-
-Overfull \hbox (27.10928pt too wide) in paragraph at lines 1417--1418
- [][] 
- []
-
-
-Package fancyhdr Warning: \headheight is too small (15.0pt): 
-(fancyhdr)                Make it at least 26.61002pt, for example:
-(fancyhdr)                \setlength{\headheight}{26.61002pt}.
-(fancyhdr)                You might also make \topmargin smaller:
-(fancyhdr)                \addtolength{\topmargin}{-11.61002pt}.
-
-[34
+[13
 
 ]
-<MCU.png, id=813, 880.79062pt x 318.43968pt>
-File: MCU.png Graphic file (type png)
-<use MCU.png>
-Package pdftex.def Info: MCU.png  used on input line 1437.
-(pdftex.def)             Requested size: 418.82375pt x 151.42076pt.
- [35 <./MCU.png>]
-<Power.png, id=822, 882.29625pt x 158.84344pt>
+LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <8> not available
+(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 85.
+LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <5> not available
+(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 85.
+ [14] [15]
+Overfull \hbox (58.52563pt too wide) in paragraph at lines 134--134
+\OT1/ztmcm/m/n/10 ([]\OML/ztmcm/m/it/10 ; []; []\OT1/ztmcm/m/n/10 )$ 
+ []
+
+[16] [17] [18]
+
+Package hyperref Warning: Token not allowed in a PDF string (Unicode):
+(hyperref)                removing `math shift' on input line 202.
+
+
+Package hyperref Warning: Token not allowed in a PDF string (Unicode):
+(hyperref)                removing `subscript' on input line 202.
+
+
+Package hyperref Warning: Token not allowed in a PDF string (Unicode):
+(hyperref)                removing `math shift' on input line 202.
+
+
+Overfull \hbox (3.797pt too wide) in paragraph at lines 206--207
+\OML/ztmcm/m/it/12 k \OT1/ztmcm/m/n/12 = (\OML/ztmcm/m/it/12 B; p\OT1/ztmcm/m/n
+/12 )$\T5/ptm/m/n/12 . MÈi mˆc l˜u bÎ ba $\OT1/ztmcm/m/n/12 (\OML/ztmcm/m/it/12
+ v[]; d[]; []\OT1/ztmcm/m/n/12 )$ \T5/ptm/m/n/12 vÓi $[] \OMS/ztmcm/m/n/12 2 f[
+]\OML/ztmcm/m/it/12 ; []; []\OMS/ztmcm/m/n/12 g$\T5/ptm/m/n/12 .
+ []
+
+LaTeX Font Info:    Font shape `T5/cmtt/bx/n' in size <12> not available
+(Font)              Font shape `T5/cmtt/m/n' tried instead on input line 207.
+
+Overfull \hbox (33.81784pt too wide) in paragraph at lines 207--208
+[]\T5/ptm/b/n/12 CÏ ch∏ l˜u tr˙ v† tra c˘u kinh nghiªm l‡ch s˚ theo nh‚m ^^_Ëi 
+x˘ng $\OML/ztmcm/m/it/12 D[]$ \T5/ptm/b/n/12 (\T5/cmtt/m/n/12 ExperienceMemory\
+T5/ptm/b/n/12 ):
+ []
+
+[19]
+LaTeX Font Info:    Font shape `T5/cmtt/bx/n' in size <8> not available
+(Font)              Font shape `T5/cmtt/m/n' tried instead on input line 231.
+LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <10.95> not available
+(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 255.
+ [20] [21] [22] [23] [24]
+
+Package hyperref Warning: Token not allowed in a PDF string (Unicode):
+(hyperref)                removing `math shift' on input line 393.
+
+
+Package hyperref Warning: Token not allowed in a PDF string (Unicode):
+(hyperref)                removing `math shift' on input line 393.
+
+[25]
+Overfull \hbox (4.8282pt too wide) in paragraph at lines 452--453
+ [][] 
+ []
+
+) (sections/03_chuong2_part2.tex [26] [27]
+<Power.png, id=858, 882.29625pt x 158.84344pt>
 File: Power.png Graphic file (type png)
 <use Power.png>
-Package pdftex.def Info: Power.png  used on input line 1449.
-(pdftex.def)             Requested size: 391.51021pt x 70.48514pt.
-<led.png, id=824, 881.54344pt x 158.09062pt>
+Package pdftex.def Info: Power.png  used on input line 64.
+(pdftex.def)             Requested size: 382.40338pt x 68.84425pt.
+<MCU.png, id=860, 880.79062pt x 318.43968pt>
+File: MCU.png Graphic file (type png)
+<use MCU.png>
+Package pdftex.def Info: MCU.png  used on input line 71.
+(pdftex.def)             Requested size: 400.61703pt x 144.83682pt.
+ [28 <./Power.png>]
+<led.png, id=867, 881.54344pt x 158.09062pt>
 File: led.png Graphic file (type png)
 <use led.png>
-Package pdftex.def Info: led.png  used on input line 1459.
-(pdftex.def)             Requested size: 409.71692pt x 73.47519pt.
-
-Overfull \hbox (2.47536pt too wide) in paragraph at lines 1471--1503
- [][] 
- []
-
-[36 <./Power.png> <./led.png>]
-Overfull \vbox (311.5143pt too high) has occurred while \output is active []
-
-
-[37]
-<PCB.png, id=837, 444.91219pt x 380.17032pt>
+Package pdftex.def Info: led.png  used on input line 78.
+(pdftex.def)             Requested size: 355.08984pt x 63.67897pt.
+<PCB.png, id=870, 444.91219pt x 380.17032pt>
 File: PCB.png Graphic file (type png)
 <use PCB.png>
-Package pdftex.def Info: PCB.png  used on input line 1510.
-(pdftex.def)             Requested size: 309.56265pt x 264.51634pt.
-
-Overfull \hbox (10.6687pt too wide) in paragraph at lines 1517--1518
-[]\T5/ptm/b/n/12 VÚng cßm phı ^^_Áng d˜Ói ´ng-ten (An-tenna Keep-Out Zone): \T5
-/ptm/m/n/12 MÊ-^^_un ESP32-WROOM-
- []
-
-<mat_tren_cua_xe.png, id=841, 183.25607pt x 215.51947pt>
-File: mat_tren_cua_xe.png Graphic file (type png)
-<use mat_tren_cua_xe.png>
-Package pdftex.def Info: mat_tren_cua_xe.png  used on input line 1527.
-(pdftex.def)             Requested size: 207.58878pt x 244.14253pt.
-<mat_nghieng_cua_xe.png, id=842, 371.24411pt x 270.58232pt>
-File: mat_nghieng_cua_xe.png Graphic file (type png)
-<use mat_nghieng_cua_xe.png>
-Package pdftex.def Info: mat_nghieng_cua_xe.png  used on input line 1532.
-(pdftex.def)             Requested size: 207.58878pt x 151.30211pt.
-<mat_duoi_cua_xe.png, id=843, 227.99464pt x 200.89339pt>
-File: mat_duoi_cua_xe.png Graphic file (type png)
-<use mat_duoi_cua_xe.png>
-Package pdftex.def Info: mat_duoi_cua_xe.png  used on input line 1539.
-(pdftex.def)             Requested size: 207.58878pt x 182.92055pt.
-<anh_sau_xe.png, id=844, 226.27393pt x 187.98804pt>
-File: anh_sau_xe.png Graphic file (type png)
-<use anh_sau_xe.png>
-Package pdftex.def Info: anh_sau_xe.png  used on input line 1544.
-(pdftex.def)             Requested size: 207.58878pt x 172.46918pt.
-[38 <./PCB.png>]
+Package pdftex.def Info: PCB.png  used on input line 89.
+(pdftex.def)             Requested size: 207.58878pt x 177.38066pt.
+<khung.png, id=871, 1051.93pt x 1434.35875pt>
 File: khung.png Graphic file (type png)
 <use khung.png>
-Package pdftex.def Info: khung.png  used on input line 1553.
-(pdftex.def)             Requested size: 282.24911pt x 384.85265pt.
- [39 <./mat_tren_cua_xe.png> <./mat_nghieng_cua_xe.png> <./mat_duoi_cua_xe.png>
+Package pdftex.def Info: khung.png  used on input line 95.
+(pdftex.def)             Requested size: 207.58878pt x 283.05841pt.
+ [29 <./MCU.png> <./led.png>]
+Overfull \hbox (44.72572pt too wide) in paragraph at lines 128--129
+[]\T5/ptm/m/n/12 NhÌ l˜u b£ng °nh x§ \T5/cmtt/m/n/12 ROBOT_MACS \T5/ptm/m/n/12 
+trong bÎ nhÓ ch˜Ïng trºnh dÚng chung (\T5/cmtt/m/n/12 common/robot_macs.h\T5/pt
+m/m/n/12 ),
+ []
+
+[30 <./PCB.png> <./khung.png>]
+<mat_tren_cua_xe.png, id=886, 183.25607pt x 215.51947pt>
+File: mat_tren_cua_xe.png Graphic file (type png)
+<use mat_tren_cua_xe.png>
+Package pdftex.def Info: mat_tren_cua_xe.png  used on input line 134.
+(pdftex.def)             Requested size: 213.96529pt x 251.64044pt.
+<mat_duoi_cua_xe.png, id=887, 227.99464pt x 200.89339pt>
+File: mat_duoi_cua_xe.png Graphic file (type png)
+<use mat_duoi_cua_xe.png>
+Package pdftex.def Info: mat_duoi_cua_xe.png  used on input line 140.
+(pdftex.def)             Requested size: 213.96529pt x 188.53938pt.
+<mat_nghieng_cua_xe.png, id=888, 371.24411pt x 270.58232pt>
+File: mat_nghieng_cua_xe.png Graphic file (type png)
+<use mat_nghieng_cua_xe.png>
+Package pdftex.def Info: mat_nghieng_cua_xe.png  used on input line 146.
+(pdftex.def)             Requested size: 213.96529pt x 155.95108pt.
+<anh_sau_xe.png, id=889, 226.27393pt x 187.98804pt>
+File: anh_sau_xe.png Graphic file (type png)
+<use anh_sau_xe.png>
+Package pdftex.def Info: anh_sau_xe.png  used on input line 152.
+(pdftex.def)             Requested size: 213.96529pt x 177.76723pt.
+ [31 <./mat_tren_cua_xe.png> <./mat_duoi_cua_xe.png> <./mat_nghieng_cua_xe.png>
  <./anh_sau_xe.png>]
-Overfull \hbox (49.23763pt too wide) in paragraph at lines 1565--1578
- [][] 
+Overfull \hbox (38.32452pt too wide) detected at line 175
+[][][]\OML/ztmcm/m/it/12 ^^R[] \OT1/ztmcm/m/n/12 = [][][]\OML/ztmcm/m/it/12 ^^R
+[] \OT1/ztmcm/m/n/12 + \OML/ztmcm/m/it/12 ^^Y \OT1/ztmcm/m/n/12 + \OML/ztmcm/m/
+it/12 ^^R[][];  \OT1/ztmcm/m/n/12 ^^A\OML/ztmcm/m/it/12 ^^R[] \OT1/ztmcm/m/n/12
+ = []
  []
 
-[40] [41] [42] [43]
-Overfull \hbox (45.01561pt too wide) detected at line 1678
-[][][][]\OT1/ztmcm/m/n/12 (\OML/ztmcm/m/it/12 id\OT1/ztmcm/m/n/12 ) = 1 \OMS/zt
-mcm/m/n/12 ^^\ \OT1/ztmcm/m/n/12 (\OML/ztmcm/m/it/12 id \OMS/ztmcm/m/n/12 ^^@ \
-OT1/ztmcm/m/n/12 1)[]\OML/ztmcm/m/it/12 ;  []\OT1/ztmcm/m/n/12 (\OML/ztmcm/m/it
-/12 id\OT1/ztmcm/m/n/12 ) = 1 \OMS/ztmcm/m/n/12 ^^\ \OT1/ztmcm/m/n/12 (\OML/ztm
-cm/m/it/12 id \OT1/ztmcm/m/n/12 + 7)[]
+[32]
+Overfull \hbox (1.51181pt too wide) in paragraph at lines 228--229
+\T5/ptm/m/n/12 (\T5/cmtt/m/n/12 xTaskCreatePinnedToCore\T5/ptm/m/n/12 ), giao t
+i∏p qua 3 h†ng ^^_Òi v† 1 nh‚m cÌ s¸ kiªn \T5/cmtt/m/n/12 xRobotAckEvent
  []
 
-
-Overfull \hbox (4.61172pt too wide) in paragraph at lines 1678--1680
-\T5/ptm/m/n/12 chÌ ^^_Áng thÌi c£ hai bit \T5/cmtt/m/n/12 ACK_BIT(id) | ERR_BIT
-(id) \T5/ptm/m/n/12 vÓi thÌi gian chÌ tËi ^^_a $\OT1/ztmcm/m/n/12 10\OML/ztmcm/
-m/it/12 :\OT1/ztmcm/m/n/12 000[]$\T5/ptm/m/n/12 .
- []
-
-
-Overfull \hbox (28.16963pt too wide) in paragraph at lines 1683--1684
- \T5/cmtt/m/n/10.95 {"event":"pong","alive":5,"total":6,"online_ids":[1,2,3,4,5
-],"missing_ids":[6]} 
- []
-
-LaTeX Font Info:    Font shape `T5/cmtt/bx/it' in size <12> not available
-(Font)              Font shape `T5/cmtt/m/it' tried instead on input line 1691.
-
-
-Overfull \hbox (99.04716pt too wide) in paragraph at lines 1692--1693
-\T5/ptm/m/n/12 Th¸c t∏ tri∫n khai ban ^^_¶u vÓi cam-era ^^_iªn tho§i truy∑n qua
- giao th˘c IP We-b-cam (`http://192.168.150.1:8085/video`)
- []
-
-[44]
-Overfull \hbox (1.31023pt too wide) in paragraph at lines 1703--1705
-\T5/ptm/m/n/12 bÎ khung hºnh cam-era v∑ b£n ^^_Á vuÊng chu©n $\OT1/ztmcm/m/n/12
- 800 \OMS/ztmcm/m/n/12 ^^B \OT1/ztmcm/m/n/12 800[]$ \T5/ptm/b/n/12 c‚ ch¯a l∑ $
-[] \OT1/ztmcm/m/n/12 =
- []
-
-[45] [46]
-Overfull \hbox (15.2796pt too wide) in paragraph at lines 1752--1753
- [][] 
+[33]
+Overfull \hbox (7.15715pt too wide) in paragraph at lines 278--278
+[]|\T5/cmtt/m/n/10 task_cmd_handler|  
  []
 
 
-Underfull \hbox (badness 2318) in paragraph at lines 1753--1753
-[]\T5/ptm/b/n/10.95 Hºnh 3.10: |\T5/ptm/m/n/10.95 Quy trºnh 4 b˜Óc cıa cÏ ch∏ h
-Âc t´ng c˜Ìng rÛt kinh nghiªm sau v°n thua
+Overfull \hbox (12.40587pt too wide) in paragraph at lines 279--279
+[]|\T5/cmtt/m/n/10 task_robot_status|  
  []
 
-[47]
-<web.png, id=920, 2567.5925pt x 1354.05875pt>
+[34]
+<web.png, id=921, 2567.5925pt x 1354.05875pt>
 File: web.png Graphic file (type png)
 <use web.png>
-Package pdftex.def Info: web.png  used on input line 1793.
-(pdftex.def)             Requested size: 216.37685pt x 114.0914pt.
-<vitrixe.png, id=921, 2543.5025pt x 1142.2675pt>
-File: vitrixe.png Graphic file (type png)
-<use vitrixe.png>
-Package pdftex.def Info: vitrixe.png  used on input line 1798.
-(pdftex.def)             Requested size: 216.37685pt x 97.16988pt.
- [48]
-<banco.png, id=929, 2545.51pt x 1363.0925pt>
-File: banco.png Graphic file (type png)
-<use banco.png>
-Package pdftex.def Info: banco.png  used on input line 1809.
-(pdftex.def)             Requested size: 216.37685pt x 115.85092pt.
-<giao_dien_trong_tran_co_camera.png, id=930, 2569.6pt x 1445.4pt>
+Package pdftex.def Info: web.png  used on input line 311.
+(pdftex.def)             Requested size: 220.79367pt x 116.42612pt.
+<giao_dien_trong_tran_co_camera.png, id=922, 2569.6pt x 1445.4pt>
 File: giao_dien_trong_tran_co_camera.png Graphic file (type png)
 <use giao_dien_trong_tran_co_camera.png>
 Package pdftex.def Info: giao_dien_trong_tran_co_camera.png  used on input line
- 1814.
-(pdftex.def)             Requested size: 216.37685pt x 121.69948pt.
-
-Overfull \hbox (32.16669pt too wide) in paragraph at lines 1832--1842
- [][] 
+ 317.
+(pdftex.def)             Requested size: 220.79367pt x 124.1917pt.
+ [35]
+Underfull \hbox (badness 1831) in paragraph at lines 329--330
+[]\T5/ptm/b/n/12 Trºnh ^^_i∑u phËi nËi ti∏p v† m°y chı Web-Socket (\T5/cmtt/m/n
+/12 serial_coordinator.py\T5/ptm/b/n/12 ,
  []
 
-[49 <./web.png (PNG copy)> <./vitrixe.png (PNG copy)> <./banco.png (PNG copy)> 
-<./giao_dien_trong_tran_co_camera.png>] [50] [51] [52] [53] [54
+[36 <./web.png (PNG copy)> <./giao_dien_trong_tran_co_camera.png>])
+(sections/04_chuong3.tex [37] [38]
+CH∆Ø∆†NG 3.
+<banco.png, id=942, 2545.51pt x 1363.0925pt>
+File: banco.png Graphic file (type png)
+<use banco.png>
+Package pdftex.def Info: banco.png  used on input line 15.
+(pdftex.def)             Requested size: 220.79367pt x 118.22202pt.
+<vitrixe.png, id=943, 2543.5025pt x 1142.2675pt>
+File: vitrixe.png Graphic file (type png)
+<use vitrixe.png>
+Package pdftex.def Info: vitrixe.png  used on input line 21.
+(pdftex.def)             Requested size: 220.79367pt x 99.15686pt.
 
-] [55]
-Overfull \hbox (5.6528pt too wide) in paragraph at lines 1964--1965
-[]\T5/ptm/m/n/12 Sergio Garrido-Jurado, Rafael Mu[]noz-Salinas, Fran-cisco Jos≤
- Madrid-Cuevas, and Manuel
+Overfull \hbox (11.92542pt too wide) in paragraph at lines 31--32
+\T5/ptm/m/n/12 nËi qua c°p USB-UART0 ($\OT1/ztmcm/m/n/12 115200[]$\T5/ptm/m/n/1
+2 ) tÓi ESP32 Co-or-di-na-tor (\T5/cmtt/m/n/12 MAC 38:18:2B:B1:BC:E4\T5/ptm/m/n
+/12 ,
+ []
+
+[39
+
+ <./banco.png (PNG copy)> <./vitrixe.png (PNG copy)>] [40] [41]
+
+Package hyperref Warning: Token not allowed in a PDF string (Unicode):
+(hyperref)                removing `math shift' on input line 211.
+
+
+Package hyperref Warning: Token not allowed in a PDF string (Unicode):
+(hyperref)                removing `subscript' on input line 211.
+
+
+Package hyperref Warning: Token not allowed in a PDF string (Unicode):
+(hyperref)                removing `math shift' on input line 211.
+
+[42] [43] [44]
+Overfull \hbox (4.838pt too wide) in paragraph at lines 297--297
+ []|$\OT1/ztmcm/m/n/10 (+3[]3;  \OMS/ztmcm/m/n/10 ^^@\OT1/ztmcm/m/n/10 0[]4)$| 
+
  []
 
 
-Overfull \hbox (3.10727pt too wide) in paragraph at lines 1967--1968
-[]\T5/ptm/m/n/12 Texas In-stru-ments (2016), \T5/ptm/m/it/12 DRV8833 Dual H-Bri
-dge Mo-tor Driver Datasheet (SLVSAR1E)\T5/ptm/m/n/12 ,
+Overfull \hbox (3.60774pt too wide) in paragraph at lines 299--299
+ []|$\OT1/ztmcm/m/n/10 (450[]0;  450[]0)$| 
  []
 
-[56
+
+Overfull \hbox (4.838pt too wide) in paragraph at lines 299--299
+ []|$\OT1/ztmcm/m/n/10 (+7[]7;  \OMS/ztmcm/m/n/10 ^^@\OT1/ztmcm/m/n/10 5[]0)$| 
+
+ []
+
+[45] [46] [47] [48] [49]) (sections/05_ket_luan_phu_luc.tex [50] [51
+
+
+] [52]
+[53
+
+
+] [54] [55
+
 
 ]
-Overfull \hbox (15.83449pt too wide) in paragraph at lines 1975--1976
-\T5/ptm/m/it/12 (ESP-IDF v5.x)\T5/ptm/m/n/12 , truy c™p ng†y 15/11/2026 t§i: []
-$\T5/cmtt/m/n/12 https : / / docs . espressif . com / projects /
+LaTeX Font Info:    Font shape `T5/cmtt/bx/n' in size <10> not available
+(Font)              Font shape `T5/cmtt/m/n' tried instead on input line 145.
+
+Overfull \hbox (6.61792pt too wide) in paragraph at lines 153--153
+[]|\T5/cmtt/m/n/10 emergency_stop|  
  []
 
-
-Overfull \hbox (53.05615pt too wide) in paragraph at lines 1977--1978
-\T5/ptm/m/it/12 Doc-u-men-ta-tion\T5/ptm/m/n/12 , truy c™p ng†y 10/11/2026 t§i:
- []$\T5/cmtt/m/n/12 https : / / www . raspberrypi . com / documentation /
- []
-
-[57] (do_an_tot_nghiep.aux)
+[56] [57]) [58] (do_an_tot_nghiep.aux)
  ***********
 LaTeX2e <2025-11-01>
 L3 programming layer <2025-12-24>
  ***********
 Package rerunfilecheck Info: File `do_an_tot_nghiep.out' has not changed.
-(rerunfilecheck)             Checksum: 7C02662B8708945E733CF07E5933D25D;28691.
+(rerunfilecheck)             Checksum: F2CFE868014415B0DD6B7FB51538A0C0;30550.
  ) 
 Here is how much of TeX's memory you used:
- 28085 strings out of 467871
- 519833 string characters out of 5418377
- 934742 words of memory out of 5000000
- 56160 multiletter control sequences out of 15000+600000
- 750633 words of font info for 216 fonts, out of 8000000 for 9000
+ 28572 strings out of 467871
+ 539272 string characters out of 5418377
+ 945974 words of memory out of 5000000
+ 56619 multiletter control sequences out of 15000+600000
+ 779356 words of font info for 220 fonts, out of 8000000 for 9000
  1141 hyphenation exceptions out of 8191
- 84i,15n,109p,1427b,847s stack positions out of 10000i,1000n,20000p,200000b,200000s
+ 84i,15n,113p,1503b,986s stack positions out of 10000i,1000n,20000p,200000b,200000s
 <C:/Users/Quang/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/
 cmex10.pfb><C:/Users/Quang/AppData/Local/Programs/MiKTeX/fonts/type1/public/ams
 fonts/cm/cmmi10.pfb><C:/Users/Quang/AppData/Local/Programs/MiKTeX/fonts/type1/p
 ublic/amsfonts/cm/cmr10.pfb><C:/Users/Quang/AppData/Local/Programs/MiKTeX/fonts
 /type1/public/amsfonts/cm/cmsy10.pfb><C:/Users/Quang/AppData/Local/Programs/MiK
-TeX/fonts/type1/public/amsfonts/symbols/msbm10.pfb><C:/Users/Quang/AppData/Loca
-l/Programs/MiKTeX/fonts/type1/public/rsfs/rsfs10.pfb><C:/Users/Quang/AppData/Lo
-cal/Programs/MiKTeX/fonts/type1/urw/symbol/usyr.pfb><C:/Users/Quang/AppData/Loc
-al/Programs/MiKTeX/fonts/type1/urw/symbol/usyr.pfb><C:/Users/Quang/AppData/Loca
-l/Programs/MiKTeX/fonts/type1/vntex/urwvn/utmb8v.pfb><C:/Users/Quang/AppData/Lo
-cal/Programs/MiKTeX/fonts/type1/vntex/urwvn/utmbi8v.pfb><C:/Users/Quang/AppData
-/Local/Programs/MiKTeX/fonts/type1/urw/times/utmr8a.pfb><C:/Users/Quang/AppData
-/Local/Programs/MiKTeX/fonts/type1/vntex/urwvn/utmr8v.pfb><C:/Users/Quang/AppDa
-ta/Local/Programs/MiKTeX/fonts/type1/urw/times/utmri8a.pfb><C:/Users/Quang/AppD
-ata/Local/Programs/MiKTeX/fonts/type1/vntex/urwvn/utmri8v.pfb><C:/Users/Quang/A
-ppData/Local/Programs/MiKTeX/fonts/type1/vntex/vnr/vnitt10.pfb><C:/Users/Quang/
-AppData/Local/Programs/MiKTeX/fonts/type1/vntex/vnr/vntt10.pfb><C:/Users/Quang/
-AppData/Local/Programs/MiKTeX/fonts/type1/vntex/vnr/vntt12.pfb><C:/Users/Quang/
-AppData/Local/Programs/MiKTeX/fonts/type1/vntex/vnr/vntt8.pfb>
-Output written on do_an_tot_nghiep.pdf (74 pages, 5910483 bytes).
+TeX/fonts/type1/public/amsfonts/symbols/msam10.pfb><C:/Users/Quang/AppData/Loca
+l/Programs/MiKTeX/fonts/type1/public/amsfonts/symbols/msbm10.pfb><C:/Users/Quan
+g/AppData/Local/Programs/MiKTeX/fonts/type1/public/rsfs/rsfs10.pfb><C:/Users/Qu
+ang/AppData/Local/Programs/MiKTeX/fonts/type1/urw/symbol/usyr.pfb><C:/Users/Qua
+ng/AppData/Local/Programs/MiKTeX/fonts/type1/urw/symbol/usyr.pfb><C:/Users/Quan
+g/AppData/Local/Programs/MiKTeX/fonts/type1/urw/times/utmb8a.pfb><C:/Users/Quan
+g/AppData/Local/Programs/MiKTeX/fonts/type1/vntex/urwvn/utmb8v.pfb><C:/Users/Qu
+ang/AppData/Local/Programs/MiKTeX/fonts/type1/vntex/urwvn/utmbi8v.pfb><C:/Users
+/Quang/AppData/Local/Programs/MiKTeX/fonts/type1/urw/times/utmr8a.pfb><C:/Users
+/Quang/AppData/Local/Programs/MiKTeX/fonts/type1/vntex/urwvn/utmr8v.pfb><C:/Use
+rs/Quang/AppData/Local/Programs/MiKTeX/fonts/type1/urw/times/utmri8a.pfb><C:/Us
+ers/Quang/AppData/Local/Programs/MiKTeX/fonts/type1/vntex/urwvn/utmri8v.pfb><C:
+/Users/Quang/AppData/Local/Programs/MiKTeX/fonts/type1/vntex/vnr/vntt10.pfb><C:
+/Users/Quang/AppData/Local/Programs/MiKTeX/fonts/type1/vntex/vnr/vntt12.pfb><C:
+/Users/Quang/AppData/Local/Programs/MiKTeX/fonts/type1/vntex/vnr/vntt8.pfb>
+Output written on do_an_tot_nghiep.pdf (75 pages, 5941334 bytes).
 PDF statistics:
- 1139 PDF objects out of 1200 (max. 8388607)
- 288 named destinations out of 1000 (max. 500000)
- 707 words of extra memory for PDF output out of 10000 (max. 10000000)
+ 1205 PDF objects out of 1440 (max. 8388607)
+ 278 named destinations out of 1000 (max. 500000)
+ 747 words of extra memory for PDF output out of 10000 (max. 10000000)
 

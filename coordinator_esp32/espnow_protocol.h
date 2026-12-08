@@ -55,6 +55,15 @@ typedef struct __attribute__((packed)) {
     uint8_t  reserved[12];  // padding -> tong 18 byte
 } RobotLedPacket;           // sizeof = 18
 
+// ----- Bit encoding for RobotStatusPacket.line_state (1 byte) --
+//   Bits 0..4 : 5-bit sensor pattern S1..S5 (bit4=S1 .. bit0=S5; 0 = black line, 1 = white background, e.g. 0b11011 = 27 -> "11011")
+//   Bit  5    : contrast_ok (1 = sensor array has valid white/black contrast)
+//   Bit  6    : line_verified (1 = 5-bit pattern matches expected node/corridor geometry)
+#define LINE_STATE_BITS_MASK    0x1FU
+#define LINE_STATE_CONTRAST_OK  (1U << 5)
+#define LINE_STATE_VERIFIED     (1U << 6)
+#define LINE_STATE_DEFAULT_WHITE 0x1FU
+
 // ----- Robot -> Coordinator status packet (28 bytes) ----------
 typedef struct __attribute__((packed)) {
     uint8_t  robot_id;      // 1-6
@@ -64,7 +73,7 @@ typedef struct __attribute__((packed)) {
     uint8_t  battery_pct;   // 0-100 %, 0xFF = chua co mach do
     int8_t   rssi_dbm;      // RSSI Coordinator gan nhat xe do duoc, -127 = unavailable
     uint8_t  error_code;    // 0 = no error
-    uint8_t  reserved;
+    uint8_t  line_state;    // bits0..4=S1..S5 (0=black,1=white), bit5=contrast_ok, bit6=line_verified
     float    x_mm;          // odometry X (mm)
     float    y_mm;          // odometry Y (mm)
     float    yaw_rad;       // odometry heading (rad)

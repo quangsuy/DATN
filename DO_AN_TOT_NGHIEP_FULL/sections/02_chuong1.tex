@@ -1,0 +1,148 @@
+% =============================================================================
+% CHƯƠNG 1. GIỚI THIỆU VÀ TỔNG QUAN VỀ BÀI TOÁN RA QUYẾT ĐỊNH VÀ ĐIỀU PHỐI ĐA ROBOT
+% =============================================================================
+\chapter{GIỚI THIỆU VÀ TỔNG QUAN VỀ BÀI TOÁN RA QUYẾT ĐỊNH VÀ ĐIỀU PHỐI ĐA ROBOT}
+
+\section{Giới thiệu chung}
+
+\subsection{Bối cảnh và động lực nghiên cứu}
+Sự hội tụ giữa hệ thống nhúng công suất thấp, truyền thông không dây độ trễ thấp, thị giác máy tính và các thuật toán trí tuệ nhân tạo đã thúc đẩy sự chuyển dịch mạnh mẽ từ các hệ thống robot đơn lẻ sang các hệ thống đa robot phối hợp \cite{yan2013survey, brambilla2013swarm}. Trong các nhà kho thương mại điện tử tự động (như mô hình Kiva/Amazon Robotics), nhà máy thông minh hay các bài toán giám sát không gian hẹp, hàng chục đến hàng trăm robot tự hành cỡ nhỏ cùng chia sẻ một mặt sàn giao thông dạng lưới có hướng dẫn \cite{stern2019mapf}.
+
+Trong các môi trường đó, bài toán vận hành không thể tách rời hai lớp quyết định: \textit{lớp quyết định cấp cao} (phân bổ mục tiêu, lựa chọn hành động tối ưu trước sự biến đổi của môi trường hoặc đối phương) và \textit{lớp điều phối -- chấp hành vật lý} (định vị từng robot, tìm đường không va chạm, truyền lệnh và điều khiển động cơ bám quỹ đạo) \cite{lavalle2006planning, siciliano2016handbook}. Nếu chỉ tối ưu thuật toán ở mức trừu tượng mà bỏ qua kích thước hình học của thân xe, sai số trượt bánh hay độ trễ truyền thông, kế hoạch sinh ra sẽ nhanh chóng dẫn đến xung đột hành lang hoặc sai lệch tích lũy trên phần cứng thực tế.
+
+\subsection{Ý nghĩa khoa học và thực tiễn}
+Về mặt khoa học, việc nghiên cứu tích hợp thuật toán ra quyết định đối kháng trên đồ thị với điều phối chuyển động đa robot giúp làm sáng tỏ mối quan hệ tương tác giữa trí tuệ nhân tạo ký hiệu (\textit{symbolic AI}) và điều khiển cơ điện tử thời gian thực \cite{russell2020aima, lavalle2006planning}. Các mô hình trò chơi chiến thuật trên đồ thị phẳng có thông tin đầy đủ đóng vai trò là môi trường chuẩn hóa (\textit{benchmark testbed}) rất hiệu quả vì không gian trạng thái được định nghĩa chặt chẽ bằng toán học, cho phép lượng hóa chính xác chất lượng quyết định của thuật toán, đồng thời buộc hệ thống vật lý phải giải quyết đầy đủ các ràng buộc không gian khi nhiều robot cùng di chuyển trên số lượng nút hữu hạn.
+
+Về mặt thực tiễn đào tạo và nghiên cứu kỹ thuật điện tử -- máy tính, việc xây dựng thành công một sa bàn đa robot tự hành hoàn chỉnh từ mạch in PCB, phần mềm nhúng thời gian thực, thị giác máy tính từ trên cao đến giao diện giám sát trực tuyến tạo ra một mô hình phòng thí nghiệm thu nhỏ trực quan cho các bài toán điều độ AGV (\textit{Automated Guided Vehicle}) trong kho vận và sản xuất thông minh.
+
+\subsection{Mục tiêu, đối tượng và phạm vi của chương}
+Chương 1 tập trung tổng hợp cơ sở lý thuyết tổng quan và các công trình nghiên cứu nền tảng liên quan đến hệ thống đa robot, các phương pháp ra quyết định đối kháng theo lý thuyết trò chơi, cũng như các thuật toán quy hoạch đường đi, tránh va chạm và định vị cho robot di động trong nhà. Trên cơ sở phân tích ưu nhược điểm của từng nhóm phương pháp trong tài liệu khoa học, chương này đi đến phát biểu tường minh bài toán nghiên cứu, các điều kiện biên và ràng buộc kỹ thuật làm căn cứ cho toàn bộ quá trình đề xuất giải pháp và thiết kế hệ thống ở Chương 2.
+
+\section{Tổng quan về hệ thống đa robot và robot bầy đàn}
+
+\subsection{Khái niệm, đặc trưng và phạm vi thuật ngữ}
+Trong văn liệu robot học hiện đại, \textbf{hệ thống đa robot} (\textit{Multi-Robot System} -- MRS) chỉ một tập hợp từ hai robot tự hành trở lên cùng hoạt động trong một môi trường chung nhằm thực hiện một nhiệm vụ phối hợp hoặc tương tác đối kháng \cite{yan2013survey, siciliano2016handbook}. Một nhánh chuyên biệt của hệ thống đa robot là \textbf{robot bầy đàn} (\textit{Swarm Robotics}), lấy cảm hứng từ tập tính sinh học của đàn kiến, đàn ong với số lượng lớn cá thể cấu trúc đơn giản, tương tác thuần túy cục bộ và tự tổ chức (\textit{self-organization}) không cần bộ điều khiển trung tâm \cite{brambilla2013swarm}.
+
+Để đảm bảo tính chặt chẽ về mặt thuật ngữ học thuật xuyên suốt đồ án, cần phân biệt rõ hai khái niệm này theo các tiêu chí tổng hợp tại Bảng~\ref{tab:mrs_vs_swarm}.
+
+\begin{table}[H]
+\centering
+\caption{Phân biệt hệ thống robot bầy đàn tự tổ chức thuần túy và hệ thống đa robot điều phối tập trung -- chấp hành cục bộ}
+\label{tab:mrs_vs_swarm}
+\footnotesize
+\begin{tabular}{|L{2.8cm}|L{5.4cm}|L{5.4cm}|}
+\hline
+\textbf{Tiêu chí so sánh} & \textbf{Robot bầy đàn tự tổ chức thuần túy (\textit{Decentralized Swarm Robotics}) \cite{brambilla2013swarm}} & \textbf{Hệ thống đa robot điều phối tập trung -- điều khiển cục bộ (\textit{Hybrid MRS}) \cite{yan2013survey}} \\
+\hline
+Quy mô đội hình & Số lượng lớn (hàng chục đến hàng nghìn cá thể đồng nhất). & Quy mô nhỏ đến trung bình (thường từ $4$ đến vài chục robot đồng nhất hoặc phân nhóm). \\
+\hline
+Cơ chế nhận thức & Chỉ cảm nhận cục bộ lân cận gần và giao tiếp tầm ngắn giữa các xe kề nhau. & Có thể kết hợp cảm biến toàn cục (như camera trần, hệ định vị trong nhà) với cảm biến nội tại trên xe. \\
+\hline
+Cơ chế ra quyết định & Phân tán hoàn toàn; hành vi toàn cục tự nổi lên (\textit{emergent behavior}) từ luật phản xạ đơn giản. & Tầng trung tâm giải bài toán tối ưu toàn cục (chiến thuật, lập lịch lộ trình); từng robot tự khép vòng điều khiển chuyển động. \\
+\hline
+Tính tối ưu và bảo đảm tránh xung đột & Khó chứng minh tính tối ưu toàn cục; dễ xảy ra bế tắc cục bộ trong hành lang hẹp. & Bảo đảm tính tối ưu chiến thuật và giải quyết triệt để xung đột nút giao trên đồ thị rời rạc. \\
+\hline
+\end{tabular}
+\end{table}
+
+Trong đề tài này, cụm từ \textit{``Robot bầy đàn''} trong tên đề tài được tiếp cận theo nghĩa rộng thường gặp trong các mô hình thực nghiệm đội hình robot đồng nhất cỡ nhỏ: cả 6 cá thể robot có thiết kế phần cứng, mạch in và phần mềm nhúng hoàn toàn giống nhau (\textit{homogeneous modular agents}), có thể hoán đổi vai trò linh hoạt trên sa bàn. Tuy nhiên, xét về bản chất kiến trúc điều khiển kỹ thuật, hệ thống được nghiên cứu thuộc lớp \textbf{hệ thống đa robot điều phối tập trung kết hợp điều khiển chấp hành cục bộ} (kiến trúc lai phân tầng), chứ không phải mô hình bầy đàn tự tổ chức phi tập trung thuần túy. Sự định vị rõ ràng này giúp lựa chọn đúng công cụ toán học cho cả tầng ra quyết định lẫn tầng điều khiển.
+
+\subsection{Các kiến trúc điều khiển hệ thống đa robot}
+Theo khảo sát của Yan và cộng sự \cite{yan2013survey} cùng Siciliano và Khatib \cite{siciliano2016handbook}, kiến trúc điều khiển đa robot được chia thành ba nhóm chính:
+\begin{enumerate}
+  \item \textbf{Kiến trúc tập trung hoàn toàn (\textit{Centralized Architecture}):} Một máy tính trung tâm thu thập toàn bộ dữ liệu cảm biến, tính toán từ chiến lược cấp cao cho đến từng xung điều khiển động cơ rồi gửi liên tục qua mạng không dây xuống từng robot. Kiến trúc này dễ đạt nghiệm tối ưu toàn cục nhưng rất nhạy cảm với độ trễ và hiện tượng rớt gói vô tuyến: chỉ cần trễ vài chục mili-giây, vòng điều khiển góc quay và bám vạch của robot sẽ mất ổn định.
+  \item \textbf{Kiến trúc phân tán hoàn toàn (\textit{Decentralized/Distributed Architecture}):} Mỗi robot tự quan sát, tự suy luận và thương lượng ngang hàng với các robot lân cận \cite{brambilla2013swarm}. Kiến trúc này có khả năng chịu lỗi điểm đơn tốt nhưng đòi hỏi cảm biến tầm xa đắt tiền trên từng xe và rất khó đạt quyết định tối ưu trong các bài toán đối kháng đòi hỏi nắm bắt toàn bộ cấu hình không gian.
+  \item \textbf{Kiến trúc lai phân tầng (\textit{Hybrid Hierarchical Architecture}):} Phân tách hệ thống theo hằng số thời gian xử lý \cite{yan2013survey}. Tầng cao (chu kỳ hàng trăm mili-giây đến vài giây) xử lý nhận thức toàn cục, tìm kiếm chiến thuật và lập lịch đường đi không va chạm; tầng thấp đặt ngay trên vi điều khiển của từng robot (chu kỳ vài mili-giây) đảm nhiệm vòng điều khiển phản hồi động cơ dựa trên cảm biến nội tại. Đây là kiến trúc tiêu chuẩn trong các hệ thống AGV kho vận hiện đại và các giải đấu robot đa tác tử như RoboCup Small Size League.
+\end{enumerate}
+
+\subsection{Các bài toán kỹ thuật cốt lõi trong điều phối đa robot}
+Để vận hành tin cậy một hệ thống đa robot trong không gian chia sẻ, bốn bài toán con có mối liên kết chặt chẽ phải được giải quyết đồng bộ \cite{yan2013survey, stern2019mapf}: (i) \textit{nhận thức và định vị đa mục tiêu} để biết chính xác định danh, vị trí và hướng của từng robot theo thời gian thực; (ii) \textit{ra quyết định và phân bổ nhiệm vụ} (\textit{task allocation \& decision making}) để xác định robot nào cần đi tới đích nào nhằm đạt mục tiêu toàn cục; (iii) \textit{quy hoạch đường đi đa tác tử và giải quyết xung đột} (\textit{MAPF \& conflict resolution}) khi nhiều robot cùng tranh chấp hành lang hẹp; và (iv) \textit{truyền thông và điều khiển chuyển động khép kín} nhằm bù trừ sai số cơ khí thực tế.
+
+\section{Tổng quan về các phương pháp ra quyết định trong môi trường đối kháng}
+
+\subsection{Lý thuyết trò chơi và bài toán ra quyết định đối kháng}
+Trong trí tuệ nhân tạo, các bài toán có hai tác tử (hoặc hai đội tác tử) cạnh tranh trực tiếp với lợi ích đối lập được mô hình hóa bằng \textbf{trò chơi tổng bằng không, thông tin đầy đủ, tất định và luân phiên} (\textit{two-player, zero-sum, perfect-information, deterministic game}) \cite{vonneumann1944theory, russell2020aima}. Một trò chơi như vậy được biểu diễn hình thức bởi bộ $(S, s_0, \mathcal{P}, \mathcal{A}, \mathcal{T}, \mathcal{U})$, trong đó $S$ là tập trạng thái hữu hạn, $s_0 \in S$ là trạng thái khởi đầu, $\mathcal{P}(s) \in \{\text{MAX}, \text{MIN}\}$ xác định phe đến lượt tại trạng thái $s$, $\mathcal{A}(s)$ là tập hành động hợp lệ, $\mathcal{T}(s, a) \in S$ là hàm chuyển trạng thái và $\mathcal{U}(s) \in \mathbb{R}$ là hàm lợi ích tại các trạng thái kết thúc.
+
+Theo định lý nền tảng của Zermelo và von Neumann \cite{vonneumann1944theory}, mọi trò chơi hữu hạn, thông tin đầy đủ và không có yếu tố ngẫu nhiên đều tồn tại một giá trị lý thuyết trò chơi xác định (thắng cưỡng bức cho người đi trước, thắng cưỡng bức cho người đi sau, hoặc hòa khi cả hai bên đều chơi tối ưu). Đối với các trò chơi có không gian trạng thái vừa phải, phương pháp \textbf{phân tích quy nạp ngược} (\textit{retrograde analysis}) xuất phát từ tập trạng thái kết thúc và lan truyền ngược trạng thái thắng/thua/hòa về gốc cho phép giải chính xác giá trị lý thuyết của mọi thế cờ \cite{gasser1996solving, russell2020aima}.
+
+\subsection{Thuật toán tìm kiếm Minimax và kỹ thuật cắt tỉa Alpha-Beta}
+Thuật toán \textbf{Minimax} tìm hành động tối ưu tại trạng thái hiện tại bằng cách triển khai cây trò chơi đến độ sâu giới hạn $d$ (\textit{ply}) và giả định đối phương luôn phản ứng theo hướng gây bất lợi lớn nhất cho ta \cite{russell2020aima}. Nếu hệ số phân nhánh trung bình của cây là $b$, thuật toán Minimax thuần túy phải khảo sát $O(b^d)$ nút lá và tốn bộ nhớ tuyến tính $O(b \cdot d)$ theo tìm kiếm ưu tiên chiều sâu. Khi $d$ tăng, chi phí tính toán bùng nổ theo hàm mũ làm cản trở khả năng đáp ứng thời gian thực trên các bộ xử lý nhúng.
+
+Kỹ thuật \textbf{cắt tỉa Alpha-Beta} do Knuth và Moore phân tích toàn diện năm 1975 \cite{knuth1975alphabeta} duy trì hai tham số cận dọc theo đường tìm kiếm: $\alpha$ là giá trị tốt nhất (cận dưới) mà tầng MAX đã bảo đảm được, và $\beta$ là giá trị tốt nhất (cận trên) mà tầng MIN có thể ép xuống. Bất cứ khi nào tại một nút xuất hiện điều kiện $\alpha \ge \beta$, toàn bộ các nhánh con còn lại của nút đó chắc chắn không thể làm thay đổi quyết định tại gốc và được cắt bỏ hoàn toàn mà không làm sai lệch nghiệm so với Minimax thuần túy. Knuth và Moore chứng minh rằng nếu các nước đi tốt nhất luôn được xét trước tiên (\textit{thứ tự sắp xếp lý tưởng}), số nút lá cần duyệt giảm mạnh từ $O(b^d)$ xuống tiệm cận $O(b^{d/2})$, tương đương với việc tăng gấp đôi độ sâu nhìn trước trong cùng một quỹ thời gian tính toán \cite{knuth1975alphabeta}.
+
+Bên cạnh cắt tỉa Alpha-Beta, trên các đồ thị trò chơi có nhiều hoán vị thứ tự nước đi dẫn về cùng một cấu hình bàn cờ (\textit{transpositions}), các chương trình chơi cờ hiện đại kết hợp thêm \textbf{bảng băm chuyển vị} (\textit{Transposition Table} -- TT) để lưu lại giá trị, độ sâu còn lại và loại cận (chính xác, cận dưới, cận trên) của các thế cờ đã thăm, kết hợp với \textbf{sắp xếp nước đi ưu tiên} (\textit{Move Ordering}) dựa trên hàm đánh giá nhanh nhằm kích hoạt điều kiện cắt tỉa $\alpha \ge \beta$ sớm nhất \cite{russell2020aima}.
+
+\subsection{So sánh các phương pháp ra quyết định và định hướng lựa chọn}
+Ngoài họ thuật toán Minimax/Alpha-Beta, văn liệu AI còn ghi nhận một số hướng tiếp cận khác cho bài toán ra quyết định đối kháng như Tìm kiếm cây Monte Carlo (\textit{Monte Carlo Tree Search} -- MCTS) \cite{browne2012mcts}, học tăng cường bảng giá trị (Q-Learning) hay cơ sở dữ liệu tàn cuộc giải sẵn hoàn toàn (\textit{Endgame Tablebase}) \cite{gasser1996solving}. Bảng~\ref{tab:decision_methods_cmp} tổng hợp ưu nhược điểm của các phương pháp này đối với bài toán điều khiển trên máy tính nhúng.
+
+\begin{table}[H]
+\centering
+\caption{So sánh các phương pháp ra quyết định đối kháng cho hệ thống nhúng thời gian thực}
+\label{tab:decision_methods_cmp}
+\footnotesize
+\begin{tabular}{|L{2.9cm}|L{3.9cm}|L{4.1cm}|L{2.6cm}|}
+\hline
+\textbf{Phương pháp} & \textbf{Ưu điểm chính} & \textbf{Hạn chế chính} & \textbf{Mức độ phù hợp} \\
+\hline
+Minimax thuần túy \cite{russell2020aima} & Tất định, dễ chứng minh tính đúng đắn, không cần huấn luyện trước. & Độ phức tạp $O(b^d)$ tăng nhanh, chậm khi độ sâu $d \ge 6$ trên CPU nhúng. & Trung bình (cần tối ưu tốc độ). \\
+\hline
+Minimax + Alpha-Beta + Bảng băm TT \cite{knuth1975alphabeta} & Bảo toàn nghiệm chính xác của Minimax nhưng giảm độ phức tạp xuống gần $O(b^{d/2})$; độ trễ thấp, giải thích rõ ràng qua hàm lượng giá. & Hiệu quả cắt tỉa phụ thuộc chặt chẽ vào chất lượng hàm lượng giá và thứ tự sắp xếp nước đi. & \textbf{Rất cao} (phù hợp trực tiếp với mục tiêu đề tài). \\
+\hline
+Tìm kiếm cây Monte Carlo (MCTS) \cite{browne2012mcts} & Mạnh trên không gian phân nhánh cực lớn (như Cờ vây) không cần hàm lượng giá thủ công. & Có tính ngẫu nhiên; dễ bỏ sót bẫy chiến thuật hẹp (\textit{shallow tactical traps}) nếu số lượt mô phỏng bị giới hạn bởi thời gian thực. & Thấp hơn Alpha-Beta trên đồ thị nhỏ $3 \times 3$. \\
+\hline
+Học tăng cường (Q-Learning / Deep RL) \cite{russell2020aima} & Tự học chính sách từ tương tác lặp lại. & Tốn thời gian huấn luyện, khó giải thích trọng số chiến thuật, không đảm bảo tránh nước thua cưỡng bức nếu chưa hội tụ đủ. & Không cần thiết cho đồ thị luật tường minh. \\
+\hline
+\end{tabular}
+\end{table}
+
+Từ phân tích trên, phương pháp \textbf{Minimax kết hợp cắt tỉa Alpha-Beta, sắp xếp nước đi và bảng băm chuyển vị} là lựa chọn có cơ sở khoa học vững chắc và phù hợp nhất để triển khai trên máy tính nhúng Raspberry Pi, vừa đảm bảo tính tất định, độ trễ vài chục mili-giây, vừa cho phép phân tích tường minh vai trò của từng tiêu chí chiến thuật.
+
+\section{Tổng quan về các phương pháp quy hoạch đường đi và điều khiển đa robot}
+
+\subsection{Các thuật toán tìm đường trên đồ thị rời rạc}
+Khi không gian di chuyển của robot được cấu trúc hóa thành mạng lưới các đường dẫn và nút giao $G = (V, E)$, bài toán tìm đường cho một robot đơn lẻ thường sử dụng ba thuật toán kinh điển \cite{hart1968astar, lavalle2006planning}:
+\begin{itemize}
+  \item \textbf{Tìm kiếm theo chiều rộng (BFS):} Duyệt đồ thị theo từng lớp khoảng cách tính từ đỉnh xuất phát với độ phức tạp $O(|V| + |E|)$. BFS đảm bảo tìm được đường đi có \textit{số bước chuyển nút (số cạnh) ít nhất} trên đồ thị không trọng số.
+  \item \textbf{Thuật toán Dijkstra:} Mở rộng cho đồ thị có trọng số cạnh không âm $w(u,v) \ge 0$ (ví dụ chiều dài hình học milimét khác nhau giữa cạnh thẳng và cạnh chéo), tìm đường có tổng chi phí nhỏ nhất với độ phức tạp $O((|V| + |E|)\log |V|)$.
+  \item \textbf{Thuật toán A* (\textit{A-Star}) \cite{hart1968astar}:} Kết hợp chi phí thực tế từ gốc $g(n)$ với hàm ước lượng khoảng cách tới đích $h(n)$ thông qua hàm đánh giá $f(n) = g(n) + h(n)$. Khi hàm $h(n)$ thỏa mãn tính chấp nhận được (\textit{admissible}, ví dụ khoảng cách Euclid không vượt quá quãng đường thực), A* đảm bảo tìm được đường đi ngắn nhất về mặt hình học với số đỉnh mở rộng ít hơn hoặc bằng Dijkstra.
+\end{itemize}
+
+\subsection{Tránh va chạm và giải quyết xung đột trong hệ thống đa robot}
+Trong bài toán tìm đường đa tác tử trên đồ thị (MAPF) \cite{stern2019mapf}, xung đột xuất hiện dưới hai dạng chính: \textit{xung đột đỉnh} (hai robot cùng chiếm một nút giao hoặc đứng trong bán kính va chạm thân xe) và \textit{xung đột cạnh} (hai robot đi ngược chiều nhau trên cùng một đoạn vạch dẫn đường). Đặc biệt, trong các đồ thị mật độ cao (như 6 robot cùng hoạt động trên lưới 9 nút có cửa ngõ vào từ bãi đỗ cố định), thường xuyên xảy ra tình huống \textbf{nghẽn hành lang tĩnh}: mọi đường đi hợp lệ từ vị trí xuất phát tới đích của robot chính đều bị các robot khác (đang đóng vai trò quân cờ trên bàn) đứng chắn.
+
+Đối với tình huống này, các thuật toán tìm đường tránh vật cản tĩnh thuần túy (chỉ coi robot khác là chướng ngại cố định không được đi qua) sẽ báo vô nghiệm (\textit{deadlock}). Do đó, văn liệu điều phối đa robot trên đồ thị chật hẹp (như bài toán \textit{pebble motion on graphs} \cite{lavalle2006planning, stern2019mapf}) chỉ ra sự cần thiết của cơ chế \textbf{nhường đường hợp tác có hoàn trả trạng thái}: các robot chắn đường được tạm thời điều động trượt sang các nút đệm trống lân cận trước, mở thông hành lang cho robot chính đi qua, sau đó quay trở lại đúng nút ban đầu theo thứ tự đảo ngược để bảo toàn cấu hình logic của đội hình.
+
+\subsection{Các phương pháp định vị và điều khiển chuyển động robot di động}
+Để thực thi chính xác lộ trình trên đồ thị vật lý, robot di động trong nhà thường kết hợp ba lớp định vị và dẫn đường bổ trợ lẫn nhau \cite{siciliano2016handbook}:
+\begin{enumerate}
+  \item \textbf{Định vị toàn cục bằng thị giác máy tính và thẻ mốc chuẩn (\textit{Fiducial Markers}):} Camera gắn cố định phía trên khu vực hoạt động quan sát các thẻ mã nhị phân hai chiều như ArUco \cite{garrido2014aruco}. Mỗi thẻ có viền đen bao quanh ma trận bit nội bộ kèm cơ chế kiểm tra và sửa lỗi, cho phép xác định đồng thời mã định danh duy nhất cùng tọa độ 4 đỉnh thẻ để suy ra vị trí phẳng và góc hướng của robot mà không bị sai số tích lũy theo thời gian. Tuy nhiên, theo hình học chiếu phối cảnh nhiều góc nhìn \cite{hartley2004mvg}, phép biến đổi phẳng Homography 2D chỉ chính xác cho các điểm nằm đúng trên mặt phẳng tham chiếu $Z = 0$; mọi thẻ gắn trên nóc robot có độ cao $h > 0$ đều chịu sai số thị sai hướng tâm tỷ lệ với khoảng cách tới chân đường vuông góc từ tâm quang học camera xuống sàn (\textit{nadir}).
+  \item \textbf{Định vị tương đối cục bộ (\textit{Dead-Reckoning / Odometry}):} Sử dụng bộ mã hóa vòng quay (\textit{rotary encoder}) gắn trên trục hai bánh xe vi sai kết hợp con quay hồi chuyển MEMS để tích phân quãng đường và góc quay ở tần số cao ($100\text{--}500\text{ Hz}$) \cite{siciliano2016handbook}. Phương pháp này có độ trễ cực thấp nhưng chịu sai số tích lũy do trượt bánh trên bề mặt sàn và hiện tượng trôi điểm không (\textit{zero-rate bias drift}) của con quay hồi chuyển.
+  \item \textbf{Điều khiển chuyển động bám vạch bằng bộ điều khiển PID:} Mảng cảm biến quang hồng ngoại phản xạ đặt dưới gầm xe đo độ lệch ngang so với vạch dẫn đường, kết hợp bộ điều khiển tỷ lệ -- tích phân -- vi phân (PID) \cite{astrom1995pid} để điều chỉnh chênh lệch tốc độ hai bánh, giữ thân xe bám dọc theo cạnh đồ thị và phát hiện vạch cắt ngang tại tâm các nút giao.
+\end{enumerate}
+
+\section{Phát biểu bài toán nghiên cứu}
+
+\subsection{Mô hình bài toán Cờ ba quân trên không gian vật lý 6 robot}
+Trên cơ sở tổng quan lý thuyết, đề tài xét bài toán điều khiển tự động một đội hình gồm $6$ robot tự hành vi sai chia thành hai phe đối kháng: Đội 1 gồm $\{R_1, R_2, R_3\}$ và Đội 2 gồm $\{R_4, R_5, R_6\}$, thi đấu trò chơi chiến thuật Cờ ba quân (\textit{Three Men's Morris}) ở hai chế độ: Người đấu với Máy (\textit{Player vs AI}) hoặc Máy đấu với Máy (\textit{AI vs AI}), ngoài ra hỗ trợ chế độ kiểm tra phần cứng từng xe độc lập.
+
+Không gian hoạt động vật lý là một sa bàn phẳng hình chữ nhật kích thước $1362 \times 1022\text{ mm}$, bao gồm:
+\begin{itemize}
+  \item \textbf{Đồ thị bàn cờ chính:} Lưới vuông $3 \times 3$ gồm $9$ nút giao $V_{\text{bàn}} = \{0, 1, \dots, 8\}$ (ký hiệu từ $A1$ đến $C3$) nối với nhau bởi $16$ đoạn vạch dẫn đường màu đen rộng $30\text{ mm}$ trên nền sáng (gồm $12$ cạnh vuông góc chiều dài $d_{\text{lưới}} = 450\text{ mm}$ và $4$ nửa đường chéo qua tâm $B2$ chiều dài $450\sqrt{2} \approx 636{,}4\text{ mm}$).
+  \item \textbf{Khu vực bãi đỗ khởi đầu:} $6$ ô chờ $V_{\text{chờ}} = \{\text{bay\_1}, \dots, \text{bay\_6}\}$ bố trí đối xứng hai bên trái/phải, cách cột biên $A$ và cột biên $C$ một đoạn vạch dẫn thẳng $140\text{ mm}$.
+\end{itemize}
+
+Ván đấu bắt đầu khi cả 6 robot đỗ tại 6 ô chờ. Trong \textit{giai đoạn đặt quân} ($6$ lượt đầu tiên), hai phe luân phiên điều một robot từ ô chờ đi vào một nút trống trên bàn cờ. Khi cả 6 robot đã vào bàn cờ mà chưa có phe nào xếp được $3$ robot thẳng hàng trên một trong $8$ đường thắng (3 hàng ngang, 3 cột dọc, 2 đường chéo chính), ván đấu chuyển sang \textit{giai đoạn di chuyển quân}: mỗi lượt, phe đến lượt chọn một robot của mình di chuyển dọc theo một cạnh hợp lệ sang một nút kề đang trống. Ván đấu kết thúc thắng/thua khi xuất hiện hàng 3 quân cùng phe, hoặc kết thúc hòa khi một trạng thái lặp lại $5$ lần hay vượt quá $50$ nước di chuyển liên tiếp không phân thắng bại.
+
+\subsection{Các điều kiện, ràng buộc và thách thức kỹ thuật cần giải quyết}
+Khác với trò chơi trên màn hình máy tính, bài toán vật lý của đề tài chịu sự chi phối đồng thời của 4 ràng buộc kỹ thuật nghiêm ngặt:
+\begin{enumerate}
+  \item \textbf{Ràng buộc di chuyển bắt buộc trên mạng vạch vật lý:} Trong giai đoạn đặt quân, về mặt luật cờ một quân từ bãi đỗ có thể được ``đặt'' vào bất kỳ nút trống nào trong 9 nút (ví dụ $R_1$ từ $\text{bay\_1}$ vào tâm $B2$ hoặc góc xa $C3$). Tuy nhiên, trên mặt sa bàn không có tay máy gắp đặt từ trên không; robot $R_1$ bắt buộc phải tự lăn bánh theo các cạnh vạch đen từ cửa ngõ $A1$ xuyên qua bàn cờ để tới nút đích, ngay cả khi nút cửa ngõ $A1$ hoặc các nút trung gian đã bị robot của phe mình hoặc phe đối phương đứng chiếm chỗ từ các lượt trước.
+  \item \textbf{Ràng buộc kích thước thân xe và an toàn va chạm:} Mỗi robot có kích thước bao khoảng $110 \times 105\text{ mm}$, chiều cao tới mặt thẻ ArUco là $h_{\text{tag}} = 60\text{ mm}$. Hai robot không thể đi xuyên qua nhau trên cùng một vạch hoặc cùng đỗ tại một nút giao.
+  \item \textbf{Ràng buộc thị sai hình học và bất đẳng hướng khung ảnh của camera trên cao:} Camera giám sát treo ở độ cao hữu hạn $H_{\text{cam}} = 1400\text{ mm}$ quan sát vùng sa bàn hình chữ nhật ($1362 \times 1022\text{ mm}$). Nếu ép ảnh nắn phẳng về khung vuông hoặc không bù độ cao thẻ $60\text{ mm}$ trên nóc xe, hình ảnh bàn cờ sẽ bị biến dạng tỷ lệ và tọa độ đo được tại các nút xa chân máy ảnh sẽ lệch hàng chục milimét so với tâm thực của bánh xe dưới mặt sàn.
+  \item \textbf{Ràng buộc tài nguyên nhúng và sai số cơ điện tử:} Máy tính trung tâm Raspberry Pi 3 và các vi điều khiển ESP32 có năng lực tính toán hữu hạn; động cơ giảm tốc N20 có vùng chết ma sát tĩnh trên mặt bạt, cảm biến con quay MPU6050 có độ trôi điểm không theo thời gian và kênh vô tuyến 2,4 GHz có thể xảy ra nhiễu hoặc trễ gói tin.
+\end{enumerate}
+
+Từ đó, bốn bài toán con cụ thể mà Chương 2 phải đề xuất giải pháp và thiết kế đồng bộ gồm: (1) Thiết kế bộ giải quyết định đối kháng Minimax có tốc độ đáp ứng thời gian thực và khả năng tránh lặp lại các biến cuộc bất lợi; (2) Thiết kế thuật toán quy hoạch lộ trình và điều phối nhường đường hợp tác có hoàn trả trạng thái trên đồ thị vạch dẫn; (3) Thiết kế hệ thống định vị thị giác ArUco chiếu 3D chính xác ở độ cao $1400\text{ mm}$; và (4) Thiết kế kiến trúc phần cứng -- phần mềm nhúng đa nhiệm FreeRTOS/ESP-NOW và điều khiển chuyển động PID khép kín cho cụm 6 robot.
+
+\section{Kết luận chương 1}
+Chương 1 đã khảo sát tổng quan cơ sở lý thuyết về hệ thống đa robot và robot bầy đàn, phân định rõ bản chất kiến trúc điều phối lai phân tầng được áp dụng trong đề tài so với mô hình bầy đàn phi tập trung thuần túy. Chương cũng đã phân tích có đối sánh các phương pháp ra quyết định đối kháng theo lý thuyết trò chơi (làm rõ lý do lựa chọn thuật toán Minimax kết hợp cắt tỉa Alpha-Beta và bảng băm chuyển vị), tổng hợp các phương pháp quy hoạch đường đi trên đồ thị, giải quyết xung đột đa robot và định vị -- điều khiển robot di động trong nhà. Cuối cùng, bài toán nghiên cứu Cờ ba quân trên đội hình 6 robot vật lý cùng toàn bộ hệ ràng buộc hình học, cơ điện tử và thời gian thực đã được phát biểu chặt chẽ, làm cơ sở đầu vào trực tiếp cho việc đề xuất giải pháp và thiết kế chi tiết hệ thống tại Chương 2.

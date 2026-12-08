@@ -8,6 +8,63 @@ from typing import Any, Dict, Mapping
 PROTOCOL_VERSION = 1
 MAX_LINE_BYTES = 512
 
+LINE_STATE_BITS_MASK = 0x1F
+LINE_STATE_CONTRAST_OK = 1 << 5
+LINE_STATE_VERIFIED = 1 << 6
+LINE_STATE_DEFAULT_WHITE = 0x1F
+
+
+def decode_line_state_fields(payload: Mapping[str, Any]) -> Dict[str, Any]:
+    """Chuẩn hóa các trường trạng thái 5 mắt TCRT5000L từ gói robot_status / ack.
+
+    Tương thích ngược hoàn toàn với firmware cũ chưa gửi `line_bits` / `line_verified`
+    hoặc gửi `line_state = 0` khi byte reserved cũ bằng 0.
+    """
+    has_explicit_bits = isinstance(payload.get("line_bits"), str) and len(str(payload["line_bits"]).strip()) == 5
+    has_explicit_ver = "line_verified" in payload and payload["line_verified"] is not None
+    raw_state = payload.get("line_state")
+
+    if isinstance(raw_state, int) and 0 <= raw_state <= 255:
+        bits_val = raw_state & LINE_STATE_BITS_MASK
+        bits_from_state = f"{bits_val:05b}"
+        contrast_from_state = bool(raw_state & LINE_STATE_CONTRAST_OK)
+        verified_from_state = bool(raw_state & LINE_STATE_VERIFIED)
+    else:
+        raw_state = None
+        bits_from_state = None
+        contrast_from_state = None
+        verified_from_state = None
+
+    if has_explicit_bits:
+        clean_bits = str(payload["line_bits"]).strip()
+        if all(ch in ("0", "1") for ch in clean_bits):
+            line_bits = clean_bits
+        else:
+            line_bits = bits_from_state
+    else:
+        line_bits = bits_from_state
+
+    if has_explicit_ver:
+        line_verified: Any = bool(payload["line_verified"])
+    elif verified_from_state is not None and (raw_state != 0 or has_explicit_bits):
+        line_verified = verified_from_state
+    else:
+        line_verified = None
+
+    if "line_contrast_ok" in payload and payload["line_contrast_ok"] is not None:
+        contrast_ok: Any = bool(payload["line_contrast_ok"])
+    elif contrast_from_state is not None and (raw_state != 0 or has_explicit_bits):
+        contrast_ok = contrast_from_state
+    else:
+        contrast_ok = None
+
+    return {
+        "line_state": raw_state,
+        "line_bits": line_bits,
+        "line_contrast_ok": contrast_ok,
+        "line_verified": line_verified,
+    }
+
 
 class ProtocolError(ValueError):
     """Raised when a Coordinator packet is malformed or unsafe."""
@@ -58,7 +115,17 @@ def decode_message(line: bytes) -> Envelope:
     if not isinstance(message.get("payload"), dict):
         raise ProtocolError("payload must be a JSON object")
 
-    return Envelope(message["version"], message["seq"], message["type"], message["payload"])
+    payload = dict(message["payload"])
+    if message["type"] in ("robot_status", "ack"):
+        line_info = decode_line_state_fields(payload)
+        if line_info["line_bits"] is not None:
+            payload.setdefault("line_bits", line_info["line_bits"])
+        if line_info["line_verified"] is not None:
+            payload.setdefault("line_verified", line_info["line_verified"])
+        if line_info["line_contrast_ok"] is not None:
+            payload.setdefault("line_contrast_ok", line_info["line_contrast_ok"])
+
+    return Envelope(message["version"], message["seq"], message["type"], payload)
 
 
 def waypoint_message(

@@ -161,16 +161,31 @@ void uart_pi_send_ack(uint16_t seq, const char *status_str) {
     _enqueue_json(doc);
 }
 
-// ─── Pose helper: dien cac truong odometry vao payload JSON ──
+// ─── Helper: format 5-bit S1..S5 pattern ("11011") ───────────
+static void _format_line_bits(uint8_t line_state, char out_bits[6]) {
+    const uint8_t bits5 = (uint8_t)(line_state & LINE_STATE_BITS_MASK);
+    for (uint8_t i = 0; i < 5; i++) {
+        out_bits[i] = (bits5 & (1U << (4 - i))) ? '1' : '0';
+    }
+    out_bits[5] = '\0';
+}
+
+// ─── Pose helper: dien cac truong odometry & line sensor vao payload JSON ──
 static void _fill_pose(JsonObject p, const RobotInfo *ri) {
-    p["robot_id"] = ri->robot_id;
-    p["move_id"]  = ri->last_move_id;
-    p["wp_index"] = ri->last_wp_index;
-    p["x_mm"]     = (int)lroundf(ri->x_mm * 10.0f) / 10.0f;
-    p["y_mm"]     = (int)lroundf(ri->y_mm * 10.0f) / 10.0f;
-    p["yaw_rad"]  = (int)lroundf(ri->yaw_rad * 1000.0f) / 1000.0f;
-    p["tick_A"]   = ri->tick_a;
-    p["tick_B"]   = ri->tick_b;
+    char bits_str[6];
+    _format_line_bits(ri->line_state, bits_str);
+    p["robot_id"]        = ri->robot_id;
+    p["move_id"]         = ri->last_move_id;
+    p["wp_index"]        = ri->last_wp_index;
+    p["x_mm"]            = (int)lroundf(ri->x_mm * 10.0f) / 10.0f;
+    p["y_mm"]            = (int)lroundf(ri->y_mm * 10.0f) / 10.0f;
+    p["yaw_rad"]         = (int)lroundf(ri->yaw_rad * 1000.0f) / 1000.0f;
+    p["tick_A"]          = ri->tick_a;
+    p["tick_B"]          = ri->tick_b;
+    p["line_state"]      = ri->line_state;
+    p["line_bits"]       = bits_str;
+    p["line_contrast_ok"] = (ri->line_state & LINE_STATE_CONTRAST_OK) != 0;
+    p["line_verified"]   = (ri->line_state & LINE_STATE_VERIFIED) != 0;
 }
 
 // ─── ACK kem pose (REACHED / ARRIVED / ERROR) ────────────────
