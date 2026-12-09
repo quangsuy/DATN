@@ -103,7 +103,7 @@ export const RobotStatusCard: React.FC<RobotStatusCardProps> = ({ robot, isActiv
           {robot.lastVerifyStatus && (
             <span
               className={`mt-1.5 inline-block text-center px-1.5 py-0.5 rounded text-[9px] font-bold border ${
-                robot.lastVerifyStatus === 'CAMERA+ODOM OK'
+                (robot.lastVerifyStatus === 'CAMERA+ODOM OK' || robot.lastVerifyStatus === 'CAMERA OK')
                   ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
                   : robot.lastVerifyStatus === 'ODOM ONLY'
                   ? 'bg-sky-500/20 text-sky-300 border-sky-500/40'

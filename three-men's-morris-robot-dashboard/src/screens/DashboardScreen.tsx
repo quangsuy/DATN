@@ -675,7 +675,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onBack, onPlay
                       <span className="text-slate-500 text-[11px] shrink-0">[{log.timestamp}]</span>
                       <span
                         className={`px-1.5 py-0.2 rounded text-[10px] font-bold shrink-0 ${
-                          log.verifyBadge === 'CAMERA+ODOM OK'
+                          (log.verifyBadge === 'CAMERA+ODOM OK' || log.verifyBadge === 'CAMERA OK')
                             ? 'bg-emerald-500/25 text-emerald-300 border border-emerald-500/40'
                             : log.verifyBadge === 'ODOM ONLY'
                             ? 'bg-sky-500/25 text-sky-300 border border-sky-500/40'

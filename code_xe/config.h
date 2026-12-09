@@ -13,6 +13,7 @@ extern uint8_t g_robotId;
 #define ESPNOW_CHANNEL 1 // phai trung Coordinator
 
 // MAC Coordinator (ESP32-CAM) - peer duy nhat cua xe
+// static const uint8_t COORDINATOR_MAC[6] = {0xD4, 0xE9, 0xF4, 0xE9, 0x41, 0x9C};
 static const uint8_t COORDINATOR_MAC[6] = {0x38, 0x18, 0x2B, 0xB1, 0xBC, 0xE4};
 
 // ----- Chan GPIO (theo schematic) --------------------------------
@@ -54,36 +55,46 @@ static const uint8_t COORDINATOR_MAC[6] = {0x38, 0x18, 0x2B, 0xB1, 0xBC, 0xE4};
   2000 // 20 kHz khong chay duoc voi driver nay (test: quay tu ~5 kHz tro xuong)
 #define PWM_MAX 255
 #define MIN_DRIVE_PWM                                                          \
-  68 // PWM toi thieu thang ma sat mat bat khi chay thang/giam toc vao nut
+  66 // PWM toi thieu thang ma sat mat bat khi chay thang/giam toc vao nut
 #define MAX_DRIVE_PWM                                                          \
-  100 // Ha toc do chay thang toi da de xe chay dam, khong nhoe anh IP Webcam va bam line chinh xac
+  84 // Chay cham on dinh ~120-150 mm/s: chong nhoe IP Webcam va boc dau
 #define MIN_TURN_PWM                                                           \
   90 // PWM toi thieu thang vung chet dong co N20 khi quay tai cho
 #define MAX_TURN_PWM                                                           \
-  110 // Ha toc do quay tai cho toi da de triet tieu truot quan tinh va dung chuan vach
-#define TURN_SLOW_ZONE_RAD                                                     \
-  0.45f                   // ~25 do: giam toc tuyen tinh khi sap cham goc dich
-#define TURN_BRAKE_MS 20  // xung phanh nguoc nhe (ms) triet tieu quan tinh quay
-#define TURN_BRAKE_PWM 65 // luc phanh nguoc nhe khi cham nguong goc dich
+  110 // Ha toc do quay tai cho toi da (chong truot quan tinh)
+#define TURN_SLOW_ZONE_RAD 0.45f // ~25 do: giam toc tuyen tinh khi sap cham goc dich
+// Initial tuning for relative turns (degrees, seconds, PWM).
+#define REL_TURN_MAX_RATE_DPS 110.0f
+#define REL_TURN_CRAWL_RATE_DPS 28.0f
+#define REL_TURN_RAMP_DPS2 160.0f
+#define REL_TURN_COAST_DECEL_DPS2 260.0f
+#define REL_TURN_RATE_KP 0.42f
+#define REL_TURN_RATE_KI 0.90f
+#define REL_TURN_RATE_KD 0.008f
+#define REL_TURN_MAX_PWM 95.0f
+#define DRIVE_SOFT_START_RAMP_MS 350 // Tang muot PWM tu MIN_DRIVE_PWM len muc dat trong 400 ms dau de chong boc dau mat line
+#define TURN_BRAKE_MS 20         // xung phanh nguoc nhe (ms) triet tieu quan tinh quay
+#define TURN_BRAKE_PWM 65        // luc phanh nguoc nhe khi cham nguong goc dich
 #define LINE_VERIFY_SETTLE_MS 45 // cho on dinh 45 ms sau khi dung de loc 5 mat TCRT5000L
 #define LINE_SEEK_MAX_RAD 0.22f  // goc nhich tim vach toi da (~12.6 do) khi doc 11111 o nut bien/goc
 #define LINE_SEEK_PWM 90         // xung quay cham nhich tim vach
-#define LINE_SEEK_TIMEOUT_MS 900 // gioi han thoi gian nhich tim vạch an toan (ms)
+#define LINE_SEEK_TIMEOUT_MS 900 // gioi han thoi gian nhich tim vach an toan (ms)
 #define LINE_RUN_BASE_PWM 80 // toc do co so khi di thang (nut IO13)
 #define LINE_RUN_MIN_BASE                                                      \
   52 // toc do co so thap nhat khi vao cua gat (tu dong giam tu 80 -> 52)
 #define TURN_TOL_RAD                                                           \
   0.05f // ~2.8 do: khoa chat truc vach den, tranh lech duong cheo 45 do
 #define DRIVE_TOL_MM 10.0f // ~10mm: dung muot tai tam nut ban co 450mm
-#define SLOW_ZONE_MM 50.0f // giam toc khi con < 50mm
+#define SLOW_ZONE_MM 120.0f // giam toc muot trong 120mm cuoi truoc tam nut dich
 #define DRIVE_OVERSHOOT_GUARD_MM                                               \
   30.0f // chan cung an toan neu vuot qua leg_target_mm + 30mm
 #define LINE_FOLLOW_CUTOFF_BEFORE_GOAL_MM 80.0f // bam line khi cach dich > 80mm
-#define INTERSECTION_ARM_BEFORE_GOAL_MM                                        \
-  75.0f                        // kich hoat phat hien nga tu khi con <= 75mm
-#define ERROR_CODE_OVERSHOOT 9 // ma loi vuot qua quang duong encoder
-#define KP_TURN 135.0f         // PWM / rad
-#define KP_STEER 105.0f        // PWM / rad (giu huong luc chay thang)
+#define INTERSECTION_ARM_BEFORE_GOAL_MM 75.0f   // kich hoat phat hien nga tu khi con <= 75mm
+#define DRIVE_STOP_VERIFY_TOL_MM 35.0f // dung sai odometry sau khi dung
+#define ERROR_CODE_WAYPOINT_MISSED 10   // da dung, pose odometry con xa dich
+#define ERROR_CODE_OVERSHOOT 9                  // ma loi vuot qua quang duong encoder
+#define KP_TURN 135.0f     // PWM / rad
+#define KP_STEER 105.0f    // PWM / rad (giu huong luc chay thang)
 #define STEER_LIMIT_PWM 45.0f
 
 // ----- Che do chay bam line (nut IO13): PID phi tuyen + tu giam toc khi cua
@@ -129,8 +140,18 @@ static const uint8_t COORDINATOR_MAC[6] = {0x38, 0x18, 0x2B, 0xB1, 0xBC, 0xE4};
 #define USE_GYRO 1 // 0 = chi dung encoder
 #define MPU_MOUNT_YAW_OFFSET_RAD                                               \
   3.14159265f // bu goc lap nguoc 180 do (pi rad) ve duoi xe
-#define MPU_GYRO_Z_SIGN                                                        \
-  1.0f // chieu duong truc Z cua chip MPU6050 (CCW tu tren nhin xuong)
+// =============================================================
+// CAU HINH CHIEU GYRO VA CHIEU QUAY MOTOR THEO TUNG XE (TEST 5 GIAY):
+// 1. GYRO_Z_SIGN (+1.0f hoac -1.0f): Dat xe tren ban, xoay tay xe cung chieu kim dong ho (CW) +45 do.
+//    Xem log yaw_rad: neu yaw_rad TANG (+) la dung; neu yaw_rad GIAM (-) thi dao dau GYRO_Z_SIGN.
+// 2. MOTOR_TURN_SIGN / ROBOT_N_TURN_DIR_SIGN (+1.0f hoac -1.0f): Tren Web Debug, ra lenh quay phai (CW).
+//    Neu xe nhich quay sang trai (nguoc chieu), firmware tu dong lat chieu 1 lan va in log;
+//    hay doi dau ROBOT_N_TURN_DIR_SIGN cua xe do (+1.0f <-> -1.0f) de luu co dinh.
+// =============================================================
+#ifndef GYRO_Z_SIGN
+#define GYRO_Z_SIGN 1.0f // chieu duong truc Z cua chip MPU6050 (CCW tu tren nhin xuong)
+#endif
+#define MPU_GYRO_Z_SIGN GYRO_Z_SIGN
 #define MPU_ACCEL_XY_SIGN                                                      \
   (-1.0f) // dao dau X/Y neu doc gia toc ngang do chip xoay 180 do
 #define GYRO_SIGN                                                              \
@@ -140,9 +161,16 @@ static const uint8_t COORDINATOR_MAC[6] = {0x38, 0x18, 0x2B, 0xB1, 0xBC, 0xE4};
 // Ma loi firmware: 1 lenh/thu tu sai, 2 timeout pha, 3 encoder dung, 5 gyro
 // mat, 6 chua dong bo, 7 E-stop, 8 phan hoi goc quay sai chieu (xe quay vong
 // tron ma khong hoi tu).
-#define TURN_DIR_SIGN                                                          \
-  1.0f // +1: (trai +, phai -) = quay cung chieu kim dong ho (goc tang). Dao -1
-       // neu dong co lap nguoc
+#ifndef MOTOR_TURN_SIGN
+#define MOTOR_TURN_SIGN 1.0f // dau PWM mac dinh khi quay cung chieu kim dong ho (CW)
+#endif
+#define TURN_DIR_SIGN MOTOR_TURN_SIGN
+#define ROBOT_1_TURN_DIR_SIGN (-1.0f)
+#define ROBOT_2_TURN_DIR_SIGN MOTOR_TURN_SIGN
+#define ROBOT_3_TURN_DIR_SIGN MOTOR_TURN_SIGN
+#define ROBOT_4_TURN_DIR_SIGN MOTOR_TURN_SIGN
+#define ROBOT_5_TURN_DIR_SIGN MOTOR_TURN_SIGN
+#define ROBOT_6_TURN_DIR_SIGN MOTOR_TURN_SIGN
 // Tang WAYPOINT_STALL_TIMEOUT_MS len 2500ms de khong bao nham error_code_3 khi
 // xe giam toc hoac doi chieu quay.
 #ifndef WAYPOINT_STALL_TIMEOUT_MS
@@ -206,3 +234,6 @@ static const uint8_t COORDINATOR_MAC[6] = {0x38, 0x18, 0x2B, 0xB1, 0xBC, 0xE4};
 #define LINE_DEADBAND_MM 4.0f
 #define LINE_MAX_CORR_MM 3.0f
 #define LINE_NODE_GUARD_MM 45.0f
+// Khoa PID bam line trong 55 mm dau tien khi roi tam nut (cam bien con de len cum vach giao 45 do):
+// xe giu huong bang gyro, sau do moi bat PID bam line day du.
+#define LINE_NODE_EXIT_GUARD_MM 55.0f

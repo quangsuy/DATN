@@ -31,9 +31,17 @@ class MorrisWebSocketServer:
             self.backend.camera = camera
         self.serial_device = serial_device
         self.clients: Set[asyncio.Queue[Dict[str, Any]]] = set()
+        self._loop = None
+        self._motion_task = None
         self.backend.subscribe(self._publish)
 
     def _publish(self, event: Dict[str, Any]) -> None:
+        if self._loop is not None:
+            self._loop.call_soon_threadsafe(self._broadcast, event)
+        else:
+            self._broadcast(event)
+
+    def _broadcast(self, event: Dict[str, Any]) -> None:
         for queue in tuple(self.clients):
             queue.put_nowait(event)
 
@@ -57,6 +65,9 @@ class MorrisWebSocketServer:
     def _handle_action(self, action: Dict[str, Any]) -> None:
         action_type = action.get("type")
         if action_type == "join_game":
+            if action.get("debug") is True:
+                self.backend.sync_board_from_camera(self.camera)
+                return
             self.backend.join_game(
                 action.get("mode", "pva"),
                 int(action.get("player_team", 1)),
@@ -104,12 +115,7 @@ class MorrisWebSocketServer:
             self.backend.sync_board_from_camera(self.camera)
             return
         if action_type == "debug_move_robot":
-            self._ensure_hardware_transport_if_available()
-            self.backend.debug_move_robot(
-                int(action["robot_id"]),
-                int(action["to_node"]),
-                int(action.get("speed", 120)),
-            )
+            self.backend.debug_move_robot(int(action["robot_id"]), int(action["to_node"]))
             return
         if action_type == "ping":
             self.backend._emit("pong")
@@ -187,7 +193,14 @@ class MorrisWebSocketServer:
                 except Exception as exc:
                     log.debug("Camera ROI sync error: %s", exc)
 
+    async def _run_motion(self, action: Dict[str, Any], queue: asyncio.Queue) -> None:
+        try:
+            await asyncio.to_thread(self._handle_action, action)
+        except (KeyError, TypeError, ValueError, RuntimeError, OSError) as error:
+            await self._send_error(queue, str(error))
+
     async def handler(self, websocket: Any) -> None:
+        self._loop = asyncio.get_running_loop()
         queue: asyncio.Queue[Dict[str, Any]] = asyncio.Queue()
         self.clients.add(queue)
         peer = getattr(websocket, "remote_address", "unknown")
@@ -204,7 +217,21 @@ class MorrisWebSocketServer:
                         action = json.loads(raw_message)
                         if not isinstance(action, dict):
                             raise ValueError("message must be a JSON object")
-                        self._handle_action(action)
+                        kind = action.get("type")
+                        running = self._motion_task is not None and not self._motion_task.done()
+                        cancel = getattr(self.backend.transport, "motion_cancel", None)
+                        if running:
+                            if kind == "emergency_stop" and cancel is not None:
+                                cancel.set()
+                            elif kind == "ping":
+                                self._handle_action(action)
+                            else:
+                                raise IllegalMove("Máy chủ đang điều khiển xe.")
+                        elif cancel is not None and kind in ("join_game", "select_move", "move_request", "debug_move_robot"):
+                            cancel.clear()
+                            self._motion_task = asyncio.create_task(self._run_motion(action, queue))
+                        else:
+                            self._handle_action(action)
                     except (KeyError, TypeError, ValueError, IllegalMove, RuntimeError) as error:
                         log.warning("Bad action from %s: %s", peer, error)
                         await self._send_error(queue, str(error))

@@ -43,6 +43,8 @@ bool drive_gyro_ok(void) { return s_gyroOk; }
 static float s_gyroSignRt = 1.0f;
 static float s_accGyro = 0.0f, s_accEnc = 0.0f;       // rad, tich luy tu lan drive_probe_reset()
 static float s_cmdL = 0.0f, s_cmdR = 0.0f;            // lenh banh gan nhat (de biet xe dang dung yen)
+static float s_yawRateRadS = 0.0f;
+static float s_gyroHeadingRad = 0.0f;
 static float s_stillSec = 0.0f;                       // thoi gian xe dung yen lien tuc (s)
 
 static bool mpu_read_gz(float *dps) {
@@ -123,6 +125,7 @@ void drive_init(void) {
     attachInterrupt(digitalPinToInterrupt(PIN_ENC_B_A), isr_enc_b, CHANGE);
 
     gyro_init();
+    s_gyroHeadingRad = 0.0f;
     s_mpuRawYaw = 0.0f;
     g_yaw_offset = wrap_angle_rad((float)INITIAL_HEADING_RAD - (float)MPU_MOUNT_YAW_OFFSET_RAD);
     g_pose.theta = get_robot_heading_rad();
@@ -136,7 +139,32 @@ static void motor_write(int pin1, int ch1, int pin2, int ch2, float cmd, bool in
     else              { pwm_write(pin1, ch1, 0);    pwm_write(pin2, ch2, 0); }
 }
 
+static uint32_t s_fwdRampStartMs = 0;
+static bool     s_fwdRampActive  = false;
+
 void drive_set(float left, float right) {
+    // Soft-start ramp (400 ms) khi bat dau chay tien 2 banh de chong boc dau lam nhac thanh TCRT5000L khoi mat bat.
+    // Giu nguyen phan chenh lech lai (steer = (left - right)/2) va phanh dung tuc thoi khi left <= 0 hoac right <= 0.
+    if (left > 0.5f && right > 0.5f) {
+        const uint32_t nowMs = millis();
+        if (!s_fwdRampActive) {
+            s_fwdRampActive = true;
+            s_fwdRampStartMs = nowMs;
+        }
+        const uint32_t elapsed = nowMs - s_fwdRampStartMs;
+        if (elapsed < (uint32_t)DRIVE_SOFT_START_RAMP_MS) {
+            const float avg = 0.5f * (left + right);
+            const float diff = 0.5f * (left - right);
+            const float minFloor = fminf(avg, (float)MIN_DRIVE_PWM);
+            const float ratio = (float)elapsed / (float)DRIVE_SOFT_START_RAMP_MS;
+            const float rampedAvg = minFloor + (avg - minFloor) * ratio;
+            left  = fmaxf(0.0f, rampedAvg + diff);
+            right = fmaxf(0.0f, rampedAvg - diff);
+        }
+    } else {
+        s_fwdRampActive = false;
+    }
+
     s_cmdL = left; s_cmdR = right;
     float a = MOTOR_A_IS_LEFT ? left : right;
     float b = MOTOR_A_IS_LEFT ? right : left;
@@ -182,6 +210,7 @@ void drive_update(void) {
     float dth_enc = (dL - dR) / WHEEL_BASE_MM;      // khung y xuong: trai nhanh hon -> xoay cung chieu kim dong ho (+)
     s_accEnc += dth_enc;
     float dth = dth_enc;
+    s_yawRateRadS = dt > 0.0f ? dth_enc / dt : 0.0f;
 
     // Xe dung yen: lenh banh = 0 va encoder khong nhay xung
     const bool stationary = (fabsf(s_cmdL) < 0.5f && fabsf(s_cmdR) < 0.5f && !ticksMoved);
@@ -208,8 +237,11 @@ void drive_update(void) {
                 // gz>0 = nguoc chieu kim dong ho (truc Z len); khung y xuong -> GYRO_SIGN (-1) va dau chay-thuc s_gyroSignRt
                 float dth_gyro = GYRO_SIGN * s_gyroSignRt * rate * (float)M_PI / 180.0f * dt;
                 s_accGyro += dth_gyro;
+                s_gyroHeadingRad = wrap_angle_rad(s_gyroHeadingRad + dth_gyro);
+                s_yawRateRadS = dth_gyro / dt;
                 dth = GYRO_WEIGHT * dth_gyro + (1.0f - GYRO_WEIGHT) * dth_enc;
             }
+
         } else if (++s_gyroReadFailures >= GYRO_READ_FAILURE_LIMIT) {
             s_gyroOk = false;
             Serial.println("[IMU] mat ket noi MPU6050, tiep tuc bang encoder");
@@ -247,3 +279,6 @@ void drive_flip_gyro_sign(void) {
 }
 float drive_gyro_sign_runtime(void) { return s_gyroSignRt; }
 void drive_disable_gyro(void) { s_gyroOk = false; }
+float drive_yaw_rate_rad_s(void) { return s_yawRateRadS; }
+
+float drive_gyro_heading_rad(void) { return s_gyroHeadingRad; }

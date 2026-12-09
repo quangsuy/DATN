@@ -30,3 +30,6 @@ void pid_reset_navigation(void);
 void pid_reset_line_tracking(void);
 float pid_turn_output(float error);
 float pid_line_output(float error);
+
+void pid_reset_server_line(void);
+uint8_t pid_server_line_step(float &left, float &right);

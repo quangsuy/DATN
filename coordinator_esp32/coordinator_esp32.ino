@@ -78,6 +78,13 @@ static void task_uart_rx(void *param) {
             continue;
         }
 
+        // Streamed motor commands never wait behind a legacy waypoint ACK.
+        if (cmd.type == CMD_DRIVE || cmd.type == CMD_TURN || cmd.type == CMD_EMERGENCY_STOP) {
+            if (cmd.type == CMD_EMERGENCY_STOP) xQueueReset(xCmdQueue);
+            cmd_handle(&cmd);
+            continue;
+        }
+
         // Block max 200ms if cmd_handler is busy; fault if overloaded
         if (xQueueSend(xCmdQueue, &cmd, pdMS_TO_TICKS(200)) != pdTRUE) {
             COORD_DEBUG_LOG("[UART_RX] xCmdQueue full - dropping command\n");

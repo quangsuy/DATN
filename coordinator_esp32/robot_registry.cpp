@@ -39,7 +39,8 @@ void robot_registry_update(const RobotStatusPacket *pkt) {
     r->last_move_id    = pkt->move_id;
     r->last_wp_index   = pkt->wp_index;
     r->last_error_code = pkt->error_code;
-    r->line_state      = pkt->line_state;
+    r->line_state = pkt->line_state;
+    r->last_status = pkt->status;
     r->x_mm            = pkt->x_mm;
     r->y_mm            = pkt->y_mm;
     r->yaw_rad         = pkt->yaw_rad;
@@ -47,6 +48,9 @@ void robot_registry_update(const RobotStatusPacket *pkt) {
     r->tick_b          = pkt->encoder_ticks_b;
     r->last_seen_ms    = (uint32_t)millis();
     switch ((RobotStatusCode)pkt->status) {
+        case ROBOT_STATUS_TURNING: r->state = RSTATE_MOVING; break;
+        case ROBOT_STATUS_TURN_DONE: r->state = RSTATE_IDLE; break;
+        case ROBOT_STATUS_TURN_FAILED: r->state = RSTATE_ERROR; break;
         case ROBOT_STATUS_IDLE:    r->state = RSTATE_IDLE;    break;
         case ROBOT_STATUS_MOVING:  r->state = RSTATE_MOVING;  break;
         case ROBOT_STATUS_REACHED:

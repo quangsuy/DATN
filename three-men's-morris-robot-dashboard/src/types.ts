@@ -33,6 +33,7 @@ export interface RobotInfo {
   status: RobotStatusType;
   currentNode: number | null; // null if in staging/home bay
   targetNode: number | null;
+  bayId?: number;
   signalDbm: number; // RSSI e.g. -45 dBm
   macAddress: string; // ESP-NOW MAC
   speedPwm: number; // 0..255
@@ -46,24 +47,9 @@ export interface RobotInfo {
   zoneLabel?: string | null;
   qrSeen?: boolean;
   presentOnTable?: boolean;
-  lastVerifyStatus?: 'CAMERA+ODOM OK' | 'ODOM ONLY' | 'CORRECTING' | 'VERIFY FAILED' | null;
-}
-
-export interface ServerRobotSnapshot {
-  robot_id: number;
-  team: 1 | 2;
-  status: RobotStatusType;
-  position: string;
-  current_node: number | null;
-  x_mm?: number;
-  y_mm?: number;
-  yaw_rad?: number;
-  heading_rad?: number;
-  heading_deg?: number;
-  battery?: number | null;
-  rssi_dbm?: number | null;
-  qr_seen?: boolean;
-  present?: boolean;
+  lineBits?: string;
+  lineVerified?: boolean | null;
+  lastVerifyStatus?: string | null;
 }
 
 export interface CameraRobotPose {
@@ -151,6 +137,6 @@ export interface GameEventLog {
   timestamp: string;
   type: 'info' | 'move' | 'ai' | 'astar' | 'espnow' | 'camera' | 'warn' | 'verify';
   message: string;
-  verifyBadge?: 'CAMERA+ODOM OK' | 'ODOM ONLY' | 'CORRECTING' | 'VERIFY FAILED';
+  verifyBadge?: string;
   payload?: EventPayload;
 }

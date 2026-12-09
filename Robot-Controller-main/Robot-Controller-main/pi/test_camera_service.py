@@ -1,4 +1,5 @@
 import json
+import math
 import os
 import tempfile
 import time
@@ -8,7 +9,9 @@ import urllib.request
 import cv2
 import numpy as np
 
-from .camera_service import CORNER_IDS, CameraService, serve
+from .camera_geometry import CameraIntrinsics
+
+from .camera_service import ARENA_LENGTH_MM, ARENA_WIDTH_MM, CORNER_IDS, CameraService, serve
 
 
 def synthetic_board(width: int = 640, height: int = 480) -> np.ndarray:
@@ -23,6 +26,77 @@ def synthetic_board(width: int = 640, height: int = 480) -> np.ndarray:
 
 
 class CameraServiceTests(unittest.TestCase):
+    def test_heading_uses_board_mm_and_control_uses_original_frame_time(self):
+        with tempfile.TemporaryDirectory() as directory:
+            camera = CameraService(calib_path=os.path.join(directory, "calibration.json"))
+            camera._matrix = np.eye(3)
+            dx, dy = 12.0, 12.0 * ARENA_LENGTH_MM / ARENA_WIDTH_MM
+            center = np.array([400.0, 400.0])
+            top = np.array([dx, dy])
+            side = np.array([dy, -dx])
+            quad = np.float32([[center + top - side, center + top + side,
+                               center - top + side, center - top - side]])
+            ids = np.array([[1]])
+            direct = camera._robot_poses([quad], ids)
+            warped = camera._robot_poses([quad], ids, already_warped=True)
+            self.assertAlmostEqual(direct[1]["heading_rad"], math.pi / 4, places=3)
+            self.assertEqual(direct[1]["heading_rad"], warped[1]["heading_rad"])
+            captured_at = time.monotonic() - 1.0
+            camera._update_tracked_state(direct, {}, captured_at)
+            self.assertIsNone(camera.get_fresh_robot_pose(1, max_age_s=0.35))
+            camera._update_tracked_state(direct, {}, time.monotonic())
+            self.assertIsNone(camera.get_fresh_robot_pose(1))
+            camera._allow_measured_planar = True
+            direct[1]["pose_source"] = "measured_planar"
+            camera._update_tracked_state(direct, {}, time.monotonic())
+            self.assertIsNotNone(camera.get_fresh_robot_pose(1))
+            camera._using_three_corner_est = True
+            self.assertIsNone(camera.get_fresh_robot_pose(1))
+
+
+    def test_3d_recovers_elevated_tags_at_both_board_edges(self):
+        intrinsics = CameraIntrinsics(
+            np.float64([[830, 0, 480], [0, 830, 270], [0, 0, 1]]),
+            np.float64([-0.13, 0.04, 0.001, -0.002, 0]), (960, 540),
+        )
+        center = np.float64([465, -1050, 1390])
+        direction = np.float64([0, 1, -0.65])
+        direction /= np.linalg.norm(direction)
+        lateral = np.float64([1, 0, 0])
+        rotation = np.vstack((lateral, np.cross(direction, lateral), direction))
+        rvec = cv2.Rodrigues(rotation)[0]
+        translation = -rotation @ center
+
+        def pixels(board_xy, height):
+            xyz = np.column_stack((board_xy[:, 0], -board_xy[:, 1], np.full(len(board_xy), height)))
+            return cv2.projectPoints(xyz, rvec, translation, intrinsics.matrix, intrinsics.distortion)[0].reshape(-1, 2)
+
+        board = np.float64([[-230, -60], [1132, -60], [1132, 962], [-230, 962]])
+        anchors = pixels(board, 0)
+        with tempfile.TemporaryDirectory() as directory:
+            calibration = os.path.join(directory, "board.json")
+            camera = CameraService(calib_path=calibration)
+            camera._intrinsics = intrinsics
+            camera._frame_shape = (540, 960)
+            camera._finish_calibration(anchors)
+            self.assertTrue(camera.control_calibrated)
+            np.testing.assert_allclose(camera._projection.camera, center, atol=0.1)
+            for x in (0.0, 450.0, 900.0):
+                tag = np.float64([[x - 20, 430], [x + 20, 430], [x + 20, 470], [x - 20, 470]])
+                image = pixels(tag, 60)
+                pose = camera._robot_poses([np.float32([image])], np.array([[1]]))[1]
+                self.assertEqual(pose["pose_source"], "3d")
+                self.assertAlmostEqual(pose["mm_x"], x, places=1)
+                self.assertAlmostEqual(pose["mm_y"], 450, places=1)
+                self.assertAlmostEqual(pose["heading_rad"], -math.pi / 2, places=3)
+                self.assertEqual(pose["tag_z_mm"], 60)
+            camera._update_tracked_state({1: pose}, {}, time.monotonic())
+            fresh = camera.get_fresh_robot_pose(1)
+            self.assertAlmostEqual(fresh["x_mm"], 900, places=1)
+            self.assertEqual(camera.status()["pose_mode"], "3d")
+            camera.start_calibration()
+            self.assertFalse(camera.control_calibrated)
+
     def setUp(self) -> None:
         self.tmp = tempfile.mkdtemp()
         self.calib = os.path.join(self.tmp, "calib.json")
@@ -104,9 +178,9 @@ class CameraServiceTests(unittest.TestCase):
         self.assertEqual(BOARD_GRID_STEP_MM, 450.0)
         self.assertEqual(ROBOT_TAG_HEIGHT_MM, 60.0)
 
-        # Kiểm tra tọa độ A1(0,0) -> (230, -50)mm từ G90; bay_1(-140, 8) -> (90, -58)mm từ G90
-        self.assertEqual(board_mm_to_tag90_mm(0.0, 0.0), (230.0, -50.0))
-        self.assertEqual(board_mm_to_tag90_mm(-140.0, 8.0), (90.0, -58.0))
+        # Kiểm tra tọa độ A1(0,0) -> (230, -60)mm từ G90; bay_1(-140, 0) -> (90, -60)mm từ G90
+        self.assertEqual(board_mm_to_tag90_mm(0.0, 0.0), (230.0, -60.0))
+        self.assertEqual(board_mm_to_tag90_mm(-140.0, 0.0), (90.0, -60.0))
 
         # Kiểm tra quy đổi 2 chiều pixel <-> mm trên bản đồ cắt phẳng
         px_a1, py_a1 = board_mm_to_warped_px(0.0, 0.0)

@@ -51,6 +51,24 @@ static bool     s_positionSynced = false;
 static bool     s_identityValid = false;
 static bool     s_commsReady = false;
 static bool     s_piControlActive = false, s_estopActive = false;
+static bool s_serverDriving = false;
+static uint32_t s_driveReceivedAt = 0;
+static uint16_t s_driveLeaseMs = 0;
+static int16_t s_serverLeft = 0, s_serverRight = 0;
+static bool s_serverLine = false;
+static uint8_t s_lineState = 0; // 0: khong do, 1: mat line, 2: thay line
+
+static bool s_relativeHaveId = false;
+static uint16_t s_relativeId = 0;
+static uint8_t s_relativeStatus = ROBOT_STATUS_IDLE;
+static uint32_t s_relativeRefresh = 0, s_relativeStoppedAt = 0;
+static float s_relativeGoal = 0, s_relativeProgress = 0, s_relativeStartYaw = 0;
+static bool s_relativePastHalf = false;
+static bool s_relativeUsingGyro = false;
+static uint32_t s_relativeRateUs = 0, s_relativeStillAt = 0;
+static float s_relativeRate = 0, s_relativeRateIntegral = 0;
+static uint8_t s_relativeCorrections = 0;
+
 static float    s_goalHeading = 0.0f;
 static bool     s_haveLastAck = false;
 static uint8_t  s_lastAckMove = 0, s_lastAckWp = 0, s_lastAckCount = 0, s_lastAckStatus = ROBOT_STATUS_IDLE;
@@ -59,8 +77,25 @@ static int32_t  s_lastTicksA = 0, s_lastTicksB = 0;
 static uint32_t s_lastProgressA = 0, s_lastProgressB = 0;
 
 // ---- Chan doan quay tai cho (tu phat hien nguoc chieu gyro / dong co) ----
-static float    s_turnSign = TURN_DIR_SIGN;      // +1: lenh (L+,R-) = quay cung chieu kim dong ho (goc tang)
-static bool     s_probeDone = false, s_flippedGyro = false, s_flippedMotor = false;
+static float s_runtimeTurnFlip = 1.0f;
+static bool  s_autoFlippedTurn = false;
+
+static float configured_robot_turn_sign(uint8_t robotId) {
+    switch (robotId) {
+        case 1:  return ROBOT_1_TURN_DIR_SIGN;
+        case 2:  return ROBOT_2_TURN_DIR_SIGN;
+        case 3:  return ROBOT_3_TURN_DIR_SIGN;
+        case 4:  return ROBOT_4_TURN_DIR_SIGN;
+        case 5:  return ROBOT_5_TURN_DIR_SIGN;
+        case 6:  return ROBOT_6_TURN_DIR_SIGN;
+        default: return MOTOR_TURN_SIGN;
+    }
+}
+
+static float turn_pwm_sign() {
+    return configured_robot_turn_sign(g_robotId) * s_runtimeTurnFlip;
+}
+static bool     s_probeDone = false;
 static float    s_probeCmd = 0.0f;               // tich luy (huong lenh * thoi gian)
 static uint32_t s_turnStartMs = 0, s_turnLastMs = 0, s_turnPrintMs = 0;
 static float    s_turnAccum = 0.0f, s_turnLastTheta = 0.0f;   // tong goc da quay (rad) trong pha
@@ -307,10 +342,239 @@ static void handle_waypoint(const RobotCmdPacket *p) {
 // -------------------------------------------------------------
 // handle_frame: phan loai cac lenh ESP-NOW da qua loc MAC, ID va do dai.
 // -------------------------------------------------------------
+// Trang thai bat dau 1 pha drive tu Pi: dung de khoa PID line trong LINE_NODE_EXIT_GUARD_MM dau.
+static int32_t s_srvStartTickA = 0, s_srvStartTickB = 0;
+static float   s_srvStartHeading = 0.0f;
+
+static void server_drive_mark_start(void) {
+    drive_encoder_get_ticks(&s_srvStartTickA, &s_srvStartTickB);
+    s_srvStartHeading = get_robot_heading_rad();
+}
+
+static float server_drive_traveled_mm(void) {
+    int32_t ta = 0, tb = 0;
+    drive_encoder_get_ticks(&ta, &tb);
+    const float mmPerTick = (2.0f * (float)M_PI * WHEEL_RADIUS_MM) / ENC_TICKS_PER_REV;
+    return 0.5f * (fabsf((float)(ta - s_srvStartTickA)) + fabsf((float)(tb - s_srvStartTickB))) * mmPerTick;
+}
+
+static void run_server_drive() {
+    if (!s_serverDriving) return;
+    if (millis() - s_driveReceivedAt >= s_driveLeaseMs) {
+        nav_drive_stop();
+        s_serverDriving = false;
+        return;
+    }
+    float left = s_serverLeft, right = s_serverRight;
+    s_lineState = 0;
+    if (s_serverLine) {
+        if (server_drive_traveled_mm() < LINE_NODE_EXIT_GUARD_MM) {
+            // 55 mm dau roi nut: cam bien dang de len cum vach giao nhau 45 do -> giu huong bang gyro,
+            // chua cho PID bam line danh lai gat.
+            const float base = clampf(0.5f * (s_serverLeft + s_serverRight),
+                                      (float)MIN_DRIVE_PWM, (float)MAX_DRIVE_PWM);
+            const float err = wrap_angle_rad(s_srvStartHeading - get_robot_heading_rad());
+            const float steer = clampf(KP_STEER * err, -STEER_LIMIT_PWM, STEER_LIMIT_PWM);
+            left = base + steer;
+            right = base - steer;
+            s_lineState = 1;
+        } else {
+            // The host enables line tracking; the local firmware owns both PWM values.
+            const uint8_t state = pid_server_line_step(left, right);
+            s_lineState = state == 2 ? 2 : 1;
+        }
+    }
+    nav_drive_set(left, right);
+}
+
+static void reset_relative_turn_measurement() {
+    s_relativeStatus = ROBOT_STATUS_IDLE;
+    s_relativeGoal = 0;
+    s_relativeProgress = 0;
+    s_relativeStartYaw = 0;
+    s_relativeStoppedAt = 0;
+    s_relativePastHalf = false;
+    s_relativeUsingGyro = false;
+    s_relativeRateUs = s_relativeStillAt = 0;
+    s_relativeRate = s_relativeRateIntegral = 0;
+    s_relativeCorrections = 0;
+}
+
+static void run_relative_turn() {
+    if (s_relativeStatus != ROBOT_STATUS_TURNING) return;
+    const uint32_t now = millis();
+    if (s_relativeUsingGyro && !drive_gyro_ok()) {
+        nav_drive_stop();
+        s_relativeStatus = ROBOT_STATUS_TURN_FAILED;
+        s_lastMovingTelemetry = now - MOVING_TELEMETRY_MS;
+        Serial.println("[TURN] stopped: gyro lost during relative turn");
+        return;
+    }
+    const float yaw = s_relativeUsingGyro ? drive_gyro_heading_rad() : get_robot_heading_rad();
+    const float delta = wrap_angle_rad(yaw - s_relativeStartYaw);
+    const float fullTurn = 2.0f * (float)M_PI;
+    // Compare with the fixed start of this command. The half-turn flag separates
+    // a small initial reverse motion from a positive rotation above 180 degrees.
+    if (delta > 2.8f || (delta < -2.8f && s_relativeProgress > 2.0f)) {
+        s_relativePastHalf = true;
+    }
+    const bool crossedZeroAfterFullTurn =
+        s_relativePastHalf && s_relativeProgress > 5.9f && delta >= 0.0f && delta < 0.38f;
+    s_relativeProgress = s_relativePastHalf && (delta < 0.0f || crossedZeroAfterFullTurn)
+        ? fullTurn + delta : delta;
+    const bool leaseExpired = now - s_relativeRefresh >= 350;
+    if (!leaseExpired && !s_autoFlippedTurn && s_relativeProgress < -0.10f) {
+        nav_drive_stop();
+        s_runtimeTurnFlip = -s_runtimeTurnFlip;
+        s_autoFlippedTurn = true;
+        s_relativeStartYaw = yaw;
+        s_relativeProgress = 0.0f;
+        s_relativePastHalf = false;
+        s_relativeRate = 0.0f;
+        s_relativeRateIntegral = 0.0f;
+        s_relativeRateUs = 0;
+        Serial.printf("[TURN] AUTO-FLIPPED MOTOR_TURN_SIGN -> %+.0f for robot #%u! Cap nhat ROBOT_%u_TURN_DIR_SIGN trong config.h\n",
+                      turn_pwm_sign(), g_robotId, g_robotId);
+        return;
+    }
+    if (leaseExpired || s_relativeProgress < -0.21f) {
+        nav_drive_stop();
+        Serial.printf("[TURN] stopped: %s, progress=%.1f deg, pwm_sign=%+.0f\n",
+                      leaseExpired ? "lease expired" : "wrong direction",
+                      s_relativeProgress * 180.0f / (float)M_PI, turn_pwm_sign());
+        s_relativeStatus = ROBOT_STATUS_TURN_FAILED;
+        return;
+    }
+    const uint32_t nowUs = micros();
+    const float dt = s_relativeRateUs ? clampf((nowUs - s_relativeRateUs) * 1e-6f, 0.001f, 0.05f) : 0.005f;
+    s_relativeRateUs = nowUs;
+    const float previousRate = s_relativeRate;
+    const float measuredRate = drive_yaw_rate_rad_s() * 180.0f / (float)M_PI;
+    s_relativeRate += dt / (0.04f + dt) * (measuredRate - s_relativeRate);
+    const float remaining = (s_relativeGoal - s_relativeProgress) * 180.0f / (float)M_PI;
+    const float positiveRate = fmaxf(s_relativeRate, 0.0f);
+    const float coast = positiveRate * positiveRate / (2.0f * REL_TURN_COAST_DECEL_DPS2)
+                      + 0.025f * positiveRate;
+
+    if (s_relativeStoppedAt || remaining <= fmaxf(2.0f, coast + 1.0f)) {
+        nav_drive_stop();
+        s_relativeRateIntegral = 0;
+        if (!s_relativeStoppedAt) {
+            s_relativeStoppedAt = now;
+            Serial.printf("[TURN] cut PWM: remaining=%.1f deg, rate=%.1f deg/s, coast=%.1f deg\n",
+                          remaining, s_relativeRate, coast);
+        }
+        if (fabsf(s_relativeRate) <= 4.0f) {
+            if (!s_relativeStillAt) s_relativeStillAt = now;
+        } else {
+            s_relativeStillAt = 0;
+        }
+        const bool settled = s_relativeStillAt && now - s_relativeStillAt >= 50;
+        if (!settled && now - s_relativeStoppedAt < 500) return;
+        if (settled && remaining > 5.0f && s_relativeCorrections < 2) {
+            ++s_relativeCorrections;
+            s_relativeStoppedAt = s_relativeStillAt = 0;
+            return;
+        }
+        s_relativeStatus = settled && fabsf(remaining) <= 5.0f
+            ? ROBOT_STATUS_TURN_DONE : ROBOT_STATUS_TURN_FAILED;
+        s_lastMovingTelemetry = now - MOVING_TELEMETRY_MS;
+        Serial.printf("[TURN] %s: remaining=%.1f deg, trims=%u\n",
+                      s_relativeStatus == ROBOT_STATUS_TURN_DONE ? "done" : "failed",
+                      remaining, s_relativeCorrections);
+        return;
+    }
+
+    // Outer loop sets a speed from remaining travel; inner PID regulates PWM.
+    const float maxRate = s_relativeCorrections ? REL_TURN_CRAWL_RATE_DPS : REL_TURN_MAX_RATE_DPS;
+    const float targetRate = clampf(sqrtf(2.0f * REL_TURN_RAMP_DPS2 * fmaxf(remaining - 2.0f, 0.0f)),
+                                    15.0f, maxRate);
+    const float rateError = targetRate - s_relativeRate;
+    const float rateDerivative = (s_relativeRate - previousRate) / dt;
+    const float feedforward = 52.0f + 0.22f * targetRate;
+    const float base = feedforward + REL_TURN_RATE_KP * rateError - REL_TURN_RATE_KD * rateDerivative;
+    const float unsaturated = base + s_relativeRateIntegral;
+    if ((unsaturated < REL_TURN_MAX_PWM || rateError < 0.0f) &&
+        (unsaturated > 0.0f || rateError > 0.0f)) {
+        s_relativeRateIntegral = clampf(s_relativeRateIntegral + REL_TURN_RATE_KI * rateError * dt, -36.0f, 30.0f);
+    }
+    const float magnitude = clampf(base + s_relativeRateIntegral, 0.0f, REL_TURN_MAX_PWM);
+    const float pwm = turn_pwm_sign() * magnitude;
+    nav_drive_set(pwm, -pwm);
+}
+
 static void handle_frame(const RxFrame *f) {
     Serial.printf("[RX] ESP-NOW cmd=0x%02X robot=%u\n", f->raw[0], f->raw[1]);
     switch (f->raw[0]) {
+        case ROBOT_CMD_TURN: {
+            RobotCmdPacket p;
+            memcpy(&p, f->raw, sizeof(p));
+            if (p.x_mm < 1 || p.x_mm > 6283 || p.wp_count != 1) break;
+            const uint16_t id = (uint16_t(p.move_id) << 8) | p.wp_index;
+            if (s_relativeHaveId && id == s_relativeId) {
+                if (s_relativeStatus == ROBOT_STATUS_TURNING) s_relativeRefresh = millis();
+                break;
+            }
+            nav_drive_stop();
+            pid_cancel_learning();
+            pid_stop_line_run();
+            pid_reset_line_tracking();
+            s_serverDriving = false;
+            s_nav = NAV_IDLE;
+            s_positionSynced = false;
+            s_haveLastAck = false;
+            s_piControlActive = true;
+            s_estopActive = false;
+            s_relativeHaveId = true;
+            s_relativeId = id;
+            reset_relative_turn_measurement();
+            s_relativeGoal = p.x_mm * 0.001f;
+            s_relativeUsingGyro = drive_gyro_ok();
+            // Robot 1's wheel odometry underreports rotation. Do not fall
+            // back to it for relative turns until the encoder is calibrated.
+            if (g_robotId == 1 && !s_relativeUsingGyro) {
+                s_relativeStatus = ROBOT_STATUS_TURN_FAILED;
+                s_lastMovingTelemetry = millis() - MOVING_TELEMETRY_MS;
+                Serial.println("[TURN] refused: robot 1 requires a valid gyro");
+                break;
+            }
+            s_relativeStartYaw = s_relativeUsingGyro ? drive_gyro_heading_rad() : get_robot_heading_rad();
+            Serial.printf("[TURN] target=%.1f deg angle_source=%s\n",
+                          s_relativeGoal * 180.0f / (float)M_PI, s_relativeUsingGyro ? "gyro" : "encoder");
+            s_relativeRefresh = millis();
+            s_relativeStatus = ROBOT_STATUS_TURNING;
+            break;
+        }
+        case ROBOT_CMD_DRIVE: {
+            RobotCmdPacket p;
+            memcpy(&p, f->raw, sizeof(p));
+            if (p.heading_mrad < 50 || p.heading_mrad > 350 ||
+                abs(p.x_mm) > 100 || abs(p.y_mm) > 100) break;
+            const bool lineRequested = p.wp_count && p.x_mm > 0 && p.y_mm > 0;
+            if (!s_serverDriving || s_serverLine != lineRequested) {
+                pid_reset_server_line();
+            }
+            if (!s_serverDriving) server_drive_mark_start();
+            pid_cancel_learning();
+            pid_stop_line_run();
+            s_nav = NAV_IDLE;
+            s_positionSynced = false;
+            s_haveLastAck = false;
+            s_piControlActive = true;
+            s_estopActive = false;
+            reset_relative_turn_measurement();
+            s_driveReceivedAt = millis();
+            s_driveLeaseMs = p.heading_mrad;
+            s_serverLeft = p.x_mm;
+            s_serverRight = p.y_mm;
+            s_serverLine = lineRequested;
+            s_serverDriving = p.x_mm || p.y_mm;
+            if (!s_serverDriving) nav_drive_stop();
+            break;
+        }
         case ROBOT_CMD_WAYPOINT: {
+            if (s_serverDriving || s_relativeStatus == ROBOT_STATUS_TURNING) break;
+            reset_relative_turn_measurement();
             RobotCmdPacket p;
             memcpy(&p, f->raw, sizeof(p));
             handle_waypoint(&p);
@@ -338,6 +602,8 @@ static void handle_frame(const RxFrame *f) {
             break;
         }
         case ROBOT_CMD_EMERGENCY_STOP:
+            reset_relative_turn_measurement();
+            s_serverDriving = false;
             pid_cancel_learning();
             pid_stop_line_run();
             nav_drive_stop();
@@ -390,8 +656,8 @@ static void run_nav(void) {
         // Dang phat xung phanh nguoc nhe (active braking 20ms) de triet tieu quan tinh
         if (s_turnBrakeUntil != 0) {
             if (nowTurnMs < s_turnBrakeUntil) {
-                nav_drive_set(-s_lastTurnDir * s_turnSign * TURN_BRAKE_PWM,
-                              s_lastTurnDir * s_turnSign * TURN_BRAKE_PWM);
+                nav_drive_set(-s_lastTurnDir * turn_pwm_sign() * TURN_BRAKE_PWM,
+                              s_lastTurnDir * turn_pwm_sign() * TURN_BRAKE_PWM);
                 return;
             }
             s_turnBrakeUntil = 0;
@@ -404,8 +670,8 @@ static void run_nav(void) {
             if (!s_settling) {
                 if (s_lastTurnDir != 0.0f && TURN_BRAKE_MS > 0) {
                     s_turnBrakeUntil = nowTurnMs + TURN_BRAKE_MS;
-                    nav_drive_set(-s_lastTurnDir * s_turnSign * TURN_BRAKE_PWM,
-                                  s_lastTurnDir * s_turnSign * TURN_BRAKE_PWM);
+                    nav_drive_set(-s_lastTurnDir * turn_pwm_sign() * TURN_BRAKE_PWM,
+                                  s_lastTurnDir * turn_pwm_sign() * TURN_BRAKE_PWM);
                     return;
                 }
                 nav_drive_stop();
@@ -483,26 +749,16 @@ static void run_nav(void) {
             const float c = s_probeCmd >= 0 ? 1.0f : -1.0f;
             const bool gyMove = fabsf(gy) > 0.05f, enMove = fabsf(en) > 0.05f;
             Serial.printf("[TURN] probe: lenh=%+.0f gyro=%+.3f rad enc=%+.3f rad (turnSign=%+.0f gyroSign=%+.0f)\n",
-                          c, gy, en, s_turnSign, drive_gyro_sign_runtime());
+                          c, gy, en, turn_pwm_sign(), drive_gyro_sign_runtime());
             if (fabsf(s_probeCmd) >= 0.2f) {
-                if (gyMove && gy * c > 0) {
-                    // gyro thuan chieu lenh: binh thuong
-                } else if (gyMove && enMove && en * c > 0 && !s_flippedGyro) {
-                    s_flippedGyro = true;
-                    drive_flip_gyro_sign();
-                    Serial.println("[TURN] GYRO NGUOC DAU so voi encoder -> da dao dau gyro luc chay. Sua config.h: MPU_GYRO_Z_SIGN = -MPU_GYRO_Z_SIGN");
-                    start_phase(s_nav); return;
-                } else if (enMove && en * c < 0 && !s_flippedMotor && (gyMove ? gy * c < 0 : true)) {
-                    s_flippedMotor = true;
-                    s_turnSign = -s_turnSign;
-                    Serial.println("[TURN] DONG CO QUAY NGUOC lenh (gyro va encoder deu bao nguoc) -> da dao chieu quay. Sua config.h: TURN_DIR_SIGN = -TURN_DIR_SIGN");
-                    start_phase(s_nav); return;
-                } else if (!gyMove && enMove && en * c > 0) {
+                if ((gyMove && gy * c < 0) || (enMove && en * c < 0)) {
+                    Serial.println("[TURN] LOI 8: chieu quay khong khop; kiem tra dau gyro, encoder va dong co trong config.h");
+                    fail(8);
+                    return;
+                }
+                if (!gyMove && enMove && drive_gyro_ok()) {
                     drive_disable_gyro();
-                    Serial.println("[TURN] GYRO DONG BANG (khong doi goc) -> chuyen sang dinh huong bang encoder");
-                } else if (gyMove || enMove) {
-                    Serial.println("[TURN] LOI 8: gyro/encoder/lenh khong thong nhat, khong the tu sua");
-                    fail(8); return;
+                    Serial.println("[TURN] GYRO DONG BANG -> chuyen sang dinh huong bang encoder");
                 }
             }
         }
@@ -512,7 +768,7 @@ static void run_nav(void) {
             Serial.printf("[TURN] tgt=%.1f cur=%.1f err=%.1f dir=%+.0f pwm=%.0f gyroAcc=%+.2f encAcc=%+.2f\n",
                           targetHeading * 57.2958f, curHeading * 57.2958f, err * 57.2958f, dir, pwm, gy, en);
         }
-        nav_drive_set(dir * s_turnSign * pwm, -dir * s_turnSign * pwm);
+        nav_drive_set(dir * turn_pwm_sign() * pwm, -dir * turn_pwm_sign() * pwm);
         return;
     }
 
@@ -544,8 +800,8 @@ static void run_nav(void) {
             s_settleUntil = nowSeekMs + LINE_VERIFY_SETTLE_MS;
             return;
         }
-        nav_drive_set(s_seekDir * s_turnSign * (float)LINE_SEEK_PWM,
-                      -s_seekDir * s_turnSign * (float)LINE_SEEK_PWM);
+        nav_drive_set(s_seekDir * turn_pwm_sign() * (float)LINE_SEEK_PWM,
+                      -s_seekDir * turn_pwm_sign() * (float)LINE_SEEK_PWM);
         return;
     }
 
@@ -559,32 +815,30 @@ static void run_nav(void) {
         return;
     }
 
-    // 2. Phat hien tam nut giao bang 5 mat TCRT5000L khi da vao vung lan can dich (>= leg_target_mm - 75 mm)
-    uint8_t activeEyes = 0;
-    const bool intersectionArmed = (s_legTargetMm >= 150.0f) &&
-                                   (legTraveledMm >= s_legTargetMm - INTERSECTION_ARM_BEFORE_GOAL_MM);
-    const bool hitIntersection = intersectionArmed && pid_line_is_intersection(&activeEyes);
-
+    // Chap nhan vach giao chi khi encoder va odometry deu cho thay xe gan dich.
+    const bool intersectionArmed = s_legTargetMm >= 150.0f &&
+                                   legTraveledMm >= s_legTargetMm - INTERSECTION_ARM_BEFORE_GOAL_MM;
+    const bool hitIntersection = !s_settling && intersectionArmed &&
+                                 dist <= DRIVE_STOP_VERIFY_TOL_MM &&
+                                 pid_line_is_intersection(nullptr);
     const float along = dx * cosf(curHeading) + dy * sinf(curHeading);
-    const bool hitEncoder = (dist <= DRIVE_TOL_MM) || (along <= 0.0f) ||
-                            (s_legTargetMm > 1.0f && legTraveledMm >= s_legTargetMm);
-    if (hitIntersection || hitEncoder) {
+    const bool encoderLimit = s_legTargetMm > 1.0f && legTraveledMm >= s_legTargetMm;
+    if (s_settling || hitIntersection || dist <= DRIVE_TOL_MM || encoderLimit || along <= 0.0f) {
         nav_drive_stop();
         if (!s_settling) {
-            if (hitIntersection) {
-                s_driveStopReason = "STOP_BY_LINE_CROSS";
-                drive_set_position(s_goalX, s_goalY);
-            } else {
-                s_driveStopReason = "STOP_BY_ENCODER";
-            }
+            s_driveStopReason = hitIntersection ? "STOP_BY_LINE_CROSS" :
+                (along <= 0.0f && dist > DRIVE_TOL_MM ? "STOP_TARGET_BEHIND" : "STOP_BY_ENCODER");
             s_settling = true;
             s_settleUntil = millis() + SETTLE_MS;
             return;
         }
         if (millis() < s_settleUntil) return;
-        Serial.printf("[DIAG] NAV_DRIVE %s: target=%.1fmm traveled=%.1fmm eyes=%u pose=(%.0f,%.0f)\n",
-                      s_driveStopReason, s_legTargetMm, legTraveledMm,
-                      (unsigned)activeEyes, g_pose.x_mm, g_pose.y_mm);
+        Serial.printf("[DIAG] NAV_DRIVE %s: target=%.1fmm traveled=%.1fmm remaining=%.1fmm pose=(%.0f,%.0f)\n",
+                      s_driveStopReason, s_legTargetMm, legTraveledMm, dist, g_pose.x_mm, g_pose.y_mm);
+        if (dist > DRIVE_STOP_VERIFY_TOL_MM) {
+            fail(ERROR_CODE_WAYPOINT_MISSED);
+            return;
+        }
         const bool isLastWp = (s_wpIndex + 1 >= s_wpCount);
         if (isLastWp && fabsf(wrap_angle_rad(s_goalHeading - curHeading)) > TURN_TOL_RAD * 1.5f) {
             start_phase(NAV_FINAL_TURN);
@@ -666,24 +920,35 @@ void loop() {
     }
     pid_update(s_nav == NAV_IDLE && !s_piControlActive && !s_estopActive);
     run_nav();
+    run_server_drive();
+    run_relative_turn();
 
     const uint32_t nowLoop = millis();
     // Telemetry dinh ky 150ms (best-effort, khong retry) trong suot qua trinh chay NAV_TURN / NAV_DRIVE / NAV_FINAL_TURN
-    if (s_nav != NAV_IDLE && (nowLoop - s_lastMovingTelemetry >= MOVING_TELEMETRY_MS)) {
+    if ((s_nav != NAV_IDLE || s_serverDriving || s_relativeStatus != ROBOT_STATUS_IDLE) && (nowLoop - s_lastMovingTelemetry >= MOVING_TELEMETRY_MS)) {
         s_lastMovingTelemetry = nowLoop;
-        bool cOk = false;
-        const uint8_t liveBits = pid_line_read_bits(&cOk);
-        const BoardNodeKind liveKind = pid_classify_board_node(g_pose.x_mm, g_pose.y_mm);
-        const bool liveVer = pid_verify_node_line_bits(liveKind, get_robot_heading_rad(), liveBits);
-        comms_set_line_state((uint8_t)((liveBits & LINE_STATE_BITS_MASK) |
-                                       (cOk ? LINE_STATE_CONTRAST_OK : 0U) |
-                                       (liveVer ? LINE_STATE_VERIFIED : 0U)));
-        comms_send_moving_best_effort(s_moveId, s_wpIndex, drive_gyro_ok() ? 0 : 5);
+        if (s_relativeStatus != ROBOT_STATUS_IDLE) {
+            // One byte stores two degrees per unit, covering a full revolution.
+            const uint8_t angleUnits = (uint8_t)clampf(s_relativeProgress * 90.0f / (float)M_PI, 0.0f, 180.0f);
+            comms_send_moving_best_effort(s_relativeId >> 8, s_relativeId & 0xff,
+                                         drive_gyro_ok() ? 0 : 5, angleUnits, s_relativeStatus);
+        } else {
+            // Bitmask 5 mat TCRT5000L + contrast_ok + line_verified (bits 0..6)
+            bool cOk = false;
+            const uint8_t liveBits = pid_line_read_bits(&cOk);
+            const BoardNodeKind liveKind = pid_classify_board_node(g_pose.x_mm, g_pose.y_mm);
+            const bool liveVer = pid_verify_node_line_bits(liveKind, get_robot_heading_rad(), liveBits);
+            const uint8_t liveState = (uint8_t)((liveBits & LINE_STATE_BITS_MASK) |
+                                                (cOk ? LINE_STATE_CONTRAST_OK : 0U) |
+                                                (liveVer ? LINE_STATE_VERIFIED : 0U));
+            comms_set_line_state(liveState);
+            comms_send_moving_best_effort(s_moveId, s_wpIndex, drive_gyro_ok() ? 0 : 5, liveState);
+        }
     }
 
     if (nowLoop - s_lastHeartbeat > HEARTBEAT_MS) {
         s_lastHeartbeat = nowLoop;
-        if (s_nav == NAV_IDLE) {
+        if (s_nav == NAV_IDLE && !s_serverDriving && s_relativeStatus == ROBOT_STATUS_IDLE) {
             bool idleOk = false;
             refresh_current_line_state(pid_classify_board_node(g_pose.x_mm, g_pose.y_mm),
                                        get_robot_heading_rad(), &idleOk);

@@ -18,8 +18,8 @@ BOARD_NODE_SPACING_MM = 450.0   # Tâm A1 đến B1 = 450 mm (bàn cờ 90x90 cm
 BOARD_SPAN_MM = 900.0           # Tâm A1 đến C1 = A1 đến A3 = 900 mm
 LINE_WIDTH_MM = 30.0            # Độ rộng đường line = 3 cm (30 mm)
 ROBOT_TAG_HEIGHT_MM = 60.0      # Độ cao từ mặt đất đến mã QR trên nóc xe = 6 cm (60 mm)
-A1_FROM_TAG90_MM: PointMm = (230.0, -50.0)
-BAY1_FROM_TAG90_MM: PointMm = (90.0, -58.0)
+A1_FROM_TAG90_MM: PointMm = (230.0, -60.0)
+BAY1_FROM_TAG90_MM: PointMm = (90.0, -60.0)
 BAY_OFFSET_X_MM = 140.0         # Khoảng cách từ cột A/C ra tâm ô đặt xe ban đầu (230 - 90 = 140 mm)
 
 PHYSICAL_BOARD_NODES_MM: Dict[int, PointMm] = {
@@ -35,7 +35,8 @@ PHYSICAL_BOARD_NODES_MM: Dict[int, PointMm] = {
 }
 
 PHYSICAL_BAYS_MM: Dict[int, PointMm] = {
-    1: (-140.0, 0.0),
+    1: (BAY1_FROM_TAG90_MM[0] - A1_FROM_TAG90_MM[0],
+        A1_FROM_TAG90_MM[1] - BAY1_FROM_TAG90_MM[1]),
     2: (-140.0, 450.0),
     3: (-140.0, 900.0),
     4: (1040.0, 0.0),
