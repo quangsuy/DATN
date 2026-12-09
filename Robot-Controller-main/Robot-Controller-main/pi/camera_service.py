@@ -327,6 +327,8 @@ class CameraService:
         self._thread: Optional[threading.Thread] = None
         self._capture_thread: Optional[threading.Thread] = None
         self._latest_frame = None
+        self._trace_enabled = os.environ.get("MORRIS_CAMERA_TRACE") == "1"
+        self._trace_detection = (0, [])
         self._capture_seq = 0
         self._detection_seq = 0
         self._processing_latency_ms = 0
@@ -625,13 +627,15 @@ class CameraService:
             poses[marker_id] = pose
         return poses
 
-    def _detect_markers_multi_pass(self, gray: np.ndarray, full_scan: bool = True) -> Tuple[list, Optional[np.ndarray]]:
+    def _detect_markers_multi_pass(self, gray: np.ndarray, full_scan: bool = True) -> Tuple[list, Optional[np.ndarray], int]:
         """Quét ArUco 2 lớp (ảnh xám gốc + ảnh tăng tương phản cục bộ CLAHE chống lóa đèn)."""
         corners, ids, _ = self._detector.detectMarkers(gray)
         seen_set = set(int(i) for i in ids.flatten()) if ids is not None else set()
         # Scan extras periodically and immediately when a tracked robot disappears.
         expected_robots = set(self.robots)
+        passes = 1
         if len(seen_set) < 10 and (full_scan or not expected_robots.issubset(seen_set)):
+            passes += 1
             enhanced = self._clahe.apply(gray)
             c2, ids2, _ = self._detector.detectMarkers(enhanced)
             if ids2 is not None:
@@ -646,7 +650,7 @@ class CameraService:
                 if ids_list:
                     corners = corners_list
                     ids = np.array([[i] for i in ids_list], dtype=np.int32)
-        return corners, ids
+        return corners, ids, passes
 
     def _update_tracked_state(self, raw_poses: Dict[int, Dict[str, object]], raw_corners: Dict[int, Dict[str, float]], captured_at: float) -> None:
         """Bộ lọc giữ dấu Anti-Flicker (TTL 1.5s) và làm mượt EMA cho 6 xe & 4 góc."""
@@ -728,7 +732,7 @@ class CameraService:
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
         self._detection_seq += 1
         full_scan = self._matrix is None or self._calibrating or self._detection_seq % 4 == 0
-        corners, ids = self._detect_markers_multi_pass(gray, full_scan=full_scan)
+        corners, ids, passes = self._detect_markers_multi_pass(gray, full_scan=full_scan)
 
         raw_seen = set(int(i) for i in ids.flatten()) if ids is not None else set()
         raw_corners: Dict[int, Dict[str, float]] = {}
@@ -791,14 +795,18 @@ class CameraService:
         else:
             self._alignment_active = False
 
+        warped_ids = set()
         raw_poses = self._robot_poses(corners, ids, already_warped=False)
         # Nếu đã có ma trận cắt phẳng H, quét bổ sung lần 2 trực tiếp trên ảnh đã cắt phẳng
         # để bắt dính các xe ở xa bị nghiêng phối cảnh mà Pass 1 bỏ sót.
         if (self._matrix is not None and len(raw_poses) < 6
                 and (full_scan or not set(self.robots).issubset(raw_poses))):
+            passes += 1
             warped_gray = cv2.warpPerspective(gray, self._matrix, (BOARD_SIZE, BOARD_SIZE))
             w_corners, w_ids, _ = self._detector.detectMarkers(warped_gray)
             if w_ids is not None:
+                if self._trace_enabled:
+                    warped_ids = {int(mid) for mid in w_ids.flatten()}
                 warped_poses = self._robot_poses(w_corners, w_ids, already_warped=True)
                 for rid, wpose in warped_poses.items():
                     if rid not in raw_poses:
@@ -807,6 +815,8 @@ class CameraService:
 
         self._processing_latency_ms = round((time.monotonic() - captured_at) * 1000)
         self._update_tracked_state(raw_poses, raw_corners, captured_at)
+        if self._trace_enabled:
+            self._trace_detection = passes, sorted(raw_seen | warped_ids)
         combined_seen = sorted(raw_seen | set(self.robots.keys()) | set(self.corners_info.keys()))
         self.markers_seen = combined_seen
         return corners, ids
@@ -1032,6 +1042,7 @@ class CameraService:
         return raw.tobytes(), warped
 
     def _capture_frames(self) -> None:
+        previous_read = None
         try:
             while not self._stop.is_set():
                 if not self.online:
@@ -1047,8 +1058,14 @@ class CameraService:
                         self._cap = None
                     self._stop.wait(1)
                     continue
+                capture_gap_ms = None
+                if self._trace_enabled:
+                    read_at = time.perf_counter()
+                    if previous_read is not None:
+                        capture_gap_ms = (read_at - previous_read) * 1000
+                    previous_read = read_at
                 with self._lock:
-                    self._latest_frame = (frame, time.monotonic())
+                    self._latest_frame = (frame, time.monotonic(), capture_gap_ms)
                     self._capture_seq += 1
                     self._lock.notify_all()
                 if self._source is not None:
@@ -1068,23 +1085,44 @@ class CameraService:
                 )
                 if self._stop.is_set() or processed_seq == self._capture_seq:
                     continue
-                frame, captured_at = self._latest_frame
+                frame, captured_at, capture_gap_ms = self._latest_frame
                 processed_seq = self._capture_seq
             count += 1
             fps_count += 1
+            detect_ms = encode_ms = None
             if count % self.detect_every == 0:
+                if self._trace_enabled:
+                    detect_start = time.perf_counter()
                 corners, ids = self._detect(frame, captured_at)
+                if self._trace_enabled:
+                    detect_ms = (time.perf_counter() - detect_start) * 1000
             now = time.monotonic()
             if now - fps_mark >= 2.0:
                 self.measured_fps = fps_count / (now - fps_mark)
                 fps_mark, fps_count = now, 0
             if now - last_publish >= self.stream_interval:
                 last_publish = now
+                if self._trace_enabled:
+                    encode_start = time.perf_counter()
                 raw, warped = self._render(frame, corners, ids)
+                if self._trace_enabled:
+                    encode_ms = (time.perf_counter() - encode_start) * 1000
                 with self._lock:
                     self._frame_jpeg, self._warped_jpeg = raw, warped
                     self._frame_seq += 1
                     self._lock.notify_all()
+            if detect_ms is not None:
+                passes, raw_ids = self._trace_detection
+                log.info(
+                    "[CAM_TRACE] capture_seq=%d | dt_capture_ms=%s | dt_detect_ms=%.1f (pass=%d)"
+                    " | dt_encode_ms=%s | raw_ids=%s",
+                    processed_seq,
+                    "n/a" if capture_gap_ms is None else f"{capture_gap_ms:.1f}",
+                    detect_ms,
+                    passes,
+                    "n/a" if encode_ms is None else f"{encode_ms:.1f}",
+                    raw_ids,
+                )
 
     # ---- API -------------------------------------------------------
     def start(self) -> None:
