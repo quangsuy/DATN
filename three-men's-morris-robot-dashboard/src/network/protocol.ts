@@ -19,6 +19,18 @@ export type WSClientAction =
   | { type: 'set_simulation_mode'; enabled: boolean }
   | { type: 'hardware_check'; serial_device?: string };
 
+type RobotSnapshot = {
+  robot_id: number;
+  team: 1 | 2;
+  status: RobotStatusType;
+  position: string;
+  current_node: number | null;
+  bay_id?: number;
+  x_mm?: number | null;
+  y_mm?: number | null;
+  yaw_rad?: number | null;
+};
+
 export type WSServerEvent =
   | { type: 'hello_ack'; mode?: GameMode; player_team?: 1 | 2; first_player?: 1 | 2 }
   | { type: 'reset_game' }
@@ -36,17 +48,7 @@ export type WSServerEvent =
       camera_board?: (number | null)[];
       robot_poses?: Record<string, CameraRobotPose>;
       present_robot_ids?: number[];
-      robots?: Record<string, {
-        robot_id: number;
-        team: 1 | 2;
-        status: RobotStatusType;
-        position: string;
-        current_node: number | null;
-        bay_id?: number;
-        x_mm?: number | null;
-        y_mm?: number | null;
-        yaw_rad?: number | null;
-      }>;
+      robots?: RobotSnapshot[];
     }
   | {
       type: 'board_synced_from_camera';
@@ -65,17 +67,7 @@ export type WSServerEvent =
       camera_board?: (number | null)[];
       robot_poses?: Record<string, CameraRobotPose>;
       present_robot_ids?: number[];
-      robots?: Record<string, {
-        robot_id: number;
-        team: 1 | 2;
-        status: RobotStatusType;
-        position: string;
-        current_node: number | null;
-        bay_id?: number;
-        x_mm?: number | null;
-        y_mm?: number | null;
-        yaw_rad?: number | null;
-      }>;
+      robots?: RobotSnapshot[];
     }
   | {
       type: 'camera_roi_state';

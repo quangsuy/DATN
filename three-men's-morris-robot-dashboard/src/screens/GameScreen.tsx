@@ -126,7 +126,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
           const snapRobots = event.robots;
           if (snapRobots) {
             return prev.map((r) => {
-              const sr = snapRobots[String(r.id)];
+              const sr = snapRobots.find((robot) => robot.robot_id === r.id);
               if (!sr) return r;
               const bayMatch = /^BAY-([1-6])$/.exec(sr.position || '');
               return {
@@ -160,7 +160,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
         setValidDestinations([]);
         setRobots((prev) =>
           prev.map((r) => {
-            const sr = event.robots?.[String(r.id)];
+            const sr = event.robots?.find((robot) => robot.robot_id === r.id);
             const synced = event.synced_robots.find((s) => s.robot_id === r.id);
             if (sr) {
               const bayMatch = /^BAY-([1-6])$/.exec(sr.position || '');
