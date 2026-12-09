@@ -56,7 +56,7 @@ Từ sơ đồ nguyên lý, bản mạch in PCB hai lớp (Hình~\ref{fig:pcb_la
 \hfill
 \begin{minipage}{0.48\textwidth}
   \centering
-  \includegraphics[width=0.95\textwidth]{khung.png}
+  \includegraphics[width=0.95\textwidth]{khung_xe.png}
   \par\vspace{3pt}{\footnotesize b) Khung gá cơ khí và bố trí cụm truyền động}
 \end{minipage}
 \caption{Thiết kế mạch in PCB hai lớp và kết cấu khung cơ khí của xe tự hành}
@@ -230,7 +230,7 @@ Giao thức truyền thông được thiết kế chuyên biệt hóa theo đặ
   \node[box] (cmd) {\textbf{Khung lệnh chiều xuống -- \texttt{RobotCmdPacket} (18 byte cố định):}\\
   \texttt{cmd\_type (1B)} $\mid$ \texttt{robot\_id (1B)} $\mid$ \texttt{move\_id (1B)} $\mid$ \texttt{wp\_index (1B)} $\mid$ \texttt{wp\_count (1B)} $\mid$ \texttt{x\_mm (int16, 2B)} $\mid$ \texttt{y\_mm (int16, 2B)} $\mid$ \texttt{heading\_mrad (int16, 2B)} $\mid$ \texttt{speed (1B)} $\mid$ \texttt{reserved (6B)}};
   \node[box, below=0.38cm of cmd, draw=teal!75!black, fill=teal!5] (st) {\textbf{Khung phản hồi chiều lên -- \texttt{RobotStatusPacket} (28 byte cố định):}\\
-  \texttt{robot\_id (1B)} $\mid$ \texttt{status (1B)} $\mid$ \texttt{move\_id (1B)} $\mid$ \texttt{wp\_index (1B)} $\mid$ \texttt{battery\_pct (1B)} $\mid$ \texttt{rssi\_dbm (int8, 1B)} $\mid$ \texttt{error\_code (1B)} $\mid$ \texttt{reserved (1B)} $\mid$ \texttt{x\_mm (float, 4B)} $\mid$ \texttt{y\_mm (float, 4B)} $\mid$ \texttt{yaw\_rad (float, 4B)} $\mid$ \texttt{tick\_A (int32, 4B)} $\mid$ \texttt{tick\_B (int32, 4B)}};
+  \texttt{robot\_id (1B)} $\mid$ \texttt{status (1B)} $\mid$ \texttt{move\_id (1B)} $\mid$ \texttt{wp\_index (1B)} $\mid$ \texttt{battery\_pct (1B)} $\mid$ \texttt{rssi\_dbm (int8, 1B)} $\mid$ \texttt{error\_code (1B)} $\mid$ \texttt{line\_state (1B)} $\mid$ \texttt{x\_mm (float, 4B)} $\mid$ \texttt{y\_mm (float, 4B)} $\mid$ \texttt{yaw\_rad (float, 4B)} $\mid$ \texttt{tick\_A (int32, 4B)} $\mid$ \texttt{tick\_B (int32, 4B)}};
 \end{tikzpicture}
 \caption{Cấu trúc trường byte của giao thức nhị phân ESP-NOW hai chiều giữa Coordinator và 6 Robot}
 \label{fig:espnow_frames}
@@ -254,6 +254,8 @@ Giao thức truyền thông được thiết kế chuyên biệt hóa theo đặ
 \caption{Giao diện giám sát và điều khiển hệ thống đa robot qua trình duyệt Web}
 \label{fig:web_ui_combined}
 \end{figure}
+
+Trên đường ESP-NOW, lệnh chiếm 18 byte và phản hồi trạng thái chiếm 28 byte. Mỗi firmware dùng \texttt{static\_assert} để kiểm tra kích thước cấu trúc khi biên dịch. Khi nhận, Coordinator đối chiếu độ dài, ID xe và địa chỉ MAC nguồn. Trường \texttt{version} của JSON-Lines chỉ áp dụng cho đường Pi--Coordinator. Gói nhị phân giữa Coordinator và xe hiện chưa có trường phiên bản hay thủ tục thương lượng tương thích. Hai bản firmware vẫn có thể diễn giải khác nhau một trường dù kích thước gói bằng nhau. Vì vậy, thay đổi bố cục hoặc ý nghĩa trường đòi hỏi cập nhật đồng bộ hai đầu.
 
 \subsection{Tích hợp phần mềm trung tâm trên Raspberry Pi 3}
 Tầng xử lý trung tâm trên Raspberry Pi 3 được tổ chức thành 4 dịch vụ không chặn giao tiếp qua không gian trạng thái chia sẻ an toàn luồng (\texttt{MorrisBackend}):

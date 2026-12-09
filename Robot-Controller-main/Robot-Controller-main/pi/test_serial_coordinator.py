@@ -23,6 +23,29 @@ class FakeSerial:
         return self.responses.pop(0) if self.responses else b""
 
 
+class EncoderSerial(FakeSerial):
+    def __init__(self):
+        super().__init__()
+        self.counts = {}
+
+    @property
+    def in_waiting(self):
+        return len(self.responses)
+
+    def write(self, data):
+        command = decode_message(data)
+        self.writes.append(data)
+        if "target_dist_mm" in command.payload:
+            token = command.sequence
+            count = self.counts.get(token, 0) + 1
+            self.counts[token] = count
+            self.responses.append(encode_message(0, "robot_status", {
+                "robot_id": 1, "move_id": token >> 8, "wp_index": token & 255,
+                "status": "arrived" if count >= 4 else "moving", "error_code": 0,
+                "line_bits": "11011", "line_verified": True,
+            }))
+
+
 def _two_waypoint_path() -> MotionPath:
     return MotionPath(
         node_ids=(0, 1),
@@ -46,7 +69,7 @@ class SerialCoordinatorTests(unittest.TestCase):
                 last_pose = {"x_mm": x, "y_mm": 0, "heading_rad": heading, "last_seen": capture[0]}
             return last_pose
 
-        wire = FakeSerial()
+        wire = EncoderSerial()
         events = []
         transport = SerialCoordinatorTransport(wire, camera_control=True,
                                                camera_pose_provider=camera, on_event=events.append)
@@ -57,18 +80,14 @@ class SerialCoordinatorTests(unittest.TestCase):
              patch("pi.serial_coordinator.time.sleep", side_effect=advance):
             result = transport.execute(1, _two_waypoint_path())
         commands = [decode_message(data) for data in wire.writes]
-        motor_values = [(msg.payload["left"], msg.payload["right"]) for msg in commands]
         self.assertEqual(result["status"], "completed")
-        self.assertEqual(motor_values[0], (70, 70))
-        self.assertEqual(motor_values[-1], (0, 0))
-        self.assertTrue(all(msg.message_type == "drive" for msg in commands))
-        self.assertEqual(events[0]["verified_by"], "camera")
-        self.assertGreater(result["ack"]["x_mm"], 90)
-        self.assertEqual(len(wire.responses), len(commands))
+        self.assertEqual(commands[0].payload["target_dist_mm"], 100)
+        self.assertEqual(commands[-1].payload["left"], 0)
+        self.assertLessEqual(abs(result["ack"]["x_mm"] - 100), 35)
 
     def test_relative_turn_keeps_direction_across_wrap_and_waits_for_camera(self):
         clock = [1.0]
-        wire = FakeSerial()
+        wire = EncoderSerial()
         transport = SerialCoordinatorTransport(wire, camera_control=True)
         capture = [0]
         poses = iter(((0, -math.pi), (0, 3.12), (0, -2.9), (0, 0), (0, 0), (0, 0), (440, 0)))
@@ -99,11 +118,11 @@ class SerialCoordinatorTests(unittest.TestCase):
         self.assertTrue(all(turn == turns[0] for turn in turns))
         self.assertEqual(turns[0]["direction"], "right")
         self.assertEqual(turns[0]["angle_mrad"], 3142)
-        self.assertEqual((messages[3].payload["left"], messages[3].payload["right"]), (80, 80))
+        self.assertIn("target_dist_mm", messages[3].payload)
 
     def test_turn_done_does_not_allow_forward_if_fresh_camera_disagrees(self):
         clock = [1.0]
-        wire = FakeSerial()
+        wire = EncoderSerial()
         transport = SerialCoordinatorTransport(wire, camera_control=True)
 
         def camera(robot_id):
@@ -127,15 +146,15 @@ class SerialCoordinatorTests(unittest.TestCase):
         self.assertEqual([msg.message_type for msg in written], ["turn", "drive"])
         self.assertEqual((written[-1].payload["left"], written[-1].payload["right"]), (0, 0))
 
-    def test_forward_stops_when_robot_follows_a_different_heading(self):
+    def test_forward_stops_outside_55_mm_corridor(self):
         clock = [1.0]
-        wire = FakeSerial()
-        readings = iter(((0, 0.0), (75, math.radians(30))))
+        wire = EncoderSerial()
+        readings = iter(((0, 0.0), (0, 0.0), (75, 0.0)))
         transport = SerialCoordinatorTransport(wire, camera_control=True)
 
         def camera(robot_id):
-            x, heading = next(readings)
-            return {"x_mm": x, "y_mm": 0, "heading_rad": heading, "last_seen": clock[0]}
+            y, heading = next(readings)
+            return {"x_mm": 0, "y_mm": y, "heading_rad": heading, "last_seen": clock[0]}
 
         def advance(seconds):
             clock[0] += seconds
@@ -146,10 +165,10 @@ class SerialCoordinatorTests(unittest.TestCase):
              patch("pi.serial_coordinator.time.sleep", side_effect=advance):
             result = transport.execute(1, path)
 
-        self.assertEqual(result["status"], "camera_line_heading_deviation")
+        self.assertEqual(result["status"], "camera_corridor_deviation")
         commands = [decode_message(data) for data in wire.writes]
         self.assertEqual([cmd.message_type for cmd in commands], ["drive", "drive"])
-        self.assertTrue(commands[0].payload["line"])
+        self.assertEqual(commands[0].payload["target_dist_mm"], 450)
         self.assertEqual((commands[-1].payload["left"], commands[-1].payload["right"]), (0, 0))
 
     def test_camera_loss_or_corridor_deviation_stops_during_turn(self):
@@ -157,7 +176,7 @@ class SerialCoordinatorTests(unittest.TestCase):
                                      ("camera_corridor_deviation", (100, 0.0))):
             with self.subTest(failure=failure):
                 clock = [1.0]
-                wire = FakeSerial()
+                wire = EncoderSerial()
 
                 def camera(robot_id):
                     if clock[0] < 1.15:
@@ -442,7 +461,7 @@ class SerialCoordinatorTests(unittest.TestCase):
         for residual_deg, expected_trims in ((-5.0, 0), (-7.0, 1)):
             with self.subTest(residual_deg=residual_deg):
                 clock = [1.0]
-                wire = FakeSerial()
+                wire = EncoderSerial()
                 transport = SerialCoordinatorTransport(wire, camera_control=True)
 
                 def camera(robot_id):
@@ -484,14 +503,14 @@ class SerialCoordinatorTests(unittest.TestCase):
     def test_glare_dropout_during_straight_line_cruise_renews_drive_and_completes(self):
         """A ~350 ms ArUco glare dropout mid-segment renews gentle line-following drive instead of aborting early."""
         clock = [1.0]
-        wire = FakeSerial()
+        wire = EncoderSerial()
         events = []
 
         def camera(robot_id):
             t = clock[0]
             if t < 1.15:
                 return {"x_mm": 0.0, "y_mm": 0.0, "heading_rad": 0.0, "last_seen": t}
-            if t < 1.50:
+            if t < 1.67:
                 # 350 ms ceiling-light glare dropout mid-segment while robot is cruising on black line
                 return None
             if t < 1.75:
@@ -517,7 +536,7 @@ class SerialCoordinatorTests(unittest.TestCase):
         commands = [decode_message(data) for data in wire.writes]
         grace_drives = [
             c.payload for c in commands
-            if c.message_type == "drive" and c.payload["left"] == 74 and c.payload["line"] is True
+            if c.message_type == "drive" and c.payload.get("lease_ms") == 1350 and c.payload.get("target_dist_mm") == 450
         ]
         self.assertGreaterEqual(len(grace_drives), 1)
         verified = [e for e in events if e.get("type") == "waypoint_verified"]

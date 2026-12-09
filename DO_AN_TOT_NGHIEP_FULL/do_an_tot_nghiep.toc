@@ -54,7 +54,7 @@
 \contentsline {subsection}{\numberline {2.7.1}Thiết kế bộ điều khiển chuyển động PID 200 Hz, khóa trôi tĩnh và phanh hãm chủ động}{33}{subsection.2.7.1}%
 \contentsline {subsection}{\numberline {2.7.2}Kiến trúc phần mềm nhúng đa luồng trên Robot và ESP32 Coordinator}{34}{subsection.2.7.2}%
 \contentsline {subsection}{\numberline {2.7.3}Thiết kế giao thức truyền thông hai tầng và Giao diện giám sát Web}{36}{subsection.2.7.3}%
-\contentsline {subsection}{\numberline {2.7.4}Tích hợp phần mềm trung tâm trên Raspberry Pi 3}{37}{subsection.2.7.4}%
+\contentsline {subsection}{\numberline {2.7.4}Tích hợp phần mềm trung tâm trên Raspberry Pi 3}{38}{subsection.2.7.4}%
 \contentsline {section}{\numberline {2.8}Tích hợp hệ thống}{38}{section.2.8}%
 \contentsline {subsection}{\numberline {2.8.1}Quy trình tích hợp phần cứng -- phần mềm theo từng tầng}{38}{subsection.2.8.1}%
 \contentsline {subsection}{\numberline {2.8.2}Chu trình vận hành khép kín và cơ chế xác minh -- hiệu chỉnh liên phân hệ}{38}{subsection.2.8.2}%
@@ -80,5 +80,5 @@
 \contentsline {subsection}{\numberline {3.7.2}Phân tích ưu điểm, nguyên nhân sai số và khả năng mở rộng}{51}{subsection.3.7.2}%
 \contentsline {section}{\numberline {3.8}Kết luận chương 3}{52}{section.3.8}%
 \contentsline {chapter}{KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN}{53}{chapter*.47}%
-\contentsline {chapter}{DANH MỤC TÀI LIỆU THAM KHẢO}{55}{chapter*.48}%
-\contentsline {chapter}{PHỤ LỤC}{57}{appendix*.49}%
+\contentsline {chapter}{DANH MỤC TÀI LIỆU THAM KHẢO}{56}{chapter*.48}%
+\contentsline {chapter}{PHỤ LỤC}{58}{appendix*.49}%

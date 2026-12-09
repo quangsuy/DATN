@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.28 (MiKTeX 25.12) (preloaded format=pdflatex 2026.7.5)  9 DEC 2026 15:54
+This is pdfTeX, Version 3.141592653-2.6-1.40.28 (MiKTeX 25.12) (preloaded format=pdflatex 2026.7.5)  9 DEC 2026 23:39
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -1295,65 +1295,70 @@ Package hyperref Info: Link coloring OFF on input line 107.
 \openout4 = `do_an_tot_nghiep.out'.
 
  (sections/00_frontmatter.tex
-<ptit_logo.png, id=338, 474.77374pt x 589.20125pt>
+<khung.png, id=338, 1051.93pt x 1434.35875pt>
+File: khung.png Graphic file (type png)
+<use khung.png>
+Package pdftex.def Info: khung.png  used on input line 8.
+(pdftex.def)             Requested size: 526.3971pt x 782.46513pt.
+<ptit_logo.png, id=339, 474.77374pt x 589.20125pt>
 File: ptit_logo.png Graphic file (type png)
 <use ptit_logo.png>
-Package pdftex.def Info: ptit_logo.png  used on input line 19.
-(pdftex.def)             Requested size: 72.55461pt x 90.0396pt.
+Package pdftex.def Info: ptit_logo.png  used on input line 16.
+(pdftex.def)             Requested size: 159.33821pt x 197.73651pt.
 LaTeX Font Info:    Trying to load font information for OT1+ztmcm on input line
- 33.
+ 26.
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/psnfss\ot1ztmcm.fd
 File: ot1ztmcm.fd 2000/01/03 Fontinst v1.801 font definitions for OT1/ztmcm.
 )
 LaTeX Font Info:    Trying to load font information for OML+ztmcm on input line
- 33.
+ 26.
 
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/psnfss\omlztmcm.fd
 File: omlztmcm.fd 2000/01/03 Fontinst v1.801 font definitions for OML/ztmcm.
 )
 LaTeX Font Info:    Trying to load font information for OMS+ztmcm on input line
- 33.
+ 26.
 
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/psnfss\omsztmcm.fd
 File: omsztmcm.fd 2000/01/03 Fontinst v1.801 font definitions for OMS/ztmcm.
 )
 LaTeX Font Info:    Trying to load font information for OMX+ztmcm on input line
- 33.
+ 26.
 
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/psnfss\omxztmcm.fd
 File: omxztmcm.fd 2000/01/03 Fontinst v1.801 font definitions for OMX/ztmcm.
 )
-LaTeX Font Info:    Trying to load font information for OT1+ptm on input line 3
-3.
+LaTeX Font Info:    Trying to load font information for OT1+ptm on input line 2
+6.
 
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/psnfss\ot1ptm.fd
 File: ot1ptm.fd 2001/06/04 font definitions for OT1/ptm.
 )
 LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <12> not available
-(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 33.
+(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 26.
 LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <9> not available
-(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 33.
+(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 26.
 LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <7> not available
-(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 33.
+(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 26.
 
 [1
 
 {C:/Users/Quang/AppData/Local/MiKTeX/fonts/map/pdftex/pdftex.map}{C:/Users/Quan
-g/AppData/Local/Programs/MiKTeX/fonts/enc/dvips/vntex/t5.enc} <./ptit_logo.png 
-(PNG copy)>]
+g/AppData/Local/Programs/MiKTeX/fonts/enc/dvips/vntex/t5.enc} <./khung.png> <./
+ptit_logo.png (PNG copy)>]
 File: ptit_logo.png Graphic file (type png)
 <use ptit_logo.png>
-Package pdftex.def Info: ptit_logo.png  used on input line 70.
+Package pdftex.def Info: ptit_logo.png  used on input line 57.
 (pdftex.def)             Requested size: 69.70915pt x 86.50635pt.
 
 pdfTeX warning (ext4): destination with the same identifier (name{page.1}) has 
 been already used, duplicate ignored
 <to be read again> 
                    \relax 
-l.98 \end{titlepage}
+l.85 \end{titlepage}
                      [1]
-LaTeX Font Info:    Trying to load font information for TS1+ptm on input line 1
-11.
+LaTeX Font Info:    Trying to load font information for TS1+ptm on input line 9
+8.
 
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/psnfss\ts1ptm.fd
 File: ts1ptm.fd 2001/06/04 font definitions for TS1/ptm.
@@ -1364,13 +1369,13 @@ File: ts1ptm.fd 2001/06/04 font definitions for TS1/ptm.
 {C:/Users/Quang/AppData/Local/Programs/MiKTeX/fonts/enc/dvips/base/8r.enc}]
 [2]
 LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <10> not available
-(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 148.
+(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 135.
 LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <7.4> not available
-(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 148.
+(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 135.
 LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <6> not available
-(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 148.
+(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 135.
 
-Overfull \hbox (1.8416pt too wide) in paragraph at lines 175--184
+Overfull \hbox (1.8416pt too wide) in paragraph at lines 162--171
  [][] 
  []
 
@@ -1424,8 +1429,8 @@ pdfTeX warning (ext4): destination with the same identifier (name{page.1}) has
 been already used, duplicate ignored
 <to be read again> 
                    \relax 
-l.20   \item X
-              √¢y d·ª±ng h·ªá th·ªëng nh·∫≠n th·ª©c th·ªã gi√°c m√°y t√≠nh t...
+l.20   \item M
+              √¥ h√¨nh h√≥a to√°n h·ªçc b√†i to√°n ra quy·∫øt ƒë·ªãnh tr√™n ...
 [1
 
 
@@ -1438,7 +1443,7 @@ CH∆Ø∆†NG 2.
 [13
 
 ]
-<hinh2_1.png, id=751, 2312.64pt x 1734.48pt>
+<hinh2_1.png, id=752, 2312.64pt x 1734.48pt>
 File: hinh2_1.png Graphic file (type png)
 <use hinh2_1.png>
 Package pdftex.def Info: hinh2_1.png  used on input line 50.
@@ -1479,7 +1484,7 @@ T5/ptm/b/n/12 ):
  []
 
 [19]
-<hinh2_2.png, id=794, 1734.48pt x 2312.64pt>
+<hinh2_2.png, id=795, 1734.48pt x 2312.64pt>
 File: hinh2_2.png Graphic file (type png)
 <use hinh2_2.png>
 Package pdftex.def Info: hinh2_2.png  used on input line 159.
@@ -1492,7 +1497,7 @@ LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <8> not available
 LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <5> not available
 (Font)              Font shape `OT1/ptm/b/n' tried instead on input line 185.
  [22] [23]
-<hinh2_4.png, id=822, 1734.48pt x 2312.64pt>
+<hinh2_4.png, id=823, 1734.48pt x 2312.64pt>
 File: hinh2_4.png Graphic file (type png)
 <use hinh2_4.png>
 Package pdftex.def Info: hinh2_4.png  used on input line 253.
@@ -1512,37 +1517,37 @@ Overfull \hbox (4.8282pt too wide) in paragraph at lines 328--329
  []
 
 ) (sections/03_chuong2_part2.tex [27]
-<hinh2_6.png, id=851, 1349.04pt x 758.835pt>
+<hinh2_6.png, id=852, 1349.04pt x 758.835pt>
 File: hinh2_6.png Graphic file (type png)
 <use hinh2_6.png>
 Package pdftex.def Info: hinh2_6.png  used on input line 11.
 (pdftex.def)             Requested size: 418.82375pt x 235.58379pt.
  [28 <./hinh2_6.png>]
-<Power.png, id=863, 882.29625pt x 158.84344pt>
+<Power.png, id=864, 882.29625pt x 158.84344pt>
 File: Power.png Graphic file (type png)
 <use Power.png>
 Package pdftex.def Info: Power.png  used on input line 28.
 (pdftex.def)             Requested size: 382.40338pt x 68.84425pt.
  [29]
-<MCU.png, id=872, 880.79062pt x 318.43968pt>
+<MCU.png, id=873, 880.79062pt x 318.43968pt>
 File: MCU.png Graphic file (type png)
 <use MCU.png>
 Package pdftex.def Info: MCU.png  used on input line 35.
 (pdftex.def)             Requested size: 400.61703pt x 144.83682pt.
-<led.png, id=873, 881.54344pt x 158.09062pt>
+<led.png, id=874, 881.54344pt x 158.09062pt>
 File: led.png Graphic file (type png)
 <use led.png>
 Package pdftex.def Info: led.png  used on input line 42.
 (pdftex.def)             Requested size: 355.08984pt x 63.67897pt.
-<PCB.png, id=876, 444.91219pt x 380.17032pt>
+<PCB.png, id=877, 444.91219pt x 380.17032pt>
 File: PCB.png Graphic file (type png)
 <use PCB.png>
 Package pdftex.def Info: PCB.png  used on input line 53.
 (pdftex.def)             Requested size: 207.58878pt x 177.38066pt.
-<khung.png, id=877, 371.24411pt x 270.58232pt>
-File: khung.png Graphic file (type png)
-<use khung.png>
-Package pdftex.def Info: khung.png  used on input line 59.
+<khung_xe.png, id=878, 371.24411pt x 270.58232pt>
+File: khung_xe.png Graphic file (type png)
+<use khung_xe.png>
+Package pdftex.def Info: khung_xe.png  used on input line 59.
 (pdftex.def)             Requested size: 207.58878pt x 151.30211pt.
  [30 <./Power.png> <./MCU.png> <./led.png>]
 Overfull \hbox (44.72572pt too wide) in paragraph at lines 92--93
@@ -1551,28 +1556,28 @@ trong bÎ nhÓ ch˜Ïng trºnh dÚng chung (\T5/cmtt/m/n/12 common/robot_macs.h\T5/pt
 m/m/n/12 ),
  []
 
-<mat_tren_cua_xe.png, id=886, 183.25607pt x 215.51947pt>
+<mat_tren_cua_xe.png, id=887, 183.25607pt x 215.51947pt>
 File: mat_tren_cua_xe.png Graphic file (type png)
 <use mat_tren_cua_xe.png>
 Package pdftex.def Info: mat_tren_cua_xe.png  used on input line 98.
 (pdftex.def)             Requested size: 213.96529pt x 251.64044pt.
-<mat_duoi_cua_xe.png, id=887, 227.99464pt x 200.89339pt>
+<mat_duoi_cua_xe.png, id=888, 227.99464pt x 200.89339pt>
 File: mat_duoi_cua_xe.png Graphic file (type png)
 <use mat_duoi_cua_xe.png>
 Package pdftex.def Info: mat_duoi_cua_xe.png  used on input line 104.
 (pdftex.def)             Requested size: 213.96529pt x 188.53938pt.
-<mat_nghieng_cua_xe.png, id=888, 371.24411pt x 270.58232pt>
+<mat_nghieng_cua_xe.png, id=889, 371.24411pt x 270.58232pt>
 File: mat_nghieng_cua_xe.png Graphic file (type png)
 <use mat_nghieng_cua_xe.png>
 Package pdftex.def Info: mat_nghieng_cua_xe.png  used on input line 110.
 (pdftex.def)             Requested size: 213.96529pt x 155.95108pt.
-<anh_sau_xe.png, id=889, 226.27393pt x 187.98804pt>
+<anh_sau_xe.png, id=890, 226.27393pt x 187.98804pt>
 File: anh_sau_xe.png Graphic file (type png)
 <use anh_sau_xe.png>
 Package pdftex.def Info: anh_sau_xe.png  used on input line 116.
 (pdftex.def)             Requested size: 213.96529pt x 177.76723pt.
-[31 <./PCB.png> <./khung.png>] [32 <./mat_tren_cua_xe.png> <./mat_duoi_cua_xe.p
-ng> <./mat_nghieng_cua_xe.png> <./anh_sau_xe.png>]
+[31 <./PCB.png> <./khung_xe.png>] [32 <./mat_tren_cua_xe.png> <./mat_duoi_cua_x
+e.png> <./mat_nghieng_cua_xe.png> <./anh_sau_xe.png>]
 Overfull \hbox (38.32452pt too wide) detected at line 139
 [][][]\OML/ztmcm/m/it/12 ^^R[] \OT1/ztmcm/m/n/12 = [][][]\OML/ztmcm/m/it/12 ^^R
 [] \OT1/ztmcm/m/n/12 + \OML/ztmcm/m/it/12 ^^Y \OT1/ztmcm/m/n/12 + \OML/ztmcm/m/
@@ -1590,7 +1595,7 @@ i∏p qua 3 h†ng ^^_Òi v† 1 nh‚m cÌ s¸ kiªn \T5/cmtt/m/n/12 xRobotAckEvent
  []
 
 [34]
-<hinh2_13.png, id=923, 2312.64pt x 1734.48pt>
+<hinh2_13.png, id=924, 2312.64pt x 1734.48pt>
 File: hinh2_13.png Graphic file (type png)
 <use hinh2_13.png>
 Package pdftex.def Info: hinh2_13.png  used on input line 196.
@@ -1606,36 +1611,36 @@ Overfull \hbox (12.40587pt too wide) in paragraph at lines 213--213
  []
 
 [35 <./hinh2_13.png>] [36]
-<web.png, id=934, 2567.5925pt x 1354.05875pt>
+<web.png, id=935, 2567.5925pt x 1354.05875pt>
 File: web.png Graphic file (type png)
 <use web.png>
 Package pdftex.def Info: web.png  used on input line 245.
 (pdftex.def)             Requested size: 220.79367pt x 116.42612pt.
-<giao_dien_trong_tran_co_camera.png, id=935, 2569.6pt x 1445.4pt>
+<giao_dien_trong_tran_co_camera.png, id=936, 2569.6pt x 1445.4pt>
 File: giao_dien_trong_tran_co_camera.png Graphic file (type png)
 <use giao_dien_trong_tran_co_camera.png>
 Package pdftex.def Info: giao_dien_trong_tran_co_camera.png  used on input line
  251.
 (pdftex.def)             Requested size: 220.79367pt x 124.1917pt.
  [37 <./web.png (PNG copy)> <./giao_dien_trong_tran_co_camera.png>]
-Underfull \hbox (badness 1831) in paragraph at lines 263--264
+Underfull \hbox (badness 1831) in paragraph at lines 265--266
 []\T5/ptm/b/n/12 Trºnh ^^_i∑u phËi nËi ti∏p v† m°y chı Web-Socket (\T5/cmtt/m/n
 /12 serial_coordinator.py\T5/ptm/b/n/12 ,
  []
 
-<hinh2_16.png, id=941, 1027.84pt x 578.16pt>
+<hinh2_16.png, id=942, 1027.84pt x 578.16pt>
 File: hinh2_16.png Graphic file (type png)
 <use hinh2_16.png>
-Package pdftex.def Info: hinh2_16.png  used on input line 276.
+Package pdftex.def Info: hinh2_16.png  used on input line 278.
 (pdftex.def)             Requested size: 418.82375pt x 235.5915pt.
 [38]) (sections/04_chuong3.tex [39 <./hinh2_16.png>] [40]
 CH∆Ø∆†NG 3.
-<banco.png, id=956, 2545.51pt x 1363.0925pt>
+<banco.png, id=957, 2545.51pt x 1363.0925pt>
 File: banco.png Graphic file (type png)
 <use banco.png>
 Package pdftex.def Info: banco.png  used on input line 15.
 (pdftex.def)             Requested size: 220.79367pt x 118.22202pt.
-<vitrixe.png, id=957, 2543.5025pt x 1142.2675pt>
+<vitrixe.png, id=958, 2543.5025pt x 1142.2675pt>
 File: vitrixe.png Graphic file (type png)
 <use vitrixe.png>
 Package pdftex.def Info: vitrixe.png  used on input line 21.
@@ -1687,22 +1692,22 @@ Overfull \hbox (2.17427pt too wide) in paragraph at lines 365--366
 [48] [49] [50] [51]) (sections/05_ket_luan_phu_luc.tex [52] [53
 
 
-] [54] [55
+] [54] [55]
+[56
 
 
-]
-[56] [57
+] [57] [58
 
 
 ]
 LaTeX Font Info:    Font shape `T5/cmtt/bx/n' in size <10> not available
-(Font)              Font shape `T5/cmtt/m/n' tried instead on input line 145.
+(Font)              Font shape `T5/cmtt/m/n' tried instead on input line 147.
 
-Overfull \hbox (6.61792pt too wide) in paragraph at lines 153--153
+Overfull \hbox (6.61792pt too wide) in paragraph at lines 155--155
 []|\T5/cmtt/m/n/10 emergency_stop|  
  []
 
-[58] [59]) [60] (do_an_tot_nghiep.aux)
+[59] [60]) [61] (do_an_tot_nghiep.aux)
  ***********
 LaTeX2e <2025-11-01>
 L3 programming layer <2025-12-24>
@@ -1711,11 +1716,11 @@ Package rerunfilecheck Info: File `do_an_tot_nghiep.out' has not changed.
 (rerunfilecheck)             Checksum: F2CFE868014415B0DD6B7FB51538A0C0;30550.
  ) 
 Here is how much of TeX's memory you used:
- 28063 strings out of 467871
- 531294 string characters out of 5418377
- 945975 words of memory out of 5000000
- 56108 multiletter control sequences out of 15000+600000
- 779045 words of font info for 219 fonts, out of 8000000 for 9000
+ 28073 strings out of 467871
+ 531501 string characters out of 5418377
+ 945973 words of memory out of 5000000
+ 56117 multiletter control sequences out of 15000+600000
+ 779030 words of font info for 219 fonts, out of 8000000 for 9000
  1141 hyphenation exceptions out of 8191
  84i,15n,113p,1476b,860s stack positions out of 10000i,1000n,20000p,200000b,200000s
 <C:/Users/Quang/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/
@@ -1738,9 +1743,9 @@ ers/Quang/AppData/Local/Programs/MiKTeX/fonts/type1/vntex/urwvn/utmri8v.pfb><C:
 /Users/Quang/AppData/Local/Programs/MiKTeX/fonts/type1/vntex/vnr/vntt10.pfb><C:
 /Users/Quang/AppData/Local/Programs/MiKTeX/fonts/type1/vntex/vnr/vntt12.pfb><C:
 /Users/Quang/AppData/Local/Programs/MiKTeX/fonts/type1/vntex/vnr/vntt8.pfb>
-Output written on do_an_tot_nghiep.pdf (77 pages, 8926853 bytes).
+Output written on do_an_tot_nghiep.pdf (78 pages, 8987625 bytes).
 PDF statistics:
- 1219 PDF objects out of 1440 (max. 8388607)
- 280 named destinations out of 1000 (max. 500000)
- 777 words of extra memory for PDF output out of 10000 (max. 10000000)
+ 1224 PDF objects out of 1440 (max. 8388607)
+ 281 named destinations out of 1000 (max. 500000)
+ 782 words of extra memory for PDF output out of 10000 (max. 10000000)
 

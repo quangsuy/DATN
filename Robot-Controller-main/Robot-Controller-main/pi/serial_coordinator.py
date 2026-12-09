@@ -153,6 +153,9 @@ class SerialCoordinatorTransport:
             rid = int(payload.get("robot_id", 0))
             if 1 <= rid <= 6:
                 self.robot_states[rid] = payload
+                token = (int(payload.get("move_id", -1)) << 8) | int(payload.get("wp_index", -1))
+                if getattr(self, "active_segment", None) == (rid, token) and payload.get("status") in ("moving", "arrived", "error"):
+                    self.segment_feedback = (payload["status"], payload.get("error_code", 0), monotonic())
                 if payload.get("turn_state") in ("turning", "done", "failed"):
                     self.turn_reports[rid] = payload
                 status_str = str(payload.get("status", "idle"))
@@ -436,6 +439,43 @@ class SerialCoordinatorTransport:
             "robot_id": robot_id, "left": left, "right": right, "line": line, "lease_ms": lease_ms,
         }))
 
+    def _run_encoder_segment(self, robot_id, distance, ax, ay, bx, by):
+        token = self._next_sequence()
+        packet = encode_message(token, "drive", {"robot_id": robot_id,
+                                "target_dist_mm": max(1, round(distance)), "lease_ms": 1350})
+        start = last_feedback = monotonic()
+        next_send = start
+        self.last_fault = None
+        self.segment_feedback = None
+        self.active_segment = (robot_id, token)
+        try:
+            while monotonic() - start < 35:
+                now = monotonic()
+                if self.motion_cancel.is_set():
+                    return "emergency_stop"
+                self._read_drive_telemetry()
+                if self.last_fault:
+                    return "robot_fault"
+                if self.segment_feedback:
+                    status, error, last_feedback = self.segment_feedback
+                    if error or status == "error":
+                        return "robot_fault"
+                    if status == "arrived":
+                        return "arrived"
+                if now - last_feedback >= 1.2:
+                    return "drive_telemetry_timeout"
+                pose = self.camera_pose_provider(robot_id)
+                if pose and 0 <= now - pose.get("last_seen", 0) <= 0.35:
+                    if point_to_segment_distance_mm(pose["x_mm"], pose["y_mm"], ax, ay, bx, by) > 55:
+                        return "camera_corridor_deviation"
+                if now >= next_send:
+                    self._write_packet(packet)
+                    next_send = now + 0.22
+                time.sleep(0.015)
+            return "camera_waypoint_timeout"
+        finally:
+            self.active_segment = None
+
     def _read_drive_telemetry(self) -> None:
         # A partial UART line can wait for the serial timeout. Bound that
         # wait to one read per camera iteration so motor leases stay timely.
@@ -458,6 +498,7 @@ class SerialCoordinatorTransport:
             ax, ay, bx, by = origin[0], origin[1], target[0], target[1]
             segment_heading = math.atan2(by - ay, bx - ax)
             along_x, along_y = math.cos(segment_heading), math.sin(segment_heading)
+            corrected = False
             approaching = False
             driving = False
             deadline = monotonic() + 35.0
@@ -484,27 +525,9 @@ class SerialCoordinatorTransport:
                     stamp = pose.get("last_seen", 0) if pose else 0
                     if not pose or not last_frame < stamp <= now or now - stamp > 0.35:
                         gap_s = now - last_seen_at
-                        in_straight_line_cruise = (
-                            driving and not approaching and turn is None and stopped_at is None
-                        )
-                        loss_limit_s = 0.50 + (self.camera_drive_grace_s if in_straight_line_cruise else 0.0)
-                        if gap_s >= loss_limit_s:
-                            return {
-                                "status": "camera_tracking_lost",
-                                "wp_index": index,
-                                "camera_gap_ms": round(1000 * gap_s),
-                                "camera_pose": "missing" if not pose else
-                                               "repeated" if stamp <= last_frame else "invalid_timestamp",
-                            }
-                        if (
-                            in_straight_line_cruise
-                            and gap_s >= 0.22
-                            and (gap_s - 0.22) <= self.camera_drive_grace_s
-                            and last_remaining > 35.0
-                            and (now - last_grace_drive_at) >= 0.12
-                        ):
-                            self._drive(robot_id, self.glare_crawl_pwm, self.glare_crawl_pwm, line=True, lease_ms=180)
-                            last_grace_drive_at = now
+                        limit = 0.6 if stopped_at is not None else 0.5
+                        if now - (stopped_at if stopped_at is not None else last_seen_at) >= limit:
+                            return {"status": "camera_tracking_lost", "wp_index": index}
                         time.sleep(0.015)
                         continue
                     last_frame = stamp
@@ -513,12 +536,22 @@ class SerialCoordinatorTransport:
                     x, y = pose["x_mm"], pose["y_mm"]
                     if heading is None or not all(math.isfinite(v) for v in (heading, x, y)):
                         return {"status": "camera_pose_invalid"}
-                    if point_to_segment_distance_mm(x, y, ax, ay, bx, by) > 90:
+                    if stopped_at is None and point_to_segment_distance_mm(x, y, ax, ay, bx, by) > 90:
                         return {"status": "camera_corridor_deviation"}
                     distance = math.hypot(bx - x, by - y)
                     if stopped_at is not None:
                         # Verify from an image captured after the previous motor lease has expired.
-                        if stamp < stopped_at + 0.38:
+                        if now - stopped_at > 0.6:
+                            return {"status": "camera_tracking_lost"}
+                        if stamp <= stopped_at:
+                            continue
+                        if 35 < distance <= 90 and not corrected:
+                            corrected = True
+                            driving = approaching = False
+                            stopped_at = None
+                            ax, ay = x, y
+                            segment_heading = math.atan2(by-y, bx-x)
+                            along_x, along_y = math.cos(segment_heading), math.sin(segment_heading)
                             continue
                         if distance > 35:
                             return {"status": "camera_stopped_outside_target"}
@@ -608,13 +641,6 @@ class SerialCoordinatorTransport:
                             time.sleep(0.015)
                             continue
 
-                    segment_error_deg = math.degrees(math.remainder(heading - segment_heading, math.tau))
-                    if driving and abs(segment_error_deg) > 20.0:
-                        # A large heading change after starting forward can mean
-                        # the local follower picked the wrong branch at a junction.
-                        return {"status": "camera_line_heading_deviation",
-                                "heading_error_deg": round(segment_error_deg, 1), "wp_index": index}
-
                     if not driving and heading_gap > math.radians(14):
                         driving = False
                         turn = {"robot_id": robot_id, "turn_id": secrets.randbelow(65536),
@@ -628,19 +654,10 @@ class SerialCoordinatorTransport:
                         self._write_packet(encode_message(self._next_sequence(), "turn", turn))
                     else:
                         driving = True
-                        if distance < best_distance - 8:
-                            progress_at = now
-                            best_distance = distance
-                        if now - progress_at > 2.5:
-                            return {"status": "camera_forward_stalled"}
-                        # Limit cruise speed to reduce motion blur while
-                        # ArUco supplies the control feedback.
-                        pwm = self.approach_pwm if approaching else self.cruise_pwm
-                        # Steering ownership is exclusive: TCRT mid-segment,
-                        # bounded camera steering during the final approach.
-                        steer = round(max(-9, min(9, 35 * math.sin(clockwise)))) if approaching else 0
-                        self._drive(robot_id, pwm + steer, pwm - steer,
-                                    line=not approaching, lease_ms=150 if approaching else 350)
+                        outcome = self._run_encoder_segment(robot_id, distance, ax, ay, bx, by)
+                        if outcome != "arrived":
+                            return {"status": outcome, "wp_index": index}
+                        stopped_at = monotonic()
                     time.sleep(0.015)
                 else:
                     return {"status": "camera_waypoint_timeout"}

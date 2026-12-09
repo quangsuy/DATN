@@ -695,7 +695,7 @@ class CameraService:
     def _detect_markers_multi_pass(self, gray: np.ndarray, full_scan: bool = True) -> Tuple[list, Optional[np.ndarray]]:
         """Quét ArUco 2 lớp (ảnh xám gốc + ảnh tăng tương phản cục bộ CLAHE chống lóa đèn)."""
         corners, ids, _ = self._detector.detectMarkers(gray)
-        if not self.multi_pass:
+        if not self.multi_pass or self.watch_robot_id is not None:
             # Luồng điều khiển thời gian thực: đúng 1 lượt dò trên ảnh xám gốc.
             return corners, ids
         seen_set = set(int(i) for i in ids.flatten()) if ids is not None else set()
@@ -866,7 +866,7 @@ class CameraService:
         raw_poses = self._robot_poses(corners, ids, already_warped=False)
         # Nếu đã có ma trận cắt phẳng H, quét bổ sung lần 2 trực tiếp trên ảnh đã cắt phẳng
         # để bắt dính các xe ở xa bị nghiêng phối cảnh mà Pass 1 bỏ sót.
-        if (self.multi_pass and self._matrix is not None and len(raw_poses) < 6
+        if (self.watch_robot_id is None and self.multi_pass and self._matrix is not None and len(raw_poses) < 6
                 and (full_scan or not set(self.robots).issubset(raw_poses))):
             warped_gray = cv2.warpPerspective(gray, self._matrix, (WARP_WIDTH, WARP_HEIGHT))
             w_corners, w_ids, _ = self._detector.detectMarkers(warped_gray)

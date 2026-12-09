@@ -91,6 +91,19 @@ bool uart_pi_parse(const char *buf, uint16_t len, PiCommand *out_cmd) {
         const int left = payload["left"] | 256;
         const int right = payload["right"] | 256;
         const int lease = payload["lease_ms"] | 0;
+        if (payload.containsKey("target_dist_mm")) {
+            int distance = payload["target_dist_mm"] | 0;
+            if (id < 1 || id > MAX_ROBOTS || distance < 1 || distance > 2000 ||
+                lease < 1200 || lease > 1500) return false;
+            out_cmd->type = CMD_DRIVE;
+            out_cmd->waypoint = {};
+            out_cmd->waypoint.seq = seq;
+            out_cmd->waypoint.robot_id = id;
+            out_cmd->waypoint.wp_count = 2;
+            out_cmd->waypoint.x_mm = distance;
+            out_cmd->waypoint.heading_mrad = lease;
+            return true;
+        }
         if (id < 1 || id > MAX_ROBOTS || left < -100 || left > 100 ||
             right < -100 || right > 100 || lease < 50 || lease > 350) return false;
         out_cmd->type = CMD_DRIVE;

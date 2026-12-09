@@ -51,6 +51,10 @@ static bool     s_positionSynced = false;
 static bool     s_identityValid = false;
 static bool     s_commsReady = false;
 static bool     s_piControlActive = false, s_estopActive = false;
+static int s_segmentId = -1;
+static uint16_t s_targetDistance = 0;
+static uint32_t s_segmentStart = 0;
+static uint8_t s_segmentResult = ROBOT_STATUS_IDLE, s_segmentError = 0;
 static bool s_serverDriving = false;
 static uint32_t s_driveReceivedAt = 0;
 static uint16_t s_driveLeaseMs = 0;
@@ -360,6 +364,35 @@ static float server_drive_traveled_mm(void) {
 
 static void run_server_drive() {
     if (!s_serverDriving) return;
+    if (s_targetDistance) {
+        float traveled = server_drive_traveled_mm();
+        float remaining = s_targetDistance - traveled;
+        float left = 0, right = 0;
+        uint8_t error = 0;
+        if (millis() - s_driveReceivedAt >= s_driveLeaseMs || !nav_wheels_moving() || !drive_gyro_ok()) error = 5;
+        else if (remaining > 0) {
+            float steer;
+            if (traveled < 55) {
+                steer = clampf(KP_STEER * wrap_angle_rad(s_srvStartHeading - get_robot_heading_rad()), -STEER_LIMIT_PWM, STEER_LIMIT_PWM);
+            } else {
+                if (!pid_server_line_step(left, right)) error = 2;
+                steer = (left - right) * 0.5f;
+            }
+            if (!error) {
+                float ramp = clampf((millis() - s_segmentStart) / 300.f, 0, 1);
+                float approach = clampf(remaining / 120.f, 0, 1);
+                float base = 66 + 20 * fminf(ramp, approach);
+                nav_drive_set(base + steer, base - steer);
+                return;
+            }
+        }
+        nav_drive_stop();
+        s_serverDriving = false;
+        s_segmentError = error;
+        s_segmentResult = error ? ROBOT_STATUS_ERROR : ROBOT_STATUS_ARRIVED;
+        comms_send_status(s_segmentResult, s_segmentId >> 8, s_segmentId & 255, error);
+        return;
+    }
     if (millis() - s_driveReceivedAt >= s_driveLeaseMs) {
         nav_drive_stop();
         s_serverDriving = false;
@@ -548,6 +581,33 @@ static void handle_frame(const RxFrame *f) {
         case ROBOT_CMD_DRIVE: {
             RobotCmdPacket p;
             memcpy(&p, f->raw, sizeof(p));
+            if (p.wp_count == 2) {
+                if (p.heading_mrad < 1200 || p.heading_mrad > 1500 || p.x_mm < 1 || p.x_mm > 2000) break;
+                int id = (p.move_id << 8) | p.wp_index;
+                if (id == s_segmentId) {
+                    if (s_serverDriving) s_driveReceivedAt = millis();
+                    else if (s_segmentResult != ROBOT_STATUS_IDLE)
+                        comms_send_status(s_segmentResult, p.move_id, p.wp_index, s_segmentError);
+                    break;
+                }
+                if (s_serverDriving || s_relativeStatus == ROBOT_STATUS_TURNING || s_nav != NAV_IDLE) break;
+                pid_cancel_learning();
+                pid_stop_line_run();
+                reset_relative_turn_measurement();
+                pid_reset_server_line();
+                server_drive_mark_start();
+                s_segmentId = id;
+                s_targetDistance = p.x_mm;
+                s_segmentResult = ROBOT_STATUS_IDLE;
+                s_moveId = p.move_id;
+                s_wpIndex = p.wp_index;
+                s_segmentStart = s_driveReceivedAt = millis();
+                s_driveLeaseMs = p.heading_mrad;
+                s_piControlActive = true;
+                s_serverDriving = true;
+                break;
+            }
+            s_targetDistance = 0;
             if (p.heading_mrad < 50 || p.heading_mrad > 350 ||
                 abs(p.x_mm) > 100 || abs(p.y_mm) > 100) break;
             const bool lineRequested = p.wp_count && p.x_mm > 0 && p.y_mm > 0;
