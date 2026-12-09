@@ -8,43 +8,7 @@
 
 \begin{figure}[H]
 \centering
-\begin{tikzpicture}[
-  font=\scriptsize,
-  blk/.style={rectangle, draw=blue!75!black, fill=blue!5, rounded corners=2.5pt, line width=0.75pt, align=center, inner sep=4.5pt, minimum height=0.92cm},
-  pwr/.style={rectangle, draw=red!75!black, fill=red!6, rounded corners=2.5pt, line width=0.75pt, align=center, inner sep=4pt, minimum height=0.85cm},
-  arr/.style={->, >=Stealth, line width=0.8pt, black!80}
-]
-  % Power chain on top
-  \node[pwr, text width=2.4cm] (bat) {\textbf{Pin Li-ion 2S}\\($7{,}4\text{--}8{,}4\text{ V}$)};
-  \node[pwr, right=0.55cm of bat, text width=2.9cm] (buck) {\textbf{Hạ áp xung Buck}\\MP1584EN ($5{,}0\text{ V} / 3\text{ A}$)};
-  \node[pwr, right=0.55cm of buck, text width=2.9cm] (ldo) {\textbf{Ổn áp tuyến tính LDO}\\AMS1117 ($3{,}3\text{ V}$ sạch)};
-
-  % Central MCU
-  \node[blk, fill=teal!8, draw=teal!80!black, text width=4.1cm, minimum height=1.8cm, below=0.8cm of buck] (mcu) {\textbf{Vi điều khiển trung tâm}\\\textbf{ESP32-WROOM-32D}\\(2 nhân Xtensa LX6 $240\text{ MHz}$,\\ESP-NOW $2{,}4\text{ GHz}$, ADC1, LEDC)};
-
-  % Sensors on left
-  \node[blk, left=0.85cm of mcu, yshift=0.55cm, text width=3.2cm] (imu) {\textbf{Cảm biến quán tính}\\MPU6050 (I2C $400\text{ kHz}$)};
-  \node[blk, left=0.85cm of mcu, yshift=-0.65cm, text width=3.2cm] (line) {\textbf{Mảng 5 mắt dò vạch}\\TCRT5000L (5 kênh ADC1)};
-
-  % Actuators on right
-  \node[blk, right=0.85cm of mcu, yshift=0.55cm, text width=3.3cm] (drv) {\textbf{Cầu H MOSFET đôi}\\DRV8833 (PWM $2\text{ kHz}$)};
-  \node[blk, below=0.35cm of drv, text width=3.3cm] (mot) {\textbf{2 Động cơ N20 + Encoder}\\(Ngắt ngoài kênh A/B)};
-  \node[blk, below=0.35cm of mcu, text width=3.6cm] (led) {\textbf{5 LED RGB WS2812B}\\(Hiển thị phe \& trạng thái)};
-
-  % Power arrows
-  \draw[arr, red!75!black] (bat) -- (buck);
-  \draw[arr, red!75!black] (buck) -- (ldo);
-  \draw[arr, red!75!black, dashed] (buck.south) -- ++(0,-0.32) -| node[pos=0.25, above, font=\tiny] {$5\text{ V}$ động lực} (drv.north);
-  \draw[arr, red!75!black, dashed] (ldo.south) |- node[pos=0.75, above, font=\tiny] {$3{,}3\text{ V}$ logic} ($(mcu.north east)+(0,-0.22)$);
-
-  % Signal arrows
-  \draw[<->, >=Stealth, line width=0.8pt] (imu.east) -- node[above, font=\tiny] {GPIO 21/22} ($(mcu.west)+(0,0.45)$);
-  \draw[arr] (line.east) -- node[above, font=\tiny] {GPIO 32..39} ($(mcu.west)+(0,-0.55)$);
-  \draw[arr] ($(mcu.east)+(0,0.45)$) -- node[above, font=\tiny] {4 PWM + EEP} (drv.west);
-  \draw[arr] (drv) -- (mot);
-  \draw[arr] (mot.west) -- node[below, font=\tiny] {GPIO 16..19} ($(mcu.east)+(0,-0.55)$);
-  \draw[arr] (mcu.south) -- node[right, font=\tiny] {GPIO 23} (led.north);
-\end{tikzpicture}
+	\fbox{\includegraphics[width=0.92\textwidth]{hinh2_6.png}}
 \caption{Sơ đồ khối kiến trúc phần cứng và phân tách miền nguồn trên mỗi robot tự hành}
 \label{fig:robot_hw_block}
 \end{figure}
@@ -229,37 +193,7 @@ Trên \textbf{ESP32 Coordinator}, phần mềm được thiết kế chuyên bi�
 
 \begin{figure}[H]
 \centering
-\begin{tikzpicture}[
-  scale=0.86, transform shape,
-  node distance=0.42cm and 0.55cm,
-  tsk/.style={rectangle, draw=blue!75!black, fill=blue!6, rounded corners=3pt, text width=3.95cm, align=center, inner sep=4.5pt, font=\scriptsize},
-  sync/.style={rectangle, draw=orange!80!black, fill=orange!10, rounded corners=2pt, text width=3.15cm, align=center, inner sep=3.8pt, font=\scriptsize\bfseries},
-  arr/.style={->, >=Stealth, line width=0.85pt, black!80}
-]
-  \node[tsk, draw=teal!75!black, fill=teal!6] (urx) {\textbf{\texttt{task\_uart\_rx}} (Core 0, Prio 4)\\Đọc dòng JSON-Lines từ UART0\\Phân tích thành \texttt{PiCommand}};
-  \node[tsk, draw=teal!75!black, fill=teal!6, below=0.48cm of urx] (utx) {\textbf{\texttt{task\_uart\_tx}} (Core 0, Prio 5)\\Ghi tuần tự \texttt{PiResponse} ra UART0\\(Mức ưu tiên cao nhất)};
-  \node[tsk, draw=teal!75!black, fill=teal!6, below=0.48cm of utx] (hb) {\textbf{\texttt{task\_heartbeat}} (Core 0, Prio 1)\\Chu kỳ $5000\text{ ms}$: Ping xe im lặng,\\báo \texttt{system\_info} \& sĩ số trực tuyến};
-  \node[tsk, draw=purple!75!black, fill=purple!6, below=0.48cm of hb] (cb) {\textbf{Callback \texttt{on\_espnow\_recv}} (Core 0)\\Thu gói $28\text{B}$ từ 6 địa chỉ MAC xe};
-
-  \node[sync, right=0.62cm of urx] (qcmd) {\texttt{xCmdQueue}\\($8 \times \texttt{PiCommand}$)};
-  \node[sync, right=0.62cm of utx] (qtx) {\texttt{xTxQueue}\\($32 \times \texttt{PiResponse}$)};
-  \node[sync, right=0.62cm of cb] (qrx) {\texttt{xRobotRxQueue}\\($32 \times 28\text{B Status}$)};
-  \node[sync, right=0.62cm of hb, draw=red!70!black, fill=red!8] (ev) {\texttt{xRobotAckEvent}\\(\texttt{EventGroup}: 6 bit ACK\\+ 6 bit ERR cho R1..R6)};
-
-  \node[tsk, right=0.8cm of qcmd, text width=4.2cm] (cmdh) {\textbf{\texttt{task\_cmd\_handler}} (Core 1, Prio 3)\\Phát khung ESP-NOW $18\text{B}$ \& chờ bit\\trên \texttt{EventGroup} (Timeout $15\text{ s}$ /\\Điểm danh đồng loạt $400\text{ ms}$)};
-  \node[tsk, right=0.8cm of qrx, text width=4.2cm, yshift=0.88cm] (rstat) {\textbf{\texttt{task\_robot\_status}} (Core 1, Prio 2)\\Cập nhật \texttt{robot\_registry}, bật bit\\ACK/ERR \& đẩy Pose thời gian thực};
-
-  \draw[arr] (urx.east) -- (qcmd.west);
-  \draw[arr] (qcmd.east) -- (cmdh.west);
-  \draw[arr] (qtx.west) -- (utx.east);
-  \draw[arr] (hb.east) -- ++(0.3,0) |- ($(qtx.south west)+(0,0.1)$);
-  \draw[arr] (cb.east) -- (qrx.west);
-  \draw[arr] (qrx.east) -- (rstat.west |- qrx);
-  \draw[arr] (rstat.west |- ev) -- (ev.east);
-  \draw[arr] (ev.east) ++(0,0.2) -- ++(0.32,0) |- (cmdh.south);
-  \draw[arr] (cmdh.south) ++(-0.55,0) |- (qtx.east);
-  \draw[arr] (rstat.north) |- ($(qtx.south east)+(0,0.1)$);
-\end{tikzpicture}
+	\fbox{\includegraphics[width=0.92\textwidth]{hinh2_13.png}}
 \caption{Kiến trúc đa nhiệm 5 tác vụ FreeRTOS trên 2 nhân của bộ điều phối ESP32 Coordinator}
 \label{fig:coord_rtos}
 \end{figure}
@@ -339,35 +273,7 @@ Hình~\ref{fig:closed_loop_sequence} mô tả tuần tự tương tác thời gi
 
 \begin{figure}[H]
 \centering
-\begin{tikzpicture}[
-  font=\scriptsize,
-  lifeline/.style={rectangle, draw=blue!80!black, fill=blue!8, rounded corners=2pt, font=\scriptsize\bfseries, minimum width=2.2cm, minimum height=0.65cm, align=center},
-  msg/.style={->, >=Stealth, line width=0.75pt, blue!75!black},
-  ret/.style={->, >=Stealth, line width=0.75pt, teal!75!black, dashed}
-]
-  \node[lifeline] (l_cam) at (0,0) {Camera 3D\\($1400\text{ mm}$)};
-  \node[lifeline] (l_pi)  at (3.6,0) {Raspberry Pi\\(Minimax + Planner)};
-  \node[lifeline] (l_co)  at (7.5,0) {Coordinator\\(FreeRTOS)};
-  \node[lifeline] (l_rb)  at (11.3,0) {Robot $R_k$\\(PID $200\text{ Hz}$)};
-
-  \foreach \n in {l_cam, l_pi, l_co, l_rb} {
-    \draw[gray!70, line width=0.7pt] (\n.south) -- ++(0,-6.45);
-  }
-
-  \draw[ret] (0,-0.75) -- node[above] {1. Pose 3D khởi đầu $(x_0, y_0, \theta_{\text{cam}})$ \& Thế cờ $B$} (3.6,-0.75);
-  \node[draw=blue!60!black, fill=white, rounded corners=2pt, inner sep=2.5pt] at (3.6,-1.45) {2. Minimax chọn $a^* \to$ BFS/LIFO sinh chuỗi waypoint};
-  \draw[msg] (3.6,-2.15) -- node[above] {3. JSON \texttt{waypoint} (\texttt{wp=0}: đồng bộ gốc; \texttt{wp=1..m}: đích)} (7.5,-2.15);
-  \draw[msg] (7.5,-2.65) -- node[above] {4. ESP-NOW \texttt{RobotCmdPacket} ($18\text{B}$)} (11.3,-2.65);
-
-  \node[draw=orange!80!black, fill=orange!6, rounded corners=2pt, inner sep=2.5pt] at (11.3,-3.35) {5. Nạp $\theta_{\text{cam}}$, thực thi \texttt{TURN} $\to$ \texttt{DRIVE} ($200\text{ Hz}$)};
-  \draw[ret] (11.3,-4.05) -- node[above] {6. Telemetry \texttt{MOVING} ($28\text{B}$ mỗi $150\text{ ms}$)} (7.5,-4.05);
-  \draw[ret] (7.5,-4.35) -- node[above] {Giám sát lệch hành lang ($90 / 150\text{ mm}$) \& Watchdog $1{,}2\text{ s}$} (3.6,-4.35);
-
-  \draw[ret] (11.3,-5.0) -- node[above] {7. Báo \texttt{ARRIVED} + Odometry cuối} (7.5,-5.0);
-  \draw[ret] (7.5,-5.3) -- node[above] {JSON \texttt{ack (completed)}} (3.6,-5.3);
-  \draw[ret] (0,-5.85) -- node[above] {8. Chờ ổn định $150\text{ ms}$, đọc Pose 3D tươi đối chiếu ($\le 40\text{ mm}$)} (3.6,-5.85);
-  \draw[msg, red!75!black] (3.6,-6.3) -- node[above, font=\tiny] {9. (Nếu sai số $> 40\text{ mm}$) Phát tối đa 1 micro-waypoint vi chỉnh tâm nút} (7.5,-6.3);
-\end{tikzpicture}
+	\fbox{\includegraphics[width=0.92\textwidth]{hinh2_16.png}}
 \caption{Biểu đồ trình tự tích hợp khép kín một chu kỳ nước đi và cơ chế giám sát -- xác minh hai tầng}
 \label{fig:closed_loop_sequence}
 \end{figure}

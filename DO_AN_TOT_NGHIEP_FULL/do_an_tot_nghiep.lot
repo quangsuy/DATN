@@ -5,15 +5,15 @@
 \addvspace {10\p@ }
 \contentsline {table}{\numberline {2.1}{\ignorespaces Bảng phân tích các chỉ tiêu kỹ thuật định lượng và ràng buộc thiết kế của hệ thống}}{14}{table.caption.14}%
 \contentsline {table}{\numberline {2.2}{\ignorespaces Bảng phân định vai trò, đầu vào và đầu ra giữa các thành phần thuật toán -- công nghệ trong hệ thống}}{16}{table.caption.16}%
-\contentsline {table}{\numberline {2.3}{\ignorespaces Bảng tổng hợp phân bổ chân GPIO trên PCB xe và định danh địa chỉ MAC thực tế của toàn hệ thống}}{30}{table.caption.26}%
-\contentsline {table}{\numberline {2.4}{\ignorespaces Cấu hình phân bổ nhân, mức ưu tiên, ngăn xếp và vai trò của 5 tác vụ FreeRTOS trên Coordinator}}{34}{table.caption.30}%
+\contentsline {table}{\numberline {2.3}{\ignorespaces Bảng tổng hợp phân bổ chân GPIO trên PCB xe và định danh địa chỉ MAC thực tế của toàn hệ thống}}{31}{table.caption.26}%
+\contentsline {table}{\numberline {2.4}{\ignorespaces Cấu hình phân bổ nhân, mức ưu tiên, ngăn xếp và vai trò của 5 tác vụ FreeRTOS trên Coordinator}}{36}{table.caption.30}%
 \addvspace {10\p@ }
-\contentsline {table}{\numberline {3.1}{\ignorespaces Hệ thống các chỉ số định lượng và phương pháp đo kiểm cho từng phân hệ}}{40}{table.caption.35}%
-\contentsline {table}{\numberline {3.2}{\ignorespaces Kết quả thực nghiệm tách biệt từng kỹ thuật tối ưu của Minimax tại cùng độ sâu cố định $d = 6$ ($N = 50$ thế cờ)}}{41}{table.caption.36}%
-\contentsline {table}{\numberline {3.3}{\ignorespaces Ảnh hưởng của độ sâu tìm kiếm $d$ đến chi phí tính toán và tỷ lệ chọn đúng nước đi tối ưu lý thuyết}}{42}{table.caption.37}%
-\contentsline {table}{\numberline {3.4}{\ignorespaces Kết quả thực nghiệm 4 kịch bản quy hoạch đường đi và điều phối nhường đường đa robot ($N = 15$ lượt/kịch bản)}}{44}{table.caption.39}%
-\contentsline {table}{\numberline {3.5}{\ignorespaces Số liệu đo thực tế tọa độ và góc hướng Robot \#1 tại 7 nút bàn cờ trước khi tái hiệu chuẩn chiếu phẳng 3D}}{45}{table.caption.40}%
-\contentsline {table}{\numberline {3.6}{\ignorespaces Đối chứng độ chính xác định vị trước và sau hiệu chuẩn chiếu phẳng 3D (\texttt {measured\_planar}, $H_{\text {cam}} = 1400\text { mm}$)}}{46}{table.caption.41}%
-\contentsline {table}{\numberline {3.7}{\ignorespaces Đối chứng độ chính xác dừng đích và góc quay giữa điều khiển vòng hở và điều khiển lai khép kín ($N = 30$ lượt/chặng)}}{47}{table.caption.43}%
-\contentsline {table}{\numberline {3.8}{\ignorespaces Phân rã thời gian thực thi khép kín một chu kỳ lượt đi của hệ thống tích hợp thực tế}}{48}{table.caption.45}%
-\contentsline {table}{\numberline {3.9}{\ignorespaces Bảng đối chiếu tổng hợp giữa chỉ tiêu thiết kế ban đầu và kết quả thực nghiệm đạt được}}{49}{table.caption.46}%
+\contentsline {table}{\numberline {3.1}{\ignorespaces Hệ thống các chỉ số định lượng và phương pháp đo kiểm cho từng phân hệ}}{42}{table.caption.35}%
+\contentsline {table}{\numberline {3.2}{\ignorespaces Kết quả thực nghiệm tách biệt từng kỹ thuật tối ưu của Minimax tại cùng độ sâu cố định $d = 6$ ($N = 50$ thế cờ)}}{43}{table.caption.36}%
+\contentsline {table}{\numberline {3.3}{\ignorespaces Ảnh hưởng của độ sâu tìm kiếm $d$ đến chi phí tính toán và tỷ lệ chọn đúng nước đi tối ưu lý thuyết}}{44}{table.caption.37}%
+\contentsline {table}{\numberline {3.4}{\ignorespaces Kết quả thực nghiệm 4 kịch bản quy hoạch đường đi và điều phối nhường đường đa robot ($N = 15$ lượt/kịch bản)}}{46}{table.caption.39}%
+\contentsline {table}{\numberline {3.5}{\ignorespaces Số liệu đo thực tế tọa độ và góc hướng Robot \#1 tại 7 nút bàn cờ trước khi tái hiệu chuẩn chiếu phẳng 3D}}{47}{table.caption.40}%
+\contentsline {table}{\numberline {3.6}{\ignorespaces Đối chứng độ chính xác định vị trước và sau hiệu chuẩn chiếu phẳng 3D (\texttt {measured\_planar}, $H_{\text {cam}} = 1400\text { mm}$)}}{48}{table.caption.41}%
+\contentsline {table}{\numberline {3.7}{\ignorespaces Đối chứng độ chính xác dừng đích và góc quay giữa điều khiển vòng hở và điều khiển lai khép kín ($N = 30$ lượt/chặng)}}{49}{table.caption.43}%
+\contentsline {table}{\numberline {3.8}{\ignorespaces Phân rã thời gian thực thi khép kín một chu kỳ lượt đi của hệ thống tích hợp thực tế}}{50}{table.caption.45}%
+\contentsline {table}{\numberline {3.9}{\ignorespaces Bảng đối chiếu tổng hợp giữa chỉ tiêu thiết kế ban đầu và kết quả thực nghiệm đạt được}}{51}{table.caption.46}%

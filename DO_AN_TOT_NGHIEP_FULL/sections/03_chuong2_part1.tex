@@ -46,70 +46,10 @@ Truyền thông và giám sát an toàn & Điểm danh đủ $6$ xe $< 500\text{
 Để thỏa mãn đồng thời yêu cầu tối ưu chiến thuật toàn cục và yêu cầu phản hồi điều khiển động cơ tần số cao ($200\text{ Hz}$) không bị ảnh hưởng bởi độ trễ vô tuyến, nhóm đề xuất \textbf{kiến trúc điều khiển lai phân tầng 3 lớp} kết hợp vòng phản hồi kép (Thị giác toàn cục + Odometry cục bộ). Sơ đồ kiến trúc chức năng tổng thể của hệ thống được trình bày tại Hình~\ref{fig:overall_functional_arch}.
 
 \begin{figure}[H]
-\centering
-\begin{tikzpicture}[
-  scale=0.87, transform shape,
-  font=\footnotesize,
-  box/.style={rectangle, draw=blue!75!black, fill=white, rounded corners=3pt, line width=0.8pt, align=center, inner sep=5pt},
-  pibox/.style={rectangle, draw=blue!80!black, fill=blue!6, rounded corners=3pt, line width=0.8pt, align=center, inner sep=5pt, minimum height=1.35cm, text width=2.85cm},
-  rbox/.style={rectangle, draw=orange!80!black, fill=orange!8, rounded corners=2pt, line width=0.75pt, align=center, inner sep=3.5pt, minimum width=2.0cm, minimum height=0.82cm},
-  arr/.style={->, >=Stealth, line width=0.85pt, blue!75!black},
-  fbarr/.style={->, >=Stealth, line width=0.85pt, teal!70!black, dashed}
-]
-  % Left: Web UI & Overhead Camera
-  \node[box, fill=violet!7, draw=blue!60!black, text width=2.5cm, minimum height=1.35cm] (webui) {\textbf{Giao diện Web}\\(Giám sát, điều khiển,\\đồng bộ thế cờ)};
-  \node[box, fill=cyan!8, draw=cyan!70!black, text width=2.5cm, minimum height=1.25cm, below=0.95cm of webui] (cam) {\textbf{Camera trên cao}\\($H_{\text{cam}} = 1400\text{ mm}$\\Luồng ảnh MJPEG)};
-
-  % Center-Right Container: Tầng xử lý trung tâm Raspberry Pi
-  \node[pibox, right=1.05cm of webui] (m_vision) {\textbf{Nhận thức, định vị}\\(OpenCV, ArUco,\\chiếu phẳng 3D)};
-  \node[pibox, right=0.45cm of m_vision] (m_minimax) {\textbf{Ra quyết định}\\(Minimax $d=8$,\\Alpha-Beta, TT, $D_4$)};
-  \node[pibox, below=0.65cm of m_minimax] (m_plan) {\textbf{Quy hoạch, điều phối}\\(BFS, A*, Ngăn xếp\\nhường đường LIFO)};
-  \node[pibox, below=0.65cm of m_vision] (m_sup) {\textbf{Giám sát hành trình}\\(Xác minh Odometry\\\& Camera, vi chỉnh)};
-
-  \begin{scope}[on background layer]
-    \node[draw=blue!80!black, fill=blue!2, rounded corners=5pt, line width=1.0pt,
-          fit=(m_vision)(m_minimax)(m_plan)(m_sup), inner sep=9pt, label={[font=\footnotesize\bfseries, text=blue!85!black]above:TẦNG 1: XỬ LÝ TRUNG TÂM (RASPBERRY PI)}] (pi_group) {};
-  \end{scope}
-
-  % Tier 2: ESP32 Coordinator
-  \node[box, fill=teal!7, draw=teal!80!black, text width=10.6cm, minimum height=1.15cm, below=0.95cm of pi_group] (coord) {\textbf{TẦNG 2: ĐIỀU PHỐI TRUYỀN THÔNG (ESP32 COORDINATOR -- FREERTOS 2 NHÂN)}\\Phân tích JSON-Lines UART0 $\leftrightarrow$ Đóng gói nhị phân ESP-NOW ($18\text{B} / 28\text{B}$), quản lý bảng trạng thái \& điểm danh đồng loạt};
-
-  % Tier 3: 6 Robots
-  \node[rbox, below=1.1cm of coord, xshift=-4.3cm] (r1) {\textbf{Robot R1}\\(Đội 1 -- ID 1)};
-  \node[rbox, right=0.22cm of r1] (r2) {\textbf{Robot R2}\\(Đội 1 -- ID 2)};
-  \node[rbox, right=0.22cm of r2] (r3) {\textbf{Robot R3}\\(Đội 1 -- ID 3)};
-  \node[rbox, right=0.22cm of r3] (r4) {\textbf{Robot R4}\\(Đội 2 -- ID 4)};
-  \node[rbox, right=0.22cm of r4] (r5) {\textbf{Robot R5}\\(Đội 2 -- ID 5)};
-  \node[rbox, right=0.22cm of r5] (r6) {\textbf{Robot R6}\\(Đội 2 -- ID 6)};
-
-  \node[box, fill=orange!4, draw=orange!75!black, text width=13.1cm, below=0.25cm of $(r3.south)!0.5!(r4.south)$, font=\scriptsize] (r_detail) {Mỗi robot (ESP32-WROOM-32D): Vòng lặp điều khiển cục bộ $200\text{ Hz}$ $\mid$ PID góc quay (MPU6050) + PID bám vạch (5$\times$TCRT5000L) + Đếm quãng đường (2$\times$Encoder N20, DRV8833) + Hiển thị 5 LED RGB WS2812B};
-
-  \begin{scope}[on background layer]
-    \node[draw=orange!80!black, fill=orange!2, rounded corners=5pt, line width=1.0pt,
-          fit=(r1)(r6)(r_detail), inner sep=7pt, label={[font=\footnotesize\bfseries, text=orange!85!black]above:TẦNG 3: ĐIỀU KHIỂN VÀ CHẤP HÀNH CỤC BỘ (CỤM 6 ROBOT VI SAI)}] (robot_group) {};
-  \end{scope}
-
-  % Connections
-  \draw[<->, >=Stealth, line width=0.9pt, blue!75!black] (webui.east) -- node[above, font=\scriptsize] {WebSocket} (pi_group.west |- webui.east);
-  \draw[arr] (cam.east) -- node[above, font=\scriptsize] {HTTP/MJPEG} (m_vision.west |- cam.east);
-
-  \draw[arr] (m_vision.east) -- node[above, font=\tiny] {Thế cờ} (m_minimax.west);
-  \draw[arr] (m_minimax.south) -- node[right, font=\tiny] {Nước đi $(u \to v)$} (m_plan.north);
-  \draw[arr] (m_plan.west) -- node[above, font=\tiny] {Chuỗi waypoint} (m_sup.east);
-  \draw[fbarr] (m_vision.south) -- node[left, font=\tiny] {Pose 3D thực} (m_sup.north);
-
-  % Pi <-> Coordinator
-  \draw[arr] ($(pi_group.south)+(-1.5cm,0)$) -- node[left, font=\scriptsize] {Lệnh JSON-Lines (UART0, $115200\text{ bps}$)} ($(coord.north)+(-1.5cm,0)$);
-  \draw[fbarr] ($(coord.north)+(1.5cm,0)$) -- node[right, font=\scriptsize] {ACK, Telemetry Pose $150\text{ ms}$, Roster} ($(pi_group.south)+(1.5cm,0)$);
-
-  % Coordinator <-> Robots
-  \draw[arr] ($(coord.south)+(-1.5cm,0)$) -- node[left, font=\scriptsize] {ESP-NOW $2{,}4\text{ GHz}$: Lệnh $18\text{ byte}$} ($(robot_group.north)+(-1.5cm,0)$);
-  \draw[fbarr] ($(robot_group.north)+(1.5cm,0)$) -- node[right, font=\scriptsize] {ESP-NOW: Trạng thái \& Odometry $28\text{ byte}$} ($(coord.south)+(1.5cm,0)$);
-
-  % Physical optical feedback from Robots to Camera
-  \draw[fbarr, cyan!65!black] (robot_group.west) -| node[pos=0.72, left, font=\scriptsize, align=right] {Phản hồi quang học\\(Thẻ ArUco ID 1--6)} (cam.south);
-\end{tikzpicture}
-\caption{Sơ đồ kiến trúc chức năng tổng thể 3 tầng và vòng phản hồi kép của hệ thống}
+	\centering
+	\fbox{\includegraphics[width=0.92\textwidth]{hinh2_1.png}}
+	\caption{Sơ đồ kiến trúc chức năng tổng thể 3 tầng và vòng phản hồi kép của hệ thống}
+%\end{figure}
 \label{fig:overall_functional_arch}
 \end{figure}
 
@@ -216,42 +156,7 @@ Lưu đồ thuật toán tổng thể của bộ ra quyết định Minimax đ�
 
 \begin{figure}[H]
 \centering
-\begin{tikzpicture}[
-  font=\scriptsize,
-  node distance=0.45cm and 0.8cm,
-  startstop/.style={ellipse, draw=blue!80!black, fill=blue!10, line width=0.8pt, align=center, inner sep=3.5pt},
-  proc/.style={rectangle, draw=blue!75!black, fill=white, rounded corners=2.5pt, line width=0.75pt, align=center, inner sep=4.5pt, text width=5.6cm},
-  dec/.style={diamond, aspect=2.3, draw=orange!85!black, fill=orange!8, line width=0.75pt, align=center, inner sep=2pt},
-  arr/.style={->, >=Stealth, line width=0.8pt, black!85}
-]
-  \node[startstop] (st) {\textbf{Bắt đầu lượt AI:} Nhập $s = (B, p_{\text{AI}}, \phi)$, $d_{\max}=8$};
-  \node[dec, below=0.4cm of st] (danger) {Trạng thái $s$ có cờ\\nguy hiểm lịch sử?};
-  \node[proc, right=0.85cm of danger, text width=3.9cm] (deepen) {Nới rộng độ sâu thích nghi:\\$d_{\text{eff}} = \min(10, d_{\max}+4)$};
-  \node[proc, below=0.45cm of danger] (genroot) {Sinh tập nước đi hợp lệ $\mathcal{A}(s)$, tiền đánh giá 1-ply\\và sắp xếp giảm dần theo $E(\mathcal{T}(s,a)) + B_{\text{exp}}(s,a)$};
-  \node[proc, below=0.42cm of genroot, fill=blue!4] (rec) {\textbf{Gọi đệ quy \texttt{Search}$(s', d, \text{isMax}, \alpha, \beta)$:}\\Kiểm tra thắng/thua ($\pm 1000 \pm 500d$), hòa ($0$), hoặc $d=0 \to E(s')$};
-  \node[dec, below=0.42cm of rec] (tt) {Khóa $(B', p')$ có trong\\Bảng băm TT ($d_{\text{cache}} \ge d$)?};
-  \node[proc, right=0.85cm of tt, text width=3.9cm] (tthit) {Trả về ngay nếu \texttt{EXACT}, hoặc\\thu hẹp $[\alpha,\beta]$ theo \texttt{LOWER/UPPER}};
-  \node[proc, below=0.45cm of tt] (loop) {Sắp xếp nhánh con; duyệt tuần tự từng trạng thái kế tiếp,\\cập nhật $\alpha = \max(\alpha, v)$ hoặc $\beta = \min(\beta, v)$};
-  \node[dec, below=0.42cm of loop] (prune) {Điều kiện $\alpha \ge \beta$?};
-  \node[proc, right=0.85cm of prune, text width=3.9cm, fill=red!6, draw=red!70!black] (cut) {\textbf{Cắt tỉa nhánh Alpha-Beta}\\(Bỏ qua các nhánh con còn lại)};
-  \node[proc, below=0.45cm of prune] (store) {Ghi kết quả $(v, d, \text{flag})$ vào Bảng băm TT;\\Tại gốc: cộng $B_{\text{exp}}(s,a)$ và phân giải đồng điểm};
-  \node[startstop, below=0.4cm of store] (out) {\textbf{Xuất quyết định tối ưu} $a^* = (u_{\text{nguồn}} \to v_{\text{đích}})$};
-
-  \draw[arr] (st) -- (danger);
-  \draw[arr] (danger.east) -- node[above] {Có} (deepen.west);
-  \draw[arr] (danger.south) -- node[left] {Không ($d_{\text{eff}}=d_{\max}$)} (genroot.north);
-  \draw[arr] (deepen.south) |- (genroot.east);
-  \draw[arr] (genroot) -- (rec);
-  \draw[arr] (rec) -- (tt);
-  \draw[arr] (tt.east) -- node[above] {Có} (tthit.west);
-  \draw[arr] (tt.south) -- node[left] {Không} (loop.north);
-  \draw[arr] (tthit.south) |- (store.east);
-  \draw[arr] (loop) -- (prune);
-  \draw[arr] (prune.east) -- node[above] {Đúng} (cut.west);
-  \draw[arr] (prune.south) -- node[left] {Sai (hết nhánh)} (store.north);
-  \draw[arr] (cut.south) |- (store.east);
-  \draw[arr] (store) -- (out);
-\end{tikzpicture}
+	\fbox{\includegraphics[width=0.92\textwidth]{hinh2_2.png}}
 \caption{Lưu đồ thuật toán ra quyết định Minimax tích hợp cắt tỉa Alpha-Beta, bảng băm chuyển vị và tra cứu đối xứng $D_4$}
 \label{fig:minimax_flowchart}
 \end{figure}
@@ -345,36 +250,7 @@ Giả sử tại một lượt đi, bộ điều phối nhận yêu cầu đưa 
 
 \begin{figure}[H]
 \centering
-\begin{tikzpicture}[
-  font=\scriptsize,
-  proc/.style={rectangle, draw=teal!80!black, fill=white, rounded corners=2.5pt, line width=0.75pt, align=center, inner sep=4.5pt, text width=5.5cm},
-  dec/.style={diamond, aspect=2.35, draw=orange!85!black, fill=orange!8, line width=0.75pt, align=center, inner sep=2pt},
-  st/.style={ellipse, draw=blue!80!black, fill=blue!8, line width=0.8pt, align=center, inner sep=3.5pt},
-  arr/.style={->, >=Stealth, line width=0.8pt, black!85}
-]
-  \node[st] (in) {\textbf{Nhận nhiệm vụ:} Đưa robot $R_p$ từ $u_s \to v_t$, tập đỉnh bị chiếm $\mathcal{O}$};
-  \node[proc, below=0.4cm of in] (bfs1) {Chạy BFS/A* tìm đường trên $G_{\text{vạch}}$ né toàn bộ tập $\mathcal{O}$};
-  \node[dec, below=0.4cm of bfs1] (found) {Tìm thấy đường\\trống hoàn toàn?};
-  \node[proc, right=0.8cm of found, text width=4.0cm, fill=green!6, draw=green!60!black] (direct) {Sinh trực tiếp chuỗi waypoint cho $R_p$ ($\text{PreYield}=\varnothing$, $\text{Restore}=\varnothing$)};
-  \node[proc, below=0.45cm of found] (dijk) {Tìm hành lang ít vật cản nhất $\Gamma^*$ bằng Dijkstra phạt ($c_{\text{trống}}=1, c_{\text{chắn}}=100$)};
-  \node[dec, below=0.4cm of dijk] (blk) {Còn robot $R_b$ chắn\\trên $\Gamma^* \setminus \{u_s\}$?};
-  \node[proc, below=0.45cm of blk] (esc) {Tìm chuỗi trượt BFS ngắn nhất từ nút chắn ra nút đệm trống $b_m \notin \Gamma^*$;\\Trượt từng cạnh từ đầu trống lùi về, ghi \texttt{PreYield} \& \textbf{Push} $(R_b, u_{\text{gốc}}, v_{\text{tạm}})$ vào $\mathcal{S}_{\text{LIFO}}$};
-  \node[proc, right=0.8cm of blk, text width=4.0cm, fill=blue!5] (prim) {Hành lang $\Gamma^*$ đã thông:\\Sinh quỹ đạo cho robot chính $R_p: u_s \to v_t$};
-  \node[proc, below=0.45cm of prim, text width=4.0cm, fill=orange!6] (pop) {\textbf{Pop} ngược ngăn xếp $\mathcal{S}_{\text{LIFO}}$:\\Sinh các bước \texttt{PostRestore} đưa mọi $R_b$ về lại $u_{\text{gốc}}$};
-  \node[st, below=0.45cm of esc, xshift=2.8cm] (done) {\textbf{Xuất lịch trình tuần tự khép kín:} $\texttt{PreYield} \to \texttt{PrimaryPath} \to \texttt{PostRestore}$};
-
-  \draw[arr] (in) -- (bfs1);
-  \draw[arr] (bfs1) -- (found);
-  \draw[arr] (found.east) -- node[above] {Có} (direct.west);
-  \draw[arr] (found.south) -- node[left] {Không (nghẽn)} (dijk.north);
-  \draw[arr] (dijk) -- (blk);
-  \draw[arr] (blk.south) -- node[left] {Còn} (esc.north);
-  \draw[arr] (esc.west) -- ++(-0.45,0) |- (blk.west);
-  \draw[arr] (blk.east) -- node[above] {Hết} (prim.west);
-  \draw[arr] (prim) -- (pop);
-  \draw[arr] (pop.south) |- (done.east);
-  \draw[arr] (direct.east) -- ++(0.35,0) |- (done.east);
-\end{tikzpicture}
+	\fbox{\includegraphics[width=0.92\textwidth]{hinh2_4.png}}
 \caption{Lưu đồ thuật toán quy hoạch lộ trình và điều phối nhường đường hợp tác đa robot BFS -- LIFO Stack}
 \label{fig:coop_planner_flowchart}
 \end{figure}

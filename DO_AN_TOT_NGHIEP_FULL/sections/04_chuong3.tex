@@ -121,8 +121,9 @@ $\mathbf{d = 8}$ & $\mathbf{2149{,}8 \pm 631{,}1}$ & $\mathbf{3666}$ & $\mathbf{
 \begin{tikzpicture}[font=\scriptsize]
   % --- Panel (a): Ablation bar chart at d=6 ---
   \begin{scope}[xshift=0cm]
-    \node[font=\footnotesize\bfseries] at (3.1, 4.45) {(a) Số nút duyệt TB $\pm \sigma$ tại $d = 6$ ($N=50$)};
-    \draw[->, >=Stealth, line width=0.75pt] (0.6,0.5) -- (0.6,4.1) node[above, font=\tiny] {Số nút};
+\node[font=\footnotesize\bfseries] at (3.1, 4.75) {(a) Số nút duyệt TB $\pm \sigma$ tại $d = 6$ ($N=50$)};
+    
+    \draw[->, >=Stealth, line width=0.75pt] (0.6,0.5) -- (0.6,3.8) node[above, font=\tiny] {Số nút};
     \draw[->, >=Stealth, line width=0.75pt] (0.6,0.5) -- (5.9,0.5);
     % Grid y: max 5500 -> scale: 3.3 cm = 5500 => 1000 = 0.6 cm
     \foreach \y/\lbl in {1.1/1000, 1.7/2000, 2.3/3000, 2.9/4000, 3.5/5000} {
@@ -159,7 +160,8 @@ $\mathbf{d = 8}$ & $\mathbf{2149{,}8 \pm 631{,}1}$ & $\mathbf{3666}$ & $\mathbf{
 
   % --- Panel (b): Accuracy & Time across depths ---
   \begin{scope}[xshift=7.35cm]
-    \node[font=\footnotesize\bfseries] at (3.25, 4.45) {(b) Độ chính xác tối ưu ($N_{\text{tac}}=250$) \& Thời gian};
+    \node[font=\footnotesize\bfseries] at (3.25, 4.75) {(b) Độ chính xác tối ưu ($N_{\text{tac}}=250$) \& Thời gian};
+ 
     \draw[->, >=Stealth, line width=0.75pt, green!50!black] (0.6,0.5) -- (0.6,4.1) node[above, font=\tiny] {Tối ưu (\%)};
     \draw[->, >=Stealth, line width=0.75pt, orange!80!black] (5.9,0.5) -- (5.9,4.1) node[above, font=\tiny] {ms};
     \draw[line width=0.75pt] (0.6,0.5) -- (5.9,0.5);
@@ -306,7 +308,7 @@ $B2$ & $(450{,}0;\ 450{,}0)$ & $25{,}8\text{ mm}$ & $(457{,}7;\ 445{,}0)$ & $(+7
 \begin{tikzpicture}[font=\scriptsize]
   % Panel (a): 7-node error distribution before 3D recalibration
   \begin{scope}[xshift=0cm]
-    \node[font=\footnotesize\bfseries] at (3.2, 4.35) {(a) Phân bố sai số tại 7 nút khi chưa hiệu chuẩn 3D};
+    \node[font=\footnotesize\bfseries] at (2.9, 4.8) {(a) Phân bố sai số tại 7 nút khi chưa hiệu chuẩn 3D};
     \draw[->, >=Stealth, line width=0.75pt] (0.55,0.5) -- (0.55,4.0) node[above, font=\tiny] {mm};
     \draw[->, >=Stealth, line width=0.75pt] (0.55,0.5) -- (6.15,0.5);
     % Scale: 100 mm = 3.2 cm => 1 mm = 0.032 cm
@@ -314,7 +316,7 @@ $B2$ & $(450{,}0;\ 450{,}0)$ & $25{,}8\text{ mm}$ & $(457{,}7;\ 445{,}0)$ & $(+7
       \draw[dashed, gray!40] (0.55,\yv) -- (6.0,\yv);
       \node[left, font=\tiny] at (0.53,\yv) {\mm};
     }
-    \draw[dashed, blue!80!black, line width=0.9pt] (0.55, 1.78) -- (6.0, 1.78) node[pos=0.36, above, font=\tiny\bfseries] {Ngưỡng xác minh 40 mm};
+    \draw[dashed, blue!80!black, line width=0.9pt] (0.55, 1.73) -- (6.0, 1.78) node[pos=0.36, above, font=\tiny\bfseries] {};
 
     \foreach \idx/\lbl/\val in {0/A1/39.0, 1/C1/40.6, 2/A2/57.3, 3/B2/25.8, 4/C2/33.4, 5/A3/79.4, 6/C3/48.9} {
       \pgfmathsetmacro{\xp}{0.82 + \idx*0.74}
@@ -327,7 +329,7 @@ $B2$ & $(450{,}0;\ 450{,}0)$ & $25{,}8\text{ mm}$ & $(457{,}7;\ 445{,}0)$ & $(+7
 
   % Panel (b): Before vs Preview-shift vs Calibrated 3D Planar Projection
   \begin{scope}[xshift=7.45cm]
-    \node[font=\footnotesize\bfseries] at (3.1, 4.35) {(b) Đối chứng trước \& sau chiếu phẳng 3D ($1400\text{ mm}$)};
+    \node[font=\footnotesize\bfseries] at (3.4, 4.8) {(b) Đối chứng trước \& sau chiếu phẳng 3D ($1400\text{ mm}$)};
     \draw[->, >=Stealth, line width=0.75pt] (0.55,0.5) -- (0.55,4.0) node[above, font=\tiny] {mm};
     \draw[->, >=Stealth, line width=0.75pt] (0.55,0.5) -- (5.95,0.5);
     \foreach \mm/\yv in {20/1.14, 40/1.78, 60/2.42, 80/3.06} {
@@ -399,7 +401,7 @@ Việc nâng ngưỡng bù vùng chết quay tại chỗ lên \texttt{MIN\_TURN\
 \begin{tikzpicture}[scale=0.95, transform shape, font=\scriptsize]
   % Panel (a): Stacked path distance across KB1..KB4
   \begin{scope}[xshift=0cm]
-    \node[font=\footnotesize\bfseries] at (3.1, 4.3) {(a) Phân rã quãng đường điều phối 4 kịch bản};
+    \node[font=\footnotesize\bfseries] at (3.1, 4.7) {(a) Phân rã quãng đường điều phối 4 kịch bản};
     \draw[->, >=Stealth, line width=0.75pt] (0.65,0.5) -- (0.65,3.95) node[above, font=\tiny] {mm};
     \draw[->, >=Stealth, line width=0.75pt] (0.65,0.5) -- (5.85,0.5);
     % Scale: 3000 mm = 3.0 cm => 1000 mm = 1.0 cm
@@ -434,7 +436,7 @@ Việc nâng ngưỡng bù vùng chết quay tại chỗ lên \texttt{MIN\_TURN\
 
   % Panel (b): Open-loop vs Closed-loop stopping error
   \begin{scope}[xshift=7.3cm]
-    \node[font=\footnotesize\bfseries] at (3.1, 4.3) {(b) Sai số dừng đích vòng hở vs khép kín ($N=30$)};
+    \node[font=\footnotesize\bfseries] at (3.1, 4.7) {(b) Sai số dừng đích vòng hở vs khép kín ($N=30$)};
     \draw[->, >=Stealth, line width=0.75pt] (0.65,0.5) -- (0.65,3.95) node[above, font=\tiny] {mm};
     \draw[->, >=Stealth, line width=0.75pt] (0.65,0.5) -- (5.85,0.5);
     % Scale: 45 mm = 3.15 cm => 1 mm = 0.07 cm

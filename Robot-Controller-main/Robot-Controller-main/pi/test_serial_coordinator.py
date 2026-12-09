@@ -59,7 +59,7 @@ class SerialCoordinatorTests(unittest.TestCase):
         commands = [decode_message(data) for data in wire.writes]
         motor_values = [(msg.payload["left"], msg.payload["right"]) for msg in commands]
         self.assertEqual(result["status"], "completed")
-        self.assertEqual(motor_values[0], (58, 58))
+        self.assertEqual(motor_values[0], (70, 70))
         self.assertEqual(motor_values[-1], (0, 0))
         self.assertTrue(all(msg.message_type == "drive" for msg in commands))
         self.assertEqual(events[0]["verified_by"], "camera")
@@ -99,7 +99,7 @@ class SerialCoordinatorTests(unittest.TestCase):
         self.assertTrue(all(turn == turns[0] for turn in turns))
         self.assertEqual(turns[0]["direction"], "right")
         self.assertEqual(turns[0]["angle_mrad"], 3142)
-        self.assertEqual((messages[3].payload["left"], messages[3].payload["right"]), (75, 75))
+        self.assertEqual((messages[3].payload["left"], messages[3].payload["right"]), (80, 80))
 
     def test_turn_done_does_not_allow_forward_if_fresh_camera_disagrees(self):
         clock = [1.0]
@@ -436,6 +436,93 @@ class SerialCoordinatorTests(unittest.TestCase):
         self.assertEqual(res["status"], "corridor_deviation_abort")
         msg_types = [decode_message(w).message_type for w in port.writes]
         self.assertIn("emergency_stop", msg_types)
+
+
+    def test_post_turn_tolerance_5_5_deg_triggers_fine_trim_then_drives(self):
+        for residual_deg, expected_trims in ((-5.0, 0), (-7.0, 1)):
+            with self.subTest(residual_deg=residual_deg):
+                clock = [1.0]
+                wire = FakeSerial()
+                transport = SerialCoordinatorTransport(wire, camera_control=True)
+
+                def camera(robot_id):
+                    turns = [decode_message(w).payload for w in wire.writes
+                             if decode_message(w).message_type == "turn"]
+                    ids = {turn["turn_id"] for turn in turns}
+                    if turns:
+                        transport.turn_reports[1] = {"turn_id": turns[-1]["turn_id"], "turn_state": "done"}
+                    if not turns:
+                        heading = -1.0
+                    elif len(ids) < 2 and expected_trims == 1:
+                        heading = math.radians(residual_deg)
+                    elif expected_trims == 1:
+                        heading = 0.0
+                    else:
+                        heading = math.radians(residual_deg)
+                    x = 440.0 if turns else 0.0
+                    return {"x_mm": x, "y_mm": 0, "heading_rad": heading, "last_seen": clock[0]}
+
+                def advance(seconds):
+                    clock[0] += seconds
+
+                transport.camera_pose_provider = camera
+                path = MotionPath(node_ids=(0, 1), waypoints=((0, 0, 0, 0, 0), (450, 0, 0, 4.5, 0)), cost_mm=450)
+                with patch("pi.serial_coordinator.monotonic", side_effect=lambda: clock[0]), \
+                     patch("pi.serial_coordinator.time.sleep", side_effect=advance):
+                    result = transport.execute(1, path)
+
+                turns = [decode_message(w).payload for w in wire.writes if decode_message(w).message_type == "turn"]
+                distinct = []
+                for turn in turns:
+                    if turn["turn_id"] not in [d["turn_id"] for d in distinct]:
+                        distinct.append(turn)
+                self.assertEqual(result["status"], "completed")
+                self.assertEqual(len(distinct), 1 + expected_trims)
+                if expected_trims:
+                    self.assertAlmostEqual(distinct[1]["angle_mrad"], round(math.radians(7.0) * 1000), delta=3)
+
+    def test_glare_dropout_during_straight_line_cruise_renews_drive_and_completes(self):
+        """A ~350 ms ArUco glare dropout mid-segment renews gentle line-following drive instead of aborting early."""
+        clock = [1.0]
+        wire = FakeSerial()
+        events = []
+
+        def camera(robot_id):
+            t = clock[0]
+            if t < 1.15:
+                return {"x_mm": 0.0, "y_mm": 0.0, "heading_rad": 0.0, "last_seen": t}
+            if t < 1.50:
+                # 350 ms ceiling-light glare dropout mid-segment while robot is cruising on black line
+                return None
+            if t < 1.75:
+                return {"x_mm": 438.0, "y_mm": 0.0, "heading_rad": 0.0, "last_seen": t}
+            return {"x_mm": 445.0, "y_mm": 0.0, "heading_rad": 0.0, "last_seen": t}
+
+        def advance(seconds):
+            clock[0] += seconds
+
+        transport = SerialCoordinatorTransport(
+            wire,
+            camera_control=True,
+            camera_pose_provider=camera,
+            on_event=events.append,
+        )
+        transport.robot_states[1] = {"line_bits": "11011", "line_verified": True}
+        path = MotionPath(node_ids=(0, 1), waypoints=((0.0, 0.0, 0.0, 0.0, 0), (450.0, 0.0, 0.0, 4.5, 0)), cost_mm=450.0)
+        with patch("pi.serial_coordinator.monotonic", side_effect=lambda: clock[0]), \
+             patch("pi.serial_coordinator.time.sleep", side_effect=advance):
+            result = transport.execute(1, path)
+
+        self.assertEqual(result["status"], "completed")
+        commands = [decode_message(data) for data in wire.writes]
+        grace_drives = [
+            c.payload for c in commands
+            if c.message_type == "drive" and c.payload["left"] == 74 and c.payload["line"] is True
+        ]
+        self.assertGreaterEqual(len(grace_drives), 1)
+        verified = [e for e in events if e.get("type") == "waypoint_verified"]
+        self.assertEqual(len(verified), 1)
+        self.assertEqual(verified[0]["status"], "CAMERA + LINE_BITS=11011 OK")
 
 
 if __name__ == "__main__":

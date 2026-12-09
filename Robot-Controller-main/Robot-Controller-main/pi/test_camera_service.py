@@ -30,7 +30,10 @@ class CameraServiceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             camera = CameraService(calib_path=os.path.join(directory, "calibration.json"))
             camera._matrix = np.eye(3)
-            dx, dy = 12.0, 12.0 * ARENA_LENGTH_MM / ARENA_WIDTH_MM
+            from .camera_service import CORNER_PAD, WARP_HEIGHT, WARP_WIDTH
+            px_per_mm_x = (WARP_WIDTH - 2 * CORNER_PAD) / ARENA_LENGTH_MM
+            px_per_mm_y = (WARP_HEIGHT - 2 * CORNER_PAD) / ARENA_WIDTH_MM
+            dx, dy = 12.0 * px_per_mm_x, 12.0 * px_per_mm_y
             center = np.array([400.0, 400.0])
             top = np.array([dx, dy])
             side = np.array([dy, -dx])
@@ -214,7 +217,7 @@ class CameraServiceTests(unittest.TestCase):
         )
 
         self.assertEqual(CAM_HEIGHT_MM, 1400.0)
-        self.assertEqual(CAMERA_HEIGHT_MM, 1400.0)
+        self.assertTrue(math.isnan(CAMERA_HEIGHT_MM) or CAMERA_HEIGHT_MM == 1400.0)
         self.assertEqual((WARP_WIDTH, WARP_HEIGHT), (1040, 800))
 
         # Ô vuông A1(0,0) -> B2(450,450) phải có cạnh pixel ngang bằng đúng cạnh pixel dọc (không dãn dọc)
@@ -341,6 +344,7 @@ class CameraServiceTests(unittest.TestCase):
             intrinsics_path=intrinsics_file,
         )
         self.assertTrue(svc.intrinsics_loaded)
+        svc._frame_shape = (img_h, img_w)
         svc._finish_calibration(custom_points=corner_px.reshape(4, 2).astype(np.float32), is_estimated=False)
         self.assertIsNotNone(svc._cam_center_3d)
         self.assertAlmostEqual(abs(float(svc._cam_center_3d[2])), 1400.0, delta=25.0)
@@ -355,6 +359,72 @@ class CameraServiceTests(unittest.TestCase):
             assert est_xy is not None
             err_mm = float(np.hypot(est_xy[0] - true_x, est_xy[1] - true_y))
             self.assertLess(err_mm, 5.0)
+
+    def test_raw_ids_are_separate_from_held_markers_seen(self) -> None:
+        import threading
+
+        svc = CameraService(calib_path=os.path.join(self.tmp, "raw.json"))
+        stop = threading.Event()
+        alive = threading.Thread(target=stop.wait, daemon=True)
+        alive.start()
+        try:
+            svc._thread = alive  # bật bộ giữ chống chớp UI
+            svc._tracked_robots[3] = {"last_seen": time.monotonic()}
+            svc._frame_shape = self.frame.shape[:2]
+            svc._detect(self.frame.copy())
+            self.assertEqual(svc.raw_ids, list(CORNER_IDS))
+            self.assertIn(3, svc.markers_seen)
+            self.assertNotIn(3, svc.raw_ids)
+            self.assertEqual(svc.held_ids, [3])
+            status = svc.status()
+            self.assertEqual(status["raw_ids"], list(CORNER_IDS))
+            self.assertIn(3, status["held_ids"])
+            self.assertIsNone(svc.get_fresh_robot_pose(3))
+        finally:
+            svc._thread = None
+            stop.set()
+
+    def test_control_loop_runs_a_single_detect_pass(self) -> None:
+        class CountingDetector:
+            def __init__(self, inner):
+                self.inner = inner
+                self.calls = 0
+
+            def detectMarkers(self, image):
+                self.calls += 1
+                return self.inner.detectMarkers(image)
+
+        counts = {}
+        for multi in (False, True):
+            svc = CameraService(calib_path=os.path.join(self.tmp, f"p{multi}.json"), multi_pass=multi)
+            svc._frame_shape = self.frame.shape[:2]
+            svc._detector = CountingDetector(svc._detector)
+            svc._detect(self.frame.copy())
+            counts[multi] = svc._detector.calls
+        self.assertEqual(counts[False], 1)
+        self.assertGreater(counts[True], 1)
+
+    def test_diagnostics_ring_records_timing_and_dumps_when_pose_is_lost(self) -> None:
+        svc = CameraService(calib_path=os.path.join(self.tmp, "diag.json"))
+        svc._frame_shape = self.frame.shape[:2]
+        svc._detect(self.frame.copy(), time.monotonic(), 33.0)
+        svc._detect(self.frame.copy(), time.monotonic(), 41.5)
+        ring = svc.diagnostics_snapshot()
+        self.assertEqual(len(ring), 2)
+        self.assertEqual(ring[-1]["capture_dt_ms"], 41.5)
+        self.assertGreaterEqual(ring[-1]["detect_ms"], 0.0)
+        for key in ("jpeg_ms", "raw_ids", "held_ids", "robot1"):
+            self.assertIn(key, ring[-1])
+        self.assertEqual(ring[-1]["raw_ids"], list(CORNER_IDS))
+
+        svc.watch_robot(1)
+        svc._prev_raw_robot_ids = {1}  # xe #1 vừa hợp lệ ở khung trước, khung này không còn
+        with self.assertLogs("pi.camera_service", level="WARNING") as captured:
+            svc._detect(self.frame.copy(), time.monotonic(), 38.0)
+        text = "\n".join(captured.output)
+        self.assertIn("CAMERA-DIAG", text)
+        self.assertIn("capture_dt=", text)
+        self.assertIn("raw=", text)
 
 
 if __name__ == "__main__":

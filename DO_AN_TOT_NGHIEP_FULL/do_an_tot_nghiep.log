@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.28 (MiKTeX 25.12) (preloaded format=pdflatex 2026.7.5)  8 DEC 2026 01:09
+This is pdfTeX, Version 3.141592653-2.6-1.40.28 (MiKTeX 25.12) (preloaded format=pdflatex 2026.7.5)  9 DEC 2026 15:54
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -1438,30 +1438,31 @@ CHÆ¯Æ NG 2.
 [13
 
 ]
-LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <8> not available
-(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 85.
-LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <5> not available
-(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 85.
- [14] [15]
-Overfull \hbox (58.52563pt too wide) in paragraph at lines 134--134
+<hinh2_1.png, id=751, 2312.64pt x 1734.48pt>
+File: hinh2_1.png Graphic file (type png)
+<use hinh2_1.png>
+Package pdftex.def Info: hinh2_1.png  used on input line 50.
+(pdftex.def)             Requested size: 418.82375pt x 314.09848pt.
+ [14]
+Overfull \hbox (58.52563pt too wide) in paragraph at lines 74--74
 \OT1/ztmcm/m/n/10 ([]\OML/ztmcm/m/it/10 ; []; []\OT1/ztmcm/m/n/10 )$ 
  []
 
-[16] [17] [18]
+[15 <./hinh2_1.png>] [16] [17] [18]
 
 Package hyperref Warning: Token not allowed in a PDF string (Unicode):
-(hyperref)                removing `math shift' on input line 202.
-
-
-Package hyperref Warning: Token not allowed in a PDF string (Unicode):
-(hyperref)                removing `subscript' on input line 202.
+(hyperref)                removing `math shift' on input line 142.
 
 
 Package hyperref Warning: Token not allowed in a PDF string (Unicode):
-(hyperref)                removing `math shift' on input line 202.
+(hyperref)                removing `subscript' on input line 142.
 
 
-Overfull \hbox (3.797pt too wide) in paragraph at lines 206--207
+Package hyperref Warning: Token not allowed in a PDF string (Unicode):
+(hyperref)                removing `math shift' on input line 142.
+
+
+Overfull \hbox (3.797pt too wide) in paragraph at lines 146--147
 \OML/ztmcm/m/it/12 k \OT1/ztmcm/m/n/12 = (\OML/ztmcm/m/it/12 B; p\OT1/ztmcm/m/n
 /12 )$\T5/ptm/m/n/12 . Méi möc l÷u bë ba $\OT1/ztmcm/m/n/12 (\OML/ztmcm/m/it/12
  v[]; d[]; []\OT1/ztmcm/m/n/12 )$ \T5/ptm/m/n/12 vîi $[] \OMS/ztmcm/m/n/12 2 f[
@@ -1469,140 +1470,172 @@ Overfull \hbox (3.797pt too wide) in paragraph at lines 206--207
  []
 
 LaTeX Font Info:    Font shape `T5/cmtt/bx/n' in size <12> not available
-(Font)              Font shape `T5/cmtt/m/n' tried instead on input line 207.
+(Font)              Font shape `T5/cmtt/m/n' tried instead on input line 147.
 
-Overfull \hbox (33.81784pt too wide) in paragraph at lines 207--208
+Overfull \hbox (33.81784pt too wide) in paragraph at lines 147--148
 []\T5/ptm/b/n/12 Cì ch¸ l÷u trú v  tra cùu kinh nghi»m làch sû theo nhâm ^^_èi 
 xùng $\OML/ztmcm/m/it/12 D[]$ \T5/ptm/b/n/12 (\T5/cmtt/m/n/12 ExperienceMemory\
 T5/ptm/b/n/12 ):
  []
 
 [19]
-LaTeX Font Info:    Font shape `T5/cmtt/bx/n' in size <8> not available
-(Font)              Font shape `T5/cmtt/m/n' tried instead on input line 231.
+<hinh2_2.png, id=794, 1734.48pt x 2312.64pt>
+File: hinh2_2.png Graphic file (type png)
+<use hinh2_2.png>
+Package pdftex.def Info: hinh2_2.png  used on input line 159.
+(pdftex.def)             Requested size: 418.82375pt x 558.4326pt.
 LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <10.95> not available
-(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 255.
- [20] [21] [22] [23] [24]
+(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 160.
+LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <8> not available
+(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 160.
+ [20] [21 <./hinh2_2.png>]
+LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <5> not available
+(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 185.
+ [22] [23]
+<hinh2_4.png, id=822, 1734.48pt x 2312.64pt>
+File: hinh2_4.png Graphic file (type png)
+<use hinh2_4.png>
+Package pdftex.def Info: hinh2_4.png  used on input line 253.
+(pdftex.def)             Requested size: 418.82375pt x 558.4326pt.
+ [24] [25 <./hinh2_4.png>]
 
 Package hyperref Warning: Token not allowed in a PDF string (Unicode):
-(hyperref)                removing `math shift' on input line 393.
+(hyperref)                removing `math shift' on input line 269.
 
 
 Package hyperref Warning: Token not allowed in a PDF string (Unicode):
-(hyperref)                removing `math shift' on input line 393.
+(hyperref)                removing `math shift' on input line 269.
 
-[25]
-Overfull \hbox (4.8282pt too wide) in paragraph at lines 452--453
+[26]
+Overfull \hbox (4.8282pt too wide) in paragraph at lines 328--329
  [][] 
  []
 
-) (sections/03_chuong2_part2.tex [26] [27]
-<Power.png, id=858, 882.29625pt x 158.84344pt>
+) (sections/03_chuong2_part2.tex [27]
+<hinh2_6.png, id=851, 1349.04pt x 758.835pt>
+File: hinh2_6.png Graphic file (type png)
+<use hinh2_6.png>
+Package pdftex.def Info: hinh2_6.png  used on input line 11.
+(pdftex.def)             Requested size: 418.82375pt x 235.58379pt.
+ [28 <./hinh2_6.png>]
+<Power.png, id=863, 882.29625pt x 158.84344pt>
 File: Power.png Graphic file (type png)
 <use Power.png>
-Package pdftex.def Info: Power.png  used on input line 64.
+Package pdftex.def Info: Power.png  used on input line 28.
 (pdftex.def)             Requested size: 382.40338pt x 68.84425pt.
-<MCU.png, id=860, 880.79062pt x 318.43968pt>
+ [29]
+<MCU.png, id=872, 880.79062pt x 318.43968pt>
 File: MCU.png Graphic file (type png)
 <use MCU.png>
-Package pdftex.def Info: MCU.png  used on input line 71.
+Package pdftex.def Info: MCU.png  used on input line 35.
 (pdftex.def)             Requested size: 400.61703pt x 144.83682pt.
- [28 <./Power.png>]
-<led.png, id=867, 881.54344pt x 158.09062pt>
+<led.png, id=873, 881.54344pt x 158.09062pt>
 File: led.png Graphic file (type png)
 <use led.png>
-Package pdftex.def Info: led.png  used on input line 78.
+Package pdftex.def Info: led.png  used on input line 42.
 (pdftex.def)             Requested size: 355.08984pt x 63.67897pt.
-<PCB.png, id=870, 444.91219pt x 380.17032pt>
+<PCB.png, id=876, 444.91219pt x 380.17032pt>
 File: PCB.png Graphic file (type png)
 <use PCB.png>
-Package pdftex.def Info: PCB.png  used on input line 89.
+Package pdftex.def Info: PCB.png  used on input line 53.
 (pdftex.def)             Requested size: 207.58878pt x 177.38066pt.
-<khung.png, id=871, 1051.93pt x 1434.35875pt>
+<khung.png, id=877, 371.24411pt x 270.58232pt>
 File: khung.png Graphic file (type png)
 <use khung.png>
-Package pdftex.def Info: khung.png  used on input line 95.
-(pdftex.def)             Requested size: 207.58878pt x 283.05841pt.
- [29 <./MCU.png> <./led.png>]
-Overfull \hbox (44.72572pt too wide) in paragraph at lines 128--129
+Package pdftex.def Info: khung.png  used on input line 59.
+(pdftex.def)             Requested size: 207.58878pt x 151.30211pt.
+ [30 <./Power.png> <./MCU.png> <./led.png>]
+Overfull \hbox (44.72572pt too wide) in paragraph at lines 92--93
 []\T5/ptm/m/n/12 Nhí l÷u b£ng ¡nh x¤ \T5/cmtt/m/n/12 ROBOT_MACS \T5/ptm/m/n/12 
 trong bë nhî ch÷ìng tr¼nh dòng chung (\T5/cmtt/m/n/12 common/robot_macs.h\T5/pt
 m/m/n/12 ),
  []
 
-[30 <./PCB.png> <./khung.png>]
 <mat_tren_cua_xe.png, id=886, 183.25607pt x 215.51947pt>
 File: mat_tren_cua_xe.png Graphic file (type png)
 <use mat_tren_cua_xe.png>
-Package pdftex.def Info: mat_tren_cua_xe.png  used on input line 134.
+Package pdftex.def Info: mat_tren_cua_xe.png  used on input line 98.
 (pdftex.def)             Requested size: 213.96529pt x 251.64044pt.
 <mat_duoi_cua_xe.png, id=887, 227.99464pt x 200.89339pt>
 File: mat_duoi_cua_xe.png Graphic file (type png)
 <use mat_duoi_cua_xe.png>
-Package pdftex.def Info: mat_duoi_cua_xe.png  used on input line 140.
+Package pdftex.def Info: mat_duoi_cua_xe.png  used on input line 104.
 (pdftex.def)             Requested size: 213.96529pt x 188.53938pt.
 <mat_nghieng_cua_xe.png, id=888, 371.24411pt x 270.58232pt>
 File: mat_nghieng_cua_xe.png Graphic file (type png)
 <use mat_nghieng_cua_xe.png>
-Package pdftex.def Info: mat_nghieng_cua_xe.png  used on input line 146.
+Package pdftex.def Info: mat_nghieng_cua_xe.png  used on input line 110.
 (pdftex.def)             Requested size: 213.96529pt x 155.95108pt.
 <anh_sau_xe.png, id=889, 226.27393pt x 187.98804pt>
 File: anh_sau_xe.png Graphic file (type png)
 <use anh_sau_xe.png>
-Package pdftex.def Info: anh_sau_xe.png  used on input line 152.
+Package pdftex.def Info: anh_sau_xe.png  used on input line 116.
 (pdftex.def)             Requested size: 213.96529pt x 177.76723pt.
- [31 <./mat_tren_cua_xe.png> <./mat_duoi_cua_xe.png> <./mat_nghieng_cua_xe.png>
- <./anh_sau_xe.png>]
-Overfull \hbox (38.32452pt too wide) detected at line 175
+[31 <./PCB.png> <./khung.png>] [32 <./mat_tren_cua_xe.png> <./mat_duoi_cua_xe.p
+ng> <./mat_nghieng_cua_xe.png> <./anh_sau_xe.png>]
+Overfull \hbox (38.32452pt too wide) detected at line 139
 [][][]\OML/ztmcm/m/it/12 ^^R[] \OT1/ztmcm/m/n/12 = [][][]\OML/ztmcm/m/it/12 ^^R
 [] \OT1/ztmcm/m/n/12 + \OML/ztmcm/m/it/12 ^^Y \OT1/ztmcm/m/n/12 + \OML/ztmcm/m/
 it/12 ^^R[][];  \OT1/ztmcm/m/n/12 ^^A\OML/ztmcm/m/it/12 ^^R[] \OT1/ztmcm/m/n/12
  = []
  []
 
-[32]
-Overfull \hbox (1.51181pt too wide) in paragraph at lines 228--229
+[33]
+LaTeX Font Info:    Font shape `T5/cmtt/bx/n' in size <8> not available
+(Font)              Font shape `T5/cmtt/m/n' tried instead on input line 166.
+
+Overfull \hbox (1.51181pt too wide) in paragraph at lines 192--193
 \T5/ptm/m/n/12 (\T5/cmtt/m/n/12 xTaskCreatePinnedToCore\T5/ptm/m/n/12 ), giao t
 i¸p qua 3 h ng ^^_ñi v  1 nhâm cí sü ki»n \T5/cmtt/m/n/12 xRobotAckEvent
  []
 
-[33]
-Overfull \hbox (7.15715pt too wide) in paragraph at lines 278--278
+[34]
+<hinh2_13.png, id=923, 2312.64pt x 1734.48pt>
+File: hinh2_13.png Graphic file (type png)
+<use hinh2_13.png>
+Package pdftex.def Info: hinh2_13.png  used on input line 196.
+(pdftex.def)             Requested size: 418.82375pt x 314.09848pt.
+
+Overfull \hbox (7.15715pt too wide) in paragraph at lines 212--212
 []|\T5/cmtt/m/n/10 task_cmd_handler|  
  []
 
 
-Overfull \hbox (12.40587pt too wide) in paragraph at lines 279--279
+Overfull \hbox (12.40587pt too wide) in paragraph at lines 213--213
 []|\T5/cmtt/m/n/10 task_robot_status|  
  []
 
-[34]
-<web.png, id=921, 2567.5925pt x 1354.05875pt>
+[35 <./hinh2_13.png>] [36]
+<web.png, id=934, 2567.5925pt x 1354.05875pt>
 File: web.png Graphic file (type png)
 <use web.png>
-Package pdftex.def Info: web.png  used on input line 311.
+Package pdftex.def Info: web.png  used on input line 245.
 (pdftex.def)             Requested size: 220.79367pt x 116.42612pt.
-<giao_dien_trong_tran_co_camera.png, id=922, 2569.6pt x 1445.4pt>
+<giao_dien_trong_tran_co_camera.png, id=935, 2569.6pt x 1445.4pt>
 File: giao_dien_trong_tran_co_camera.png Graphic file (type png)
 <use giao_dien_trong_tran_co_camera.png>
 Package pdftex.def Info: giao_dien_trong_tran_co_camera.png  used on input line
- 317.
+ 251.
 (pdftex.def)             Requested size: 220.79367pt x 124.1917pt.
- [35]
-Underfull \hbox (badness 1831) in paragraph at lines 329--330
+ [37 <./web.png (PNG copy)> <./giao_dien_trong_tran_co_camera.png>]
+Underfull \hbox (badness 1831) in paragraph at lines 263--264
 []\T5/ptm/b/n/12 Tr¼nh ^^_i·u phèi nèi ti¸p v  m¡y chõ Web-Socket (\T5/cmtt/m/n
 /12 serial_coordinator.py\T5/ptm/b/n/12 ,
  []
 
-[36 <./web.png (PNG copy)> <./giao_dien_trong_tran_co_camera.png>])
-(sections/04_chuong3.tex [37] [38]
+<hinh2_16.png, id=941, 1027.84pt x 578.16pt>
+File: hinh2_16.png Graphic file (type png)
+<use hinh2_16.png>
+Package pdftex.def Info: hinh2_16.png  used on input line 276.
+(pdftex.def)             Requested size: 418.82375pt x 235.5915pt.
+[38]) (sections/04_chuong3.tex [39 <./hinh2_16.png>] [40]
 CHÆ¯Æ NG 3.
-<banco.png, id=942, 2545.51pt x 1363.0925pt>
+<banco.png, id=956, 2545.51pt x 1363.0925pt>
 File: banco.png Graphic file (type png)
 <use banco.png>
 Package pdftex.def Info: banco.png  used on input line 15.
 (pdftex.def)             Requested size: 220.79367pt x 118.22202pt.
-<vitrixe.png, id=943, 2543.5025pt x 1142.2675pt>
+<vitrixe.png, id=957, 2543.5025pt x 1142.2675pt>
 File: vitrixe.png Graphic file (type png)
 <use vitrixe.png>
 Package pdftex.def Info: vitrixe.png  used on input line 21.
@@ -1614,46 +1647,51 @@ Overfull \hbox (11.92542pt too wide) in paragraph at lines 31--32
 /12 ,
  []
 
-[39
+[41
 
- <./banco.png (PNG copy)> <./vitrixe.png (PNG copy)>] [40] [41]
-
-Package hyperref Warning: Token not allowed in a PDF string (Unicode):
-(hyperref)                removing `math shift' on input line 211.
-
+ <./banco.png (PNG copy)> <./vitrixe.png (PNG copy)>] [42] [43]
 
 Package hyperref Warning: Token not allowed in a PDF string (Unicode):
-(hyperref)                removing `subscript' on input line 211.
+(hyperref)                removing `math shift' on input line 213.
 
 
 Package hyperref Warning: Token not allowed in a PDF string (Unicode):
-(hyperref)                removing `math shift' on input line 211.
+(hyperref)                removing `subscript' on input line 213.
 
-[42] [43] [44]
-Overfull \hbox (4.838pt too wide) in paragraph at lines 297--297
+
+Package hyperref Warning: Token not allowed in a PDF string (Unicode):
+(hyperref)                removing `math shift' on input line 213.
+
+[44] [45] [46]
+Overfull \hbox (4.838pt too wide) in paragraph at lines 299--299
  []|$\OT1/ztmcm/m/n/10 (+3[]3;  \OMS/ztmcm/m/n/10 ^^@\OT1/ztmcm/m/n/10 0[]4)$| 
 
  []
 
 
-Overfull \hbox (3.60774pt too wide) in paragraph at lines 299--299
+Overfull \hbox (3.60774pt too wide) in paragraph at lines 301--301
  []|$\OT1/ztmcm/m/n/10 (450[]0;  450[]0)$| 
  []
 
 
-Overfull \hbox (4.838pt too wide) in paragraph at lines 299--299
+Overfull \hbox (4.838pt too wide) in paragraph at lines 301--301
  []|$\OT1/ztmcm/m/n/10 (+7[]7;  \OMS/ztmcm/m/n/10 ^^@\OT1/ztmcm/m/n/10 5[]0)$| 
 
  []
 
-[45] [46] [47] [48] [49]) (sections/05_ket_luan_phu_luc.tex [50] [51
+[47]
+Overfull \hbox (2.17427pt too wide) in paragraph at lines 365--366
+ [][] 
+ []
 
-
-] [52]
-[53
+[48] [49] [50] [51]) (sections/05_ket_luan_phu_luc.tex [52] [53
 
 
 ] [54] [55
+
+
+]
+[56] [57
 
 
 ]
@@ -1664,7 +1702,7 @@ Overfull \hbox (6.61792pt too wide) in paragraph at lines 153--153
 []|\T5/cmtt/m/n/10 emergency_stop|  
  []
 
-[56] [57]) [58] (do_an_tot_nghiep.aux)
+[58] [59]) [60] (do_an_tot_nghiep.aux)
  ***********
 LaTeX2e <2025-11-01>
 L3 programming layer <2025-12-24>
@@ -1673,13 +1711,13 @@ Package rerunfilecheck Info: File `do_an_tot_nghiep.out' has not changed.
 (rerunfilecheck)             Checksum: F2CFE868014415B0DD6B7FB51538A0C0;30550.
  ) 
 Here is how much of TeX's memory you used:
- 28572 strings out of 467871
- 539272 string characters out of 5418377
- 945974 words of memory out of 5000000
- 56619 multiletter control sequences out of 15000+600000
- 779356 words of font info for 220 fonts, out of 8000000 for 9000
+ 28063 strings out of 467871
+ 531294 string characters out of 5418377
+ 945975 words of memory out of 5000000
+ 56108 multiletter control sequences out of 15000+600000
+ 779045 words of font info for 219 fonts, out of 8000000 for 9000
  1141 hyphenation exceptions out of 8191
- 84i,15n,113p,1503b,986s stack positions out of 10000i,1000n,20000p,200000b,200000s
+ 84i,15n,113p,1476b,860s stack positions out of 10000i,1000n,20000p,200000b,200000s
 <C:/Users/Quang/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/
 cmex10.pfb><C:/Users/Quang/AppData/Local/Programs/MiKTeX/fonts/type1/public/ams
 fonts/cm/cmmi10.pfb><C:/Users/Quang/AppData/Local/Programs/MiKTeX/fonts/type1/p
@@ -1700,9 +1738,9 @@ ers/Quang/AppData/Local/Programs/MiKTeX/fonts/type1/vntex/urwvn/utmri8v.pfb><C:
 /Users/Quang/AppData/Local/Programs/MiKTeX/fonts/type1/vntex/vnr/vntt10.pfb><C:
 /Users/Quang/AppData/Local/Programs/MiKTeX/fonts/type1/vntex/vnr/vntt12.pfb><C:
 /Users/Quang/AppData/Local/Programs/MiKTeX/fonts/type1/vntex/vnr/vntt8.pfb>
-Output written on do_an_tot_nghiep.pdf (75 pages, 5941334 bytes).
+Output written on do_an_tot_nghiep.pdf (77 pages, 8926853 bytes).
 PDF statistics:
- 1205 PDF objects out of 1440 (max. 8388607)
- 278 named destinations out of 1000 (max. 500000)
- 747 words of extra memory for PDF output out of 10000 (max. 10000000)
+ 1219 PDF objects out of 1440 (max. 8388607)
+ 280 named destinations out of 1000 (max. 500000)
+ 777 words of extra memory for PDF output out of 10000 (max. 10000000)
 

@@ -51,7 +51,6 @@ typedef struct {
     int8_t     rssi_dbm;
     uint8_t    last_move_id;
     uint8_t    last_wp_index;
-    uint8_t    line_state;
     uint8_t    last_status;
     uint8_t    last_error_code; // ma loi gan nhat tu RobotStatusPacket
     uint8_t    line_state;      // bits0..4=S1..S5, bit5=contrast_ok, bit6=line_verified

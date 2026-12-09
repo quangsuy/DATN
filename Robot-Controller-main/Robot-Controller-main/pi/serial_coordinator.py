@@ -2,7 +2,6 @@
 
 import json
 import logging
-import logging
 import math
 import secrets
 import time
@@ -79,6 +78,14 @@ class SerialCoordinatorTransport:
     turn_reports: Dict[int, Dict[str, Any]] = field(default_factory=dict)
     last_fault: Optional[Dict[str, Any]] = None
     camera_control: bool = False
+    camera_drive_grace_s: float = 0.65
+    camera_turn_verify_timeout_s: float = 0.75
+    turn_tolerance_deg: float = 5.5
+    turn_trim_max_deg: float = 12.0
+    cruise_pwm: int = 80
+    approach_pwm: int = 70
+    glare_crawl_pwm: int = 74
+    camera_diagnostics: Optional[Any] = None
     motion_cancel: Event = field(default_factory=Event)
 
     def _next_sequence(self) -> int:
@@ -408,6 +415,22 @@ class SerialCoordinatorTransport:
             "ack": res1.get("ack", {}),
         }
 
+    def _camera_watch(self, robot_id: Optional[int]) -> None:
+        diag = self.camera_diagnostics
+        if diag is not None and hasattr(diag, "watch_robot"):
+            try:
+                diag.watch_robot(robot_id)
+            except Exception:  # noqa: BLE001 - chẩn đoán không được làm hỏng điều khiển
+                log.debug("camera watch_robot failed", exc_info=True)
+
+    def _camera_dump(self, robot_id: int, reason: str) -> None:
+        diag = self.camera_diagnostics
+        if diag is not None and hasattr(diag, "dump_diagnostics"):
+            try:
+                diag.dump_diagnostics(f"robot #{robot_id} dung: {reason}", robot_id)
+            except Exception:  # noqa: BLE001
+                log.debug("camera dump_diagnostics failed", exc_info=True)
+
     def _drive(self, robot_id: int, left: int, right: int, *, line: bool = False, lease_ms: int = 350) -> None:
         self._write_packet(encode_message(self._next_sequence(), "drive", {
             "robot_id": robot_id, "left": left, "right": right, "line": line, "lease_ms": lease_ms,
@@ -444,10 +467,13 @@ class SerialCoordinatorTransport:
             turn_deadline = 0.0
             turn_done_at = None
             turn_aligned_frames = 0
+            turn_trims = 0
             turn_heading = None
             turn_start_heading = None
             best_distance = math.inf
             progress_at = monotonic()
+            last_remaining = math.hypot(bx - ax, by - ay)
+            last_grace_drive_at = 0.0
             try:
                 while monotonic() < deadline:
                     if self.motion_cancel.is_set():
@@ -457,14 +483,28 @@ class SerialCoordinatorTransport:
                     now = monotonic()
                     stamp = pose.get("last_seen", 0) if pose else 0
                     if not pose or not last_frame < stamp <= now or now - stamp > 0.35:
-                        if now - last_seen_at >= 0.50:
+                        gap_s = now - last_seen_at
+                        in_straight_line_cruise = (
+                            driving and not approaching and turn is None and stopped_at is None
+                        )
+                        loss_limit_s = 0.50 + (self.camera_drive_grace_s if in_straight_line_cruise else 0.0)
+                        if gap_s >= loss_limit_s:
                             return {
                                 "status": "camera_tracking_lost",
                                 "wp_index": index,
-                                "camera_gap_ms": round(1000 * (now - last_seen_at)),
+                                "camera_gap_ms": round(1000 * gap_s),
                                 "camera_pose": "missing" if not pose else
                                                "repeated" if stamp <= last_frame else "invalid_timestamp",
                             }
+                        if (
+                            in_straight_line_cruise
+                            and gap_s >= 0.22
+                            and (gap_s - 0.22) <= self.camera_drive_grace_s
+                            and last_remaining > 35.0
+                            and (now - last_grace_drive_at) >= 0.12
+                        ):
+                            self._drive(robot_id, self.glare_crawl_pwm, self.glare_crawl_pwm, line=True, lease_ms=180)
+                            last_grace_drive_at = now
                         time.sleep(0.015)
                         continue
                     last_frame = stamp
@@ -483,14 +523,25 @@ class SerialCoordinatorTransport:
                         if distance > 35:
                             return {"status": "camera_stopped_outside_target"}
                         if self.on_event:
+                            rstate = self.robot_states.get(robot_id, {})
+                            line_bits = rstate.get("line_bits")
+                            line_verified = bool(rstate.get("line_verified", False))
+                            verify_status = (
+                                f"CAMERA + LINE_BITS={line_bits} OK"
+                                if line_verified and line_bits
+                                else "CAMERA OK"
+                            )
                             self.on_event({
                                 "type": "waypoint_verified", "robot_id": robot_id, "wp_index": index,
-                                "wp_count": len(path.waypoints), "verified_by": "camera", "status": "CAMERA OK",
+                                "wp_count": len(path.waypoints), "verified_by": "camera", "status": verify_status,
                                 "target_x_mm": bx, "target_y_mm": by, "x_mm": x, "y_mm": y,
                                 "cam_error_mm": round(distance, 1),
+                                "line_bits": line_bits,
+                                "line_verified": line_verified,
                             })
                         break
                     remaining = (bx - x) * along_x + (by - y) * along_y
+                    last_remaining = remaining
                     if turn is None and (distance <= 28 or (approaching and remaining <= 0)):
                         self._drive(robot_id, 0, 0)
                         stopped_at = monotonic()
@@ -525,7 +576,7 @@ class SerialCoordinatorTransport:
                                 "heading_error_deg": round(residual, 1),
                             }
                             log.info("Camera turn check for robot %s: %s", robot_id, details)
-                            if abs(residual) <= 10.0:
+                            if abs(residual) <= self.turn_tolerance_deg:
                                 turn_aligned_frames += 1
                             else:
                                 turn_aligned_frames = 0
@@ -535,7 +586,21 @@ class SerialCoordinatorTransport:
                                 driving = True
                                 best_distance = distance
                                 progress_at = now
-                            elif now - turn_done_at >= 0.35:
+                            elif (turn_trims < 1
+                                  and -self.turn_trim_max_deg <= residual < -self.turn_tolerance_deg):
+                                # Firmware chỉ quay theo chiều kim đồng hồ: chỉ bù được khi xe quay THIẾU.
+                                turn_trims += 1
+                                turn = {"robot_id": robot_id, "turn_id": secrets.randbelow(65536),
+                                        "direction": "right",
+                                        "angle_mrad": max(1, round(math.radians(-residual) * 1000))}
+                                self.turn_reports.pop(robot_id, None)
+                                turn_start_heading = heading
+                                turn_done_at = None
+                                turn_aligned_frames = 0
+                                turn_deadline = now + 3.0
+                                deadline = max(deadline, turn_deadline + 15.0)
+                                log.info("Quay bu tinh robot %s: %.1f deg", robot_id, -residual)
+                            elif now - turn_done_at >= self.camera_turn_verify_timeout_s:
                                 return {"status": "camera_turn_mismatch", **details}
                         if turn is not None:
                             if turn_done_at is None:
@@ -570,7 +635,7 @@ class SerialCoordinatorTransport:
                             return {"status": "camera_forward_stalled"}
                         # Limit cruise speed to reduce motion blur while
                         # ArUco supplies the control feedback.
-                        pwm = 58 if approaching else 75
+                        pwm = self.approach_pwm if approaching else self.cruise_pwm
                         # Steering ownership is exclusive: TCRT mid-segment,
                         # bounded camera steering during the final approach.
                         steer = round(max(-9, min(9, 35 * math.sin(clockwise)))) if approaching else 0
@@ -588,11 +653,17 @@ class SerialCoordinatorTransport:
     def execute(self, robot_id: int, path: MotionPath, move_id: int = 0) -> dict:
         """Send each waypoint in the path, monitor in-transit pose, and verify closed-loop after each waypoint."""
         if self.camera_control:
-            result = self._execute_camera_path(robot_id, path)
+            self._camera_watch(robot_id)
+            try:
+                result = self._execute_camera_path(robot_id, path)
+            finally:
+                self._camera_watch(None)
             if result["status"] != "completed":
                 logging.getLogger(__name__).warning(
                     "Camera motion stopped for robot %s: %s", robot_id, result
                 )
+                if str(result.get("status", "")).startswith("camera_"):
+                    self._camera_dump(robot_id, str(result["status"]))
             return result
         last_ack_payload: Dict[str, Any] = {}
         verifications: List[Dict[str, Any]] = []

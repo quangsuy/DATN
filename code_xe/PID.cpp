@@ -256,7 +256,7 @@ static LineRunState s_localLine, s_serverLine;
 
 // line_run_base: tốc độ cơ sở tối đa khi đi thẳng sau khi kẹp.
 static float line_run_base(void) {
-    return clampf((float)LINE_RUN_BASE_PWM, (float)MIN_DRIVE_PWM, (float)PWM_MAX);
+    return clampf((float)LINE_RUN_BASE_PWM, (float)MIN_DRIVE_PWM, (float)MAX_DRIVE_PWM);
 }
 
 // line_run_stop: thoát chế độ chạy bám line, dừng động cơ.
