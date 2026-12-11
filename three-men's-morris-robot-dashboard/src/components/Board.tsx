@@ -1,3 +1,4 @@
+import { wsService } from '../network/websocket';
 import React from 'react';
 import { BOARD_NODES, BOARD_LINES, STAGING_BAYS } from '../game/gameRules';
 import { RobotInfo, MoveStep, GamePhase, TeamColors } from '../types';
@@ -126,7 +127,7 @@ export const Board: React.FC<BoardProps> = ({
         {/* Left Bays: Team 1 (Rovers 1, 2, 3) */}
         <div className="absolute left-1.5 top-0 bottom-0 flex flex-col justify-around py-8 z-10">
           {[1, 2, 3].map((id) => {
-            const rover = robots.find((r) => (r.bayId ?? r.id) === id && r.currentNode === null);
+            const rover = robots.find((r) => (r.bayId ?? r.id) === id && r.currentNode === null && r.status !== 'moving');
             const t1Color = teamColors?.team1 || '#06b6d4';
             if (!rover || (activeMoveStep?.robotId === rover.id && rover.status === 'moving')) {
               return (
@@ -159,7 +160,7 @@ export const Board: React.FC<BoardProps> = ({
         {/* Right Bays: Team 2 (Rovers 4, 5, 6) */}
         <div className="absolute right-1.5 top-0 bottom-0 flex flex-col justify-around py-8 z-10">
           {[4, 5, 6].map((id) => {
-            const rover = robots.find((r) => (r.bayId ?? r.id) === id && r.currentNode === null);
+            const rover = robots.find((r) => (r.bayId ?? r.id) === id && r.currentNode === null && r.status !== 'moving');
             const t2Color = teamColors?.team2 || '#f97316';
             if (!rover || (activeMoveStep?.robotId === rover.id && rover.status === 'moving')) {
               return (
@@ -254,7 +255,7 @@ export const Board: React.FC<BoardProps> = ({
         })}
 
         {/* Animated Robot In-Transit along A* Waypoints */}
-        {movingRobot && animatedRobotPos && (
+        {movingRobot && (movingRobot.status === 'moving' || !wsService.isSimulated) && animatedRobotPos && (
           <div
             id="active-driving-rover"
             className="absolute z-30 transition-none pointer-events-none"

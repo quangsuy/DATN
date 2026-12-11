@@ -1,24 +1,35 @@
 \babel@toc {vietnamese}{}\relax 
 \addvspace {10\p@ }
 \addvspace {10\p@ }
-\contentsline {figure}{\numberline {2.1}{\ignorespaces Sơ đồ kiến trúc chức năng tổng thể 3 tầng và vòng phản hồi kép của hệ thống}}{15}{figure.caption.15}%
-\contentsline {figure}{\numberline {2.2}{\ignorespaces Lưu đồ thuật toán ra quyết định Minimax tích hợp cắt tỉa Alpha-Beta, bảng băm chuyển vị và tra cứu đối xứng $D_4$}}{21}{figure.caption.17}%
-\contentsline {figure}{\numberline {2.3}{\ignorespaces Mô hình đồ thị mạng vạch vật lý $15$ đỉnh ($9$ nút bàn cờ và $6$ ô chờ) trong hệ tọa độ điều khiển gốc $A1(0;0)$}}{23}{figure.caption.18}%
-\contentsline {figure}{\numberline {2.4}{\ignorespaces Lưu đồ thuật toán quy hoạch lộ trình và điều phối nhường đường hợp tác đa robot BFS -- LIFO Stack}}{25}{figure.caption.19}%
-\contentsline {figure}{\numberline {2.5}{\ignorespaces Mô hình hình học tia chiếu 3D và sai số thị sai hướng tâm $\Delta r$ do độ cao thẻ ArUco trên nóc robot}}{27}{figure.caption.20}%
-\contentsline {figure}{\numberline {2.6}{\ignorespaces Sơ đồ khối kiến trúc phần cứng và phân tách miền nguồn trên mỗi robot tự hành}}{28}{figure.caption.21}%
-\contentsline {figure}{\numberline {2.7}{\ignorespaces Sơ đồ nguyên lý khối nguồn hai tầng MP1584EN ($5{,}0\text { V}$) và AMS1117 ($3{,}3\text { V}$)}}{30}{figure.caption.22}%
-\contentsline {figure}{\numberline {2.8}{\ignorespaces Sơ đồ nguyên lý khối ESP32-WROOM-32D, cầu H DRV8833, ngắt Encoder và MPU6050}}{30}{figure.caption.23}%
-\contentsline {figure}{\numberline {2.9}{\ignorespaces Sơ đồ nguyên lý khối dãy 5 cảm biến TCRT5000L và dải 5 LED định địa chỉ WS2812B}}{30}{figure.caption.24}%
-\contentsline {figure}{\numberline {2.10}{\ignorespaces Thiết kế mạch in PCB hai lớp và kết cấu khung cơ khí của xe tự hành}}{31}{figure.caption.25}%
-\contentsline {figure}{\numberline {2.11}{\ignorespaces Sản phẩm phần cứng thực tế của cụm 6 robot tự hành sau khi chế tạo hoàn chỉnh}}{32}{figure.caption.27}%
-\contentsline {figure}{\numberline {2.12}{\ignorespaces Kiến trúc tách lớp bất đồng bộ giữa truyền thông, ngắt IRAM và điều khiển $200\text { Hz}$ trên Robot ESP32}}{34}{figure.caption.28}%
-\contentsline {figure}{\numberline {2.13}{\ignorespaces Kiến trúc đa nhiệm 5 tác vụ FreeRTOS trên 2 nhân của bộ điều phối ESP32 Coordinator}}{35}{figure.caption.29}%
-\contentsline {figure}{\numberline {2.14}{\ignorespaces Cấu trúc trường byte của giao thức nhị phân ESP-NOW hai chiều giữa Coordinator và 6 Robot}}{37}{figure.caption.31}%
-\contentsline {figure}{\numberline {2.15}{\ignorespaces Giao diện giám sát và điều khiển hệ thống đa robot qua trình duyệt Web}}{37}{figure.caption.32}%
-\contentsline {figure}{\numberline {2.16}{\ignorespaces Biểu đồ trình tự tích hợp khép kín một chu kỳ nước đi và cơ chế giám sát -- xác minh hai tầng}}{39}{figure.caption.33}%
+\contentsline {figure}{\numberline {2.1}{\ignorespaces Sơ đồ kiến trúc chức năng tổng thể 3 tầng và vòng phản hồi kép của hệ thống}}{16}{figure.caption.19}%
+\contentsline {figure}{\numberline {2.2}{\ignorespaces Lưu đồ thuật toán ra quyết định Minimax tích hợp cắt tỉa Alpha-Beta, bảng băm chuyển vị và tra cứu đối xứng $D_4$}}{22}{figure.caption.21}%
+\contentsline {figure}{\numberline {2.3}{\ignorespaces Mô hình đồ thị mạng vạch vật lý $15$ đỉnh ($9$ nút bàn cờ và $6$ ô chờ) trong hệ tọa độ điều khiển gốc $A1(0;0)$}}{24}{figure.caption.22}%
+\contentsline {figure}{\numberline {2.4}{\ignorespaces Lưu đồ quy hoạch và nhường đường BFS--LIFO}}{26}{figure.caption.23}%
+\contentsline {figure}{\numberline {2.5}{\ignorespaces Mô hình hình học tia chiếu 3D và sai số thị sai hướng tâm $\Delta r$ do độ cao thẻ ArUco trên nóc robot}}{28}{figure.caption.25}%
+\contentsline {figure}{\numberline {2.6}{\ignorespaces Máy tính đơn bo Raspberry Pi 3 Model B dùng làm nền tảng xử lý trung tâm}}{30}{figure.caption.26}%
+\contentsline {figure}{\numberline {2.7}{\ignorespaces Hai mặt của bo phát triển ESP32 DevKit V1}}{31}{figure.caption.27}%
+\contentsline {figure}{\numberline {2.8}{\ignorespaces Mô-đun DRV8833 và nguyên tắc kết nối hai động cơ DC}}{32}{figure.caption.28}%
+\contentsline {figure}{\numberline {2.9}{\ignorespaces Động cơ N20 với hộp giảm tốc và encoder gắn phía sau}}{33}{figure.caption.29}%
+\contentsline {figure}{\numberline {2.10}{\ignorespaces Mô-đun MPU6050 và các trục đo gắn với cảm biến}}{34}{figure.caption.30}%
+\contentsline {figure}{\numberline {2.11}{\ignorespaces Phần tử phát và thu hồng ngoại dùng trong mảng dò vạch}}{35}{figure.caption.31}%
+\contentsline {figure}{\numberline {2.12}{\ignorespaces LED WS2812B và các chân nguồn, dữ liệu vào và dữ liệu ra}}{36}{figure.caption.32}%
+\contentsline {figure}{\numberline {2.13}{\ignorespaces Mô-đun hạ áp minh họa sử dụng XL1509}}{37}{figure.caption.33}%
+\contentsline {figure}{\numberline {2.14}{\ignorespaces Bố trí chân họ ổn áp 1117, minh họa bằng biến thể LM1117-ADJ}}{38}{figure.caption.34}%
+\contentsline {figure}{\numberline {2.15}{\ignorespaces Sơ đồ khối kiến trúc phần cứng và phân tách miền nguồn trên mỗi robot tự hành}}{39}{figure.caption.35}%
+\contentsline {figure}{\numberline {2.16}{\ignorespaces Sơ đồ nguyên lý khối nguồn hai tầng XL1509 ($5{,}0\text { V}$) và AMS1117 ($3{,}3\text { V}$)}}{40}{figure.caption.36}%
+\contentsline {figure}{\numberline {2.17}{\ignorespaces Sơ đồ nguyên lý khối ESP32-WROOM-32D, cầu H DRV8833, ngắt Encoder và MPU6050}}{40}{figure.caption.37}%
+\contentsline {figure}{\numberline {2.18}{\ignorespaces Sơ đồ nguyên lý khối dãy 5 cảm biến TCRT5000L và dải 5 LED định địa chỉ WS2812B}}{40}{figure.caption.38}%
+\contentsline {figure}{\numberline {2.19}{\ignorespaces Thiết kế mạch in PCB hai lớp và kết cấu khung cơ khí của xe tự hành}}{41}{figure.caption.39}%
+\contentsline {figure}{\numberline {2.20}{\ignorespaces Sản phẩm phần cứng thực tế của cụm 6 robot tự hành sau khi chế tạo hoàn chỉnh}}{42}{figure.caption.41}%
+\contentsline {figure}{\numberline {2.21}{\ignorespaces Kiến trúc tách lớp bất đồng bộ giữa truyền thông, ngắt IRAM và điều khiển $200\text { Hz}$ trên Robot ESP32}}{44}{figure.caption.42}%
+\contentsline {figure}{\numberline {2.22}{\ignorespaces Kiến trúc đa nhiệm 5 tác vụ FreeRTOS trên 2 nhân của bộ điều phối ESP32 Coordinator}}{45}{figure.caption.43}%
+\contentsline {figure}{\numberline {2.23}{\ignorespaces Cấu trúc trường byte của giao thức nhị phân ESP-NOW hai chiều giữa Coordinator và 6 Robot}}{47}{figure.caption.45}%
+\contentsline {figure}{\numberline {2.24}{\ignorespaces Giao diện giám sát và điều khiển hệ thống đa robot qua trình duyệt Web}}{47}{figure.caption.46}%
+\contentsline {figure}{\numberline {2.25}{\ignorespaces Biểu đồ trình tự tích hợp khép kín một chu kỳ nước đi và cơ chế giám sát -- xác minh hai tầng}}{50}{figure.caption.50}%
 \addvspace {10\p@ }
-\contentsline {figure}{\numberline {3.1}{\ignorespaces Mô hình không gian sa bàn thực nghiệm, hệ trục tọa độ chuẩn và bố trí thẻ định vị ArUco}}{41}{figure.caption.34}%
-\contentsline {figure}{\numberline {3.2}{\ignorespaces Biểu đồ thực nghiệm tách biệt thành phần tối ưu tại $d = 6$ và quan hệ độ chính xác -- thời gian theo độ sâu $d$}}{44}{figure.caption.38}%
-\contentsline {figure}{\numberline {3.3}{\ignorespaces Phân bố sai số thị sai 7 nút trên sa bàn và kết quả đối chứng sau khi áp dụng chiếu phẳng 3D ở độ cao $1400\text { mm}$}}{48}{figure.caption.42}%
-\contentsline {figure}{\numberline {3.4}{\ignorespaces Biểu đồ phân rã quãng đường điều phối 4 kịch bản đa robot và đối chứng sai số dừng tâm nút}}{49}{figure.caption.44}%
+\contentsline {figure}{\numberline {3.1}{\ignorespaces Mô hình không gian sa bàn thực nghiệm, hệ trục tọa độ chuẩn và bố trí thẻ định vị ArUco}}{52}{figure.caption.51}%
+\contentsline {figure}{\numberline {3.2}{\ignorespaces Bố trí điện thoại thu ảnh phía trên sa bàn và các thẻ ArUco gắn trên robot}}{53}{figure.caption.52}%
+\contentsline {figure}{\numberline {3.3}{\ignorespaces Biểu đồ thực nghiệm tách biệt thành phần tối ưu tại $d = 6$ và quan hệ độ chính xác -- thời gian theo độ sâu $d$}}{57}{figure.caption.58}%
+\contentsline {figure}{\numberline {3.4}{\ignorespaces Phân bố sai số thị sai 7 nút trên sa bàn và kết quả đối chứng sau khi áp dụng chiếu phẳng 3D ở độ cao $1400\text { mm}$}}{61}{figure.caption.62}%
+\contentsline {figure}{\numberline {3.5}{\ignorespaces Biểu đồ phân rã quãng đường điều phối 4 kịch bản đa robot và đối chứng sai số dừng tâm nút}}{62}{figure.caption.64}%
+\contentsline {figure}{\numberline {3.6}{\ignorespaces Giao diện giám sát khi chọn nước đi B2 $\rightarrow $ C3 cho robot số 1 trong lượt của đội xanh}}{63}{figure.caption.65}%

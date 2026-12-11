@@ -1,3 +1,4 @@
+import { planDemo, validateMotions, type DemoMotion } from '../robot/demoPlanner';
 // WebSocket Manager with Authoritative Pi Backend + Offline Demo Simulation Fallback
 import { WSServerEvent, WSClientAction } from './protocol';
 import {
@@ -228,13 +229,16 @@ class LocalSimulationEngine {
   private busy: boolean = false;
   private timers: any[] = [];
 
-  constructor(private emit: (event: WSServerEvent) => void) {}
+  private generation = 0;
+  constructor(private emit: (event: WSServerEvent) => void,
+              private plan: (robot:number, goal:number, positions:number[]) => Promise<DemoMotion[]>) {}
 
   private canonicalStateKey(b: (number | null)[], turn: 1 | 2): string {
     return `${b.map((c) => (c === null ? '0' : String(c))).join('')}:${turn}`;
   }
 
   public clearTimers() {
+    this.generation++;
     this.timers.forEach((t) => clearTimeout(t));
     this.timers = [];
     this.busy = false;
@@ -298,63 +302,7 @@ class LocalSimulationEngine {
     return { winner: null, line: null };
   }
 
-  private bfsRoute(start: number, goal: number, blocked: Set<number>): number[] | null {
-    if (start === goal) return [start];
-    const queue: number[][] = [[start]];
-    const visited = new Set<number>([start]);
-    while (queue.length > 0) {
-      const path = queue.shift()!;
-      const curr = path[path.length - 1];
-      for (const nxt of BOARD_NODES[curr].connectedNeighbors) {
-        if (nxt === goal) return [...path, nxt];
-        if (!visited.has(nxt) && !blocked.has(nxt)) {
-          visited.add(nxt);
-          queue.push([...path, nxt]);
-        }
-      }
-    }
-    return null;
-  }
-
-  private findEvasionChain(entryNode: number, targetNode: number): { robotId: number; from: number; to: number }[] {
-    const occupiedMap = new Map<number, number>();
-    for (let rid = 1; rid <= 6; rid++) {
-      const n = this.robotNodes[rid];
-      if (n !== null) occupiedMap.set(n, rid);
-    }
-    if (!occupiedMap.has(entryNode)) return [];
-
-    const queue: number[][] = [[entryNode]];
-    const visited = new Set<number>([entryNode]);
-    let slidingPath: number[] | null = null;
-    while (queue.length > 0) {
-      const path = queue.shift()!;
-      const curr = path[path.length - 1];
-      if (!occupiedMap.has(curr) && curr !== targetNode) {
-        slidingPath = path;
-        break;
-      }
-      for (const nb of BOARD_NODES[curr].connectedNeighbors) {
-        if (!visited.has(nb)) {
-          visited.add(nb);
-          queue.push([...path, nb]);
-        }
-      }
-    }
-    if (!slidingPath) return [];
-    const steps: { robotId: number; from: number; to: number }[] = [];
-    for (let i = slidingPath.length - 1; i > 0; i--) {
-      const from = slidingPath[i - 1];
-      const to = slidingPath[i];
-      const rid = occupiedMap.get(from)!;
-      steps.push({ robotId: rid, from, to });
-      occupiedMap.set(to, rid);
-      occupiedMap.delete(from);
-    }
-    return steps;
-  }
-
-  public executeMove(player: 1 | 2, robotId: number, fromNode: number | null, toNode: number) {
+  public async executeMove(player: 1 | 2, robotId: number, fromNode: number | null, toNode: number) {
     if (this.busy || this.winner !== null || this.isDraw) return;
     if (player !== this.currentPlayer) {
       this.emit({ type: 'fault', robot_id: robotId, message: 'Chưa tới lượt của đội này' });
@@ -381,93 +329,43 @@ class LocalSimulationEngine {
     }
 
     this.busy = true;
-    let delayMs = 0;
-    const evasionSteps = this.phase === 'drop' ? this.findEvasionChain(BAY_ENTRY_NODES[robotId], toNode) : [];
-
-    // 1. Push blocking robots aside (BFS Stack Evasion)
-    evasionSteps.forEach((step) => {
-      this.schedule(() => {
-        this.emit({
-          type: 'evasion_step',
-          action: 'clear_bay_entrance',
-          robot_id: step.robotId,
-          from_node: step.from,
-          to_node: step.to,
-        });
-        this.emitMotion(step.robotId, step.from, step.to, [step.from, step.to], 500, true);
-      }, delayMs);
-      delayMs += 550;
-    });
-
-    // 2. Main robot motion
-    this.schedule(() => {
-      let nodePath: number[] = [];
-      let waypoints: { x: number; y: number; label?: string }[] = [];
-      if (fromNode === null) {
-        const entry = BAY_ENTRY_NODES[robotId];
-        const blocked = new Set<number>();
-        for (let r = 1; r <= 6; r++) {
-          if (r !== robotId && this.robotNodes[r] !== null) blocked.add(this.robotNodes[r]!);
-        }
-        evasionSteps.forEach((s) => {
-          blocked.delete(s.from);
-          blocked.add(s.to);
-        });
-        nodePath = this.bfsRoute(entry, toNode, blocked) || [entry, toNode];
-        const bay = BAY_COORDS_MM[robotId];
-        waypoints = [
-          { x: bay.x, y: bay.y, label: `BAY-${robotId}` },
-          ...nodePath.map((n) => ({ x: NODE_COORDS_MM[n].x, y: NODE_COORDS_MM[n].y, label: BOARD_NODES[n].label })),
-        ];
-      } else {
-        nodePath = [fromNode, toNode];
-        waypoints = nodePath.map((n) => ({
-          x: NODE_COORDS_MM[n].x,
-          y: NODE_COORDS_MM[n].y,
-          label: BOARD_NODES[n].label,
-        }));
+    const generation = this.generation;
+    const positions = Array.from({length:6}, (_,i) => this.robotNodes[i+1] ?? i+9);
+    let motions: DemoMotion[];
+    try {
+      motions = await this.plan(robotId, toNode, positions);
+      validateMotions(motions, positions, robotId, toNode);
+    } catch (error) {
+      if (generation === this.generation) {
+        this.busy = false;
+        this.emit({type:'fault', robot_id:robotId, message:String(error)});
       }
-
-      const durationMs = Math.max(650, (waypoints.length - 1) * 420);
-      this.emit({
-        type: 'astar_result',
-        planner: nodePath.length <= 2 ? 'direct_edge' : 'astar',
-        start: fromNode ?? entryNodeFor(robotId),
-        goal: toNode,
-        path: nodePath,
-        cost: (nodePath.length - 1) * 100,
-        explored_count: nodePath.length,
-        calc_ms: 1,
-      });
-      this.emit({
-        type: 'move_start',
-        robot_id: robotId,
-        start: fromNode ?? `BAY-${robotId}`,
-        goal: toNode,
-        path: nodePath,
-        waypoints,
-        duration_ms: durationMs,
-      });
-      this.emit({ type: 'robot_status', robot_id: robotId, status: 'moving', position: 'MOVING' });
-    }, delayMs);
-
-    const mainMoveDuration = 750;
-    delayMs += mainMoveDuration;
-
-    // 3. Restore displaced robots in LIFO order
-    [...evasionSteps].reverse().forEach((step) => {
+      return;
+    }
+    if (generation !== this.generation) return;
+    const label = (n:number) => n < 9 ? BOARD_NODES[n].label : 'BAY-'+(n-8);
+    let delayMs = 0;
+    for (const {phase, robot, route} of motions) {
+      const from = route[0], to = route.at(-1)!;
+      const aux = phase !== 'primary_path';
+      const duration = 560 * (route.length-1);
       this.schedule(() => {
-        this.emit({
-          type: 'evasion_step',
-          action: 'restore_blocking_robot',
-          robot_id: step.robotId,
-          from_node: step.to,
-          to_node: step.from,
-        });
-        this.emitMotion(step.robotId, step.to, step.from, [step.to, step.from], 500, true);
-      }, delayMs);
-      delayMs += 550;
-    });
+        if (aux) this.emit({type:'evasion_step', robot_id:robot, from_node:from, to_node:to,
+          action:phase === 'pre_yield_steps' ? 'push' : 'restore_blocking_robot'});
+        else this.emit({type:'astar_result',start:fromNode ?? entryNodeFor(robot),goal:to,
+          path:route.filter(n => n<9),cost:route.length-1, explored_count:route.length,calc_ms:0});
+        this.emit({type:'move_start',demo_phase:phase,robot_id:robot,start:from<9?from:label(from),goal:to<9?to:label(to),
+          path:route.map(n => n<9?n:label(n)), duration_ms:duration,
+          waypoints:route.map(n => ({...(n<9?NODE_COORDS_MM[n]:BAY_COORDS_MM[n-8]),label:label(n)}))});
+        this.emit({type:'robot_status',robot_id:robot,status:'moving',position:'MOVING'});
+      },delayMs);
+      delayMs += duration;
+      this.schedule(() => {
+        this.emit({type:'robot_status',robot_id:robot,status:'arrived',position:to<9?String(to):label(to)});
+        if (aux) this.emit({type:'move_complete',robot_id:robot,goal:to<9?to:label(to),board:[...this.board],auxiliary:true});
+      },delayMs);
+      delayMs += 50;
+    }
 
     // 4. Commit logical board state
     this.schedule(() => {
@@ -545,28 +443,6 @@ class LocalSimulationEngine {
         this.schedule(() => this.runAiTurn(), 400);
       }
     }, delayMs);
-  }
-
-  private emitMotion(robotId: number, from: number, to: number, nodePath: number[], durationMs: number, aux: boolean) {
-    this.emit({
-      type: 'move_start',
-      robot_id: robotId,
-      start: from,
-      goal: to,
-      path: nodePath,
-      waypoints: nodePath.map((n) => ({ x: NODE_COORDS_MM[n].x, y: NODE_COORDS_MM[n].y, label: BOARD_NODES[n].label })),
-      duration_ms: durationMs,
-    });
-    this.schedule(() => {
-      this.emit({ type: 'robot_status', robot_id: robotId, status: 'arrived', position: String(to) });
-      this.emit({
-        type: 'move_complete',
-        robot_id: robotId,
-        goal: to,
-        board: [...this.board],
-        auxiliary: aux,
-      });
-    }, durationMs - 40);
   }
 
   private runAiTurn() {
@@ -848,6 +724,7 @@ class WebSocketService {
   // Mặc định bật Chế độ Mô phỏng Demo để mở web lên là chơi & trình chiếu được ngay
   public isSimulated: boolean = true;
   private pendingActions: WSClientAction[] = [];
+  private demoRequest = 0;
   private localSim: LocalSimulationEngine;
 
   // Telemetry state
@@ -877,7 +754,33 @@ class WebSocketService {
   private simCoordSeq: number = 1;
 
   constructor() {
-    this.localSim = new LocalSimulationEngine((ev) => this.broadcast(ev));
+    this.localSim = new LocalSimulationEngine(ev => {
+      if (ev.type === 'move_start') this.addLog('move', 'Xe #'+ev.robot_id+' · '+ev.waypoints.map(p=>p.label).join(' → '));
+      if (ev.type === 'evasion_step') this.addLog('move', (ev.action === 'restore_blocking_robot' ? 'Hoàn trả' : 'Nhường đường')+' · Xe #'+ev.robot_id);
+      this.broadcast(ev);
+    }, async (robot,goal,positions) => {
+      if (this.socket?.readyState !== WebSocket.OPEN) return planDemo(robot,goal,positions);
+      const socket = this.socket;
+      return new Promise<DemoMotion[]>((resolve,reject) => {
+        const request = ++this.demoRequest;
+        const cleanup = () => {
+          clearTimeout(timer);
+          socket.removeEventListener('message', receive);
+          socket.removeEventListener('close', closed);
+        };
+        const closed = () => { cleanup(); reject(Error('Mất kết nối bộ lập tuyến.')); };
+        const receive = (event:MessageEvent) => {
+          const reply = JSON.parse(event.data);
+          if (reply.type !== 'demo_plan' || reply.request !== request) return;
+          cleanup();
+          if (reply.error) reject(Error(reply.error)); else resolve(reply.motions);
+        };
+        const timer = setTimeout(() => {cleanup(); reject(Error('Máy chủ chưa trả kế hoạch Demo.'));},4000);
+        socket.addEventListener('message',receive);
+        socket.addEventListener('close',closed);
+        socket.send(JSON.stringify({type:'plan_demo',request,robot,goal,positions}));
+      });
+    });
     this.addLog('info', "Khởi tạo hệ thống điều khiển Three Men's Morris (Raspberry Pi 3 & ESP32 Coordinator)");
     this.startTelemetryHeartbeat();
   }
@@ -1107,6 +1010,7 @@ class WebSocketService {
   }
 
   public setSimulationMode(enabled: boolean) {
+    if (this.isSimulated !== enabled) this.localSim.clearTimers();
     this.isSimulated = enabled;
     this.telemetry.simulationMode = enabled;
     this.telemetry.esp32Status = enabled ? 'simulated' : (this.isConnected ? 'online' : 'offline');

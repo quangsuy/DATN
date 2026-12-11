@@ -28,8 +28,19 @@ Toàn bộ các thực nghiệm trong chương này được tiến hành trên 
 Cấu hình chi tiết của môi trường đo kiểm gồm:
 \begin{itemize}
   \item \textbf{Hệ thống thị giác trên cao:} Camera IP Webcam thu luồng MJPEG độ phân giải $720 \times 480\text{ px}$, treo cố định ở độ cao thực tế $H_{\text{cam}} = 1400\text{ mm}$ so với mặt sàn ($Z = 0$), tọa độ hình chiếu thẳng đứng của tâm ống kính trong hệ quy chiếu gốc $A1(0;0)$ được đo xác lập tại $(X_{\text{nadir}}, Y_{\text{nadir}}) = (451;\ 992)\text{ mm}$, chiều cao thẻ ArUco \texttt{DICT\_5X5\_100} trên nóc mỗi robot là $h_{\text{tag}} = 60\text{ mm}$.
-  \item \textbf{Tầng xử lý trung tâm và truyền thông:} Máy chủ điều hành chạy dịch vụ Python (\texttt{camera\_service}, \texttt{backend}, \texttt{minimax}, \texttt{board\_planner}, \texttt{serial\_coordinator}) kết nối qua cáp USB-UART0 ($115200\text{ bps}$) tới ESP32 Coordinator (\texttt{MAC 38:18:2B:B1:BC:E4}, FreeRTOS 5 tác vụ) và giao tiếp không dây ESP-NOW kênh 1 ($2{,}4\text{ GHz}$) với 6 xe tự hành ESP32-WROOM-32D.
+  \item \textbf{Tầng xử lý trung tâm và truyền thông:} Máy chủ điều hành chạy dịch vụ Python (\texttt{camera\_service}, \texttt{backend}, \texttt{minimax}, \texttt{board\_planner}, \texttt{serial\_coordinator}) kết nối qua cáp USB--UART (cổng UART số 0) ($115200\text{ bps}$) tới ESP32 Coordinator (\texttt{MAC 38:18:2B:B1:BC:E4}, FreeRTOS 5 tác vụ) và giao tiếp không dây ESP-NOW kênh 1 ($2{,}4\text{ GHz}$) với 6 xe tự hành ESP32-WROOM-32D.
 \end{itemize}
+
+Hình~\ref{fig:sa_ban_thuc_te} minh họa cách bố trí thiết bị thu ảnh trong quá trình thực nghiệm. Điện thoại được cố định trên giá đỡ phía trên sa bàn và chạy ứng dụng IP Webcam. Các mốc ArUco ở bốn góc xác lập hệ tọa độ bàn cờ, còn thẻ gắn trên mỗi robot cho phép hệ thống nhận diện xe và ước lượng vị trí, góc hướng của xe trên mặt bàn.
+
+\begin{figure}[H]
+\centering
+\includegraphics[angle=90,origin=c,width=0.78\linewidth]{sa_ban_co_thuc_te.png}
+\caption{Bố trí điện thoại thu ảnh phía trên sa bàn và các thẻ ArUco gắn trên robot}
+\label{fig:sa_ban_thuc_te}
+\end{figure}
+
+Raspberry Pi 3 Model B là thiết bị trung tâm theo thiết kế. Các bảng hiệu năng dưới đây ghi kết quả của phiên thử; hồ sơ hiện có chưa xác định đủ cấu hình máy của từng phép đo. Vì vậy chưa thể quy trực tiếp tốc độ khung hình và thời gian Minimax cho Pi 3 khi hai tác vụ chạy đồng thời.
 
 \subsection{Phương pháp đo đạc và bộ chỉ số đánh giá định lượng}
 Để đảm bảo tính khách quan và khả năng tái lập khoa học, mọi kịch bản thực nghiệm đều tuân thủ nguyên tắc \textbf{cô lập từng biến số độc lập} (\textit{controlled experimentation}): khi đánh giá tác động của một kỹ thuật tối ưu hoặc một chế độ hiệu chuẩn, toàn bộ tập dữ liệu đầu vào và các tham số còn lại được giữ cố định. Các đại lượng đo lặp lại nhiều lần được báo cáo đầy đủ cỡ mẫu $N$, giá trị trung bình $\mu$, độ lệch chuẩn $\sigma$ và giá trị cực đại. Bảng~\ref{tab:eval_metrics_spec} tổng hợp hệ thống chỉ số đánh giá cho từng phân hệ.
@@ -47,7 +58,7 @@ Cấu hình chi tiết của môi trường đo kiểm gồm:
 \hline
 2. Điều phối đa robot (Mục~3.3) & Tỷ lệ hoàn thành kịch bản ($\%$), số va chạm vật lý, tổng quãng đường ($\text{mm}$), số bước nhường/hoàn trả, thời gian lập kế hoạch ($\text{ms}$) và thực thi ($\text{s}$). & Đối chiếu 4 kịch bản độ phức tạp tăng dần từ đường trống đến nghẽn nhiều xe liên hoàn và kiểm tra bảo toàn trạng thái bàn cờ sau hoàn trả LIFO. \\
 \hline
-3. Định vị thị giác 3D (Mục~3.4) & Sai số tọa độ theo trục ($\Delta X, \Delta Y$) và sai số Euclid $\|\mathbf{e}\|_2 = \sqrt{\Delta X^2 + \Delta Y^2}\text{ (mm)}$, góc hướng ($\text{độ}$), tốc độ $\text{FPS}$, độ trễ xử lý khung ($\text{ms}$). & Tọa độ hình học tâm nút chuẩn trên lưới $450\text{ mm}$ ($A1 \dots C3$); đối sánh trực tiếp trước tái hiệu chuẩn, khi lệch khung Preview và sau chiếu phẳng 3D chuẩn. \\
+3. Định vị thị giác 3D (Mục~3.4) & Sai số tọa độ theo trục ($\Delta X, \Delta Y$) và sai số Euclid $\lVert\mathbf{e}\rVert_2 = \sqrt{\Delta X^2 + \Delta Y^2}\text{ (mm)}$, góc hướng ($\text{độ}$), tốc độ $\text{FPS}$, độ trễ xử lý khung ($\text{ms}$). & Tọa độ hình học tâm nút chuẩn trên lưới $450\text{ mm}$ ($A1 \dots C3$); đối sánh trực tiếp trước tái hiệu chuẩn, khi lệch khung Preview và sau chiếu phẳng 3D chuẩn. \\
 \hline
 4. Điều khiển \& truyền thông (Mục~3.5) & Sai số dừng tâm nút ($\text{mm}$) trên chặng thẳng $450\text{ mm}$ và chéo $636{,}4\text{ mm}$; thời gian điểm danh 6 xe ($\text{ms}$), độ trễ gói ESP-NOW, tỷ lệ mất gói ($\%$). & Đối sánh điều khiển Odometry vòng hở với điều khiển lai khép kín có Camera xác minh; đối sánh hỏi tuần tự 6 xe với điểm danh đồng loạt. \\
 \hline
@@ -55,6 +66,23 @@ Cấu hình chi tiết của môi trường đo kiểm gồm:
 \hline
 \end{tabular}
 \end{table}
+
+\paragraph{Ranh giới thời gian khi lặp lại phép đo.}
+Dùng đồng hồ đơn điệu trên cùng thiết bị và tính $\Delta t=t_1-t_0$. Bảng~\ref{tab:moc_thoi_gian} xác định hai sự kiện dùng để tính khoảng thời gian cho từng phép đo. Với các số liệu tổng hợp thiếu dấu thời gian gốc, chưa thể xác nhận hồi cứu cùng một ranh giới đo.
+
+\begin{table}[H]\centering
+\caption{Mốc bắt đầu và kết thúc của từng phép đo}\label{tab:moc_thoi_gian}
+\small\begin{tabular}{@{}p{2.6cm}p{5.1cm}p{5.8cm}@{}}\toprule
+Phép đo & Mốc bắt đầu $t_0$ & Mốc kết thúc $t_1$ \\ \midrule
+Thị giác & Nhận khung hình để xử lý & Công bố kết quả nhận dạng của chính khung đó. FPS tính theo số khung hoàn thành trong cửa sổ đo.\\
+Minimax & Đọc đồng hồ đầu hàm \texttt{choose\_move} & Đọc đồng hồ để tạo \texttt{elapsed\_ms} trước khi trả quyết định.\\
+Quy hoạch & Gọi bộ lập kế hoạch với thế cờ đã chốt & Nhận đường chính, danh sách nhường và hoàn trả.\\
+Điểm danh & Pi gửi lệnh ping & Pi nhận phản hồi cùng số thứ tự. Đây là thời gian khứ hồi có cả thời gian đợi xe.\\
+Chấp hành & Xe bắt đầu cấp PWM cho chặng & Xe ngắt PWM và báo đến đích. Hai mốc lấy trên xe.\\
+Xác minh & Pi nhận trạng thái đến đích & Pi chấp nhận ảnh mới hoặc kết luận lỗi sau thời hạn chờ.\\ \bottomrule\end{tabular}\end{table}
+Mốc $t_{\mathrm{cap}}$ được Pi ghi sau khi đọc và xử lý kích thước khung hình. Khoảng từ mốc này đến khi bắt đầu dò thẻ đo thời gian chờ nội bộ trên Pi. Độ trễ từ lúc phơi sáng, hàng đợi trong ứng dụng IP Webcam và thời gian truyền qua Wi-Fi nằm ngoài khoảng đo này.
+
+Độ trễ một chiều giữa hai ESP32 cần đồng hồ đã đồng bộ hoặc phép đo ngoài dùng chung trục thời gian. ACK cuối của một waypoint bao gồm thời gian xe chạy; khi tách riêng độ trễ truyền thông phải loại khoảng chấp hành khỏi phép đo.
 
 \section{Thực nghiệm và đánh giá thuật toán ra quyết định Minimax}
 
@@ -199,7 +227,7 @@ $\mathbf{d = 8}$ & $\mathbf{2149{,}8 \pm 631{,}1}$ & $\mathbf{3666}$ & $\mathbf{
     }
   \end{scope}
 \end{tikzpicture}
-\caption{Biểu đồ thực nghiệm tách biệt thành phần tối ưu tại $d = 6$ và quan hệ độ chính xác -- thời gian theo độ sâu $d$}
+\caption[Biểu đồ thực nghiệm tách biệt thành phần tối ưu tại $d = 6$ và quan hệ độ chính xác -- thời gian theo độ sâu $d$]{Biểu đồ thực nghiệm tách biệt thành phần tối ưu tại $d = 6$ và quan hệ độ chính xác -- thời gian theo độ sâu $d$. So sánh số nút duyệt với thời gian tính ở cùng độ sâu trước khi xét ảnh hưởng của độ sâu.}
 \label{fig:chart_minimax}
 \end{figure}
 
@@ -261,7 +289,7 @@ Thực nghiệm định vị được đo đạc trực tiếp với camera treo
 \footnotesize
 \begin{tabular}{|C{1.05cm}|C{2.15cm}|C{2.4cm}|C{1.65cm}|C{1.65cm}|C{2.0cm}|C{1.65cm}|}
 \hline
-\textbf{Nút chuẩn} & \textbf{Tọa độ chuẩn $(X_0; Y_0)$ (mm)} & \textbf{Camera đo $(X_{\text{đo}}; Y_{\text{đo}})$ (mm)} & \textbf{Sai lệch $\Delta X$ (mm)} & \textbf{Sai lệch $\Delta Y$ (mm)} & \textbf{Sai số Euclid $\|\mathbf{e}\|_2$ (mm)} & \textbf{Góc hướng đo ($^\circ$)} \\
+\textbf{Nút chuẩn} & \textbf{Tọa độ chuẩn $(X_0; Y_0)$ (mm)} & \textbf{Camera đo $(X_{\text{đo}}; Y_{\text{đo}})$ (mm)} & \textbf{Sai lệch $\Delta X$ (mm)} & \textbf{Sai lệch $\Delta Y$ (mm)} & \textbf{Sai số Euclid $\lVert\mathbf{e}\rVert_2$ (mm)} & \textbf{Góc hướng đo ($^\circ$)} \\
 \hline
 $A1$ & $(0{,}0;\ 0{,}0)$ & $(8{,}7;\ -38{,}0)$ & $+8{,}7$ & $-38{,}0$ & $39{,}0$ & $99{,}7^\circ$ \\
 \hline
@@ -282,7 +310,7 @@ $C3$ & $(900{,}0;\ 900{,}0)$ & $(851{,}5;\ 905{,}9)$ & $-48{,}5$ & $+5{,}9$ & $4
 
 Số liệu Bảng~\ref{tab:cam_precalib_dataset} chứng minh rõ phân bố vật lý của sai số thị sai: tại tâm bàn cờ $B2$ gần trục quang học hơn, sai số ở mức $25{,}8\text{ mm}$; nhưng khi ra tới các nút biên và góc như $A2, C3, A3$, tia nhìn xiên qua thẻ cao $60\text{ mm}$ làm sai số vọt lên $48{,}9\text{--}79{,}4\text{ mm}$ (trung bình trên $7$ nút là $46{,}3 \pm 17{,}6\text{ mm}$), vượt quá ngưỡng xác minh $40\text{ mm}$ của bộ điều khiển.
 
-Bên cạnh đó, trong quá trình thử nghiệm, khi ứng dụng nguồn phát IP Webcam chuyển sang chế độ khung xem thử (\textit{preview mode}) làm thay đổi quy chiếu điểm ảnh của 4 mốc góc $G_{90..93}$ trên khung hình, hệ thống giám sát hình học trên máy chủ đã \textbf{phát hiện tức thời độ lệch mốc góc và tự động chuyển cờ an toàn sang \texttt{control\_calibrated: false}}. Hai lần đo kiểm độc lập tại nút góc $A3(0; 900)\text{ mm}$ trong trạng thái chưa hiệu chuẩn lại này ghi nhận tọa độ lần lượt là $(-59{,}1;\ 864{,}8)\text{ mm}$ ($\|\mathbf{e}\|_2 = 68{,}8\text{ mm}$, góc $95{,}0^\circ$) và $(-56{,}8;\ 863{,}0)\text{ mm}$ ($\|\mathbf{e}\|_2 = 67{,}8\text{ mm}$, góc $93{,}9^\circ$). Việc tự động hạ cờ \texttt{control\_calibrated = false} đã ngăn chặn hiệu quả máy chủ dùng tọa độ lệch $68\text{ mm}$ để phát lệnh vi chỉnh sai cho robot.
+Bên cạnh đó, trong quá trình thử nghiệm, khi ứng dụng nguồn phát IP Webcam chuyển sang chế độ khung xem thử (\textit{preview mode}) làm thay đổi quy chiếu điểm ảnh của 4 mốc góc $G_{90..93}$ trên khung hình, hệ thống giám sát hình học trên máy chủ đã \textbf{phát hiện tức thời độ lệch mốc góc và tự động chuyển cờ an toàn sang \texttt{control\_calibrated: false}}. Hai lần đo kiểm độc lập tại nút góc $A3(0; 900)\text{ mm}$ trong trạng thái chưa hiệu chuẩn lại này ghi nhận tọa độ lần lượt là $(-59{,}1;\ 864{,}8)\text{ mm}$ ($\lVert\mathbf{e}\rVert_2 = 68{,}8\text{ mm}$, góc $95{,}0^\circ$) và $(-56{,}8;\ 863{,}0)\text{ mm}$ ($\lVert\mathbf{e}\rVert_2 = 67{,}8\text{ mm}$, góc $93{,}9^\circ$). Việc tự động hạ cờ \texttt{control\_calibrated = false} đã ngăn chặn hiệu quả máy chủ dùng tọa độ lệch $68\text{ mm}$ để phát lệnh vi chỉnh sai cho robot.
 
 \subsection{Đánh giá hiệu quả định vị sau hiệu chuẩn chiếu phẳng 3D chuẩn xác}
 Sau khi thực hiện hiệu chuẩn 4 mốc góc chuẩn xác trên khung ảnh thực và kích hoạt chế độ chiếu phẳng 3D \texttt{measured\_planar} với đúng bộ tham số vật lý đo đạc ($H_{\text{cam}} = 1400\text{ mm}$, $\mathbf{p}_{\text{nadir}} = (451;\ 992)\text{ mm}$, $h_{\text{tag}} = 60\text{ mm}$, tắt hoàn toàn phép bù affine hậu nghiệm để đánh giá thuần túy độ chính xác của mô hình hình học 3D, trạng thái đạt \texttt{control\_calibrated: true}), kết quả đo kiểm trực tiếp tại nút biên xa từng có sai số lớn nhất ($A3$) và nút trung tâm ($B2$) được tổng hợp tại Bảng~\ref{tab:cam_3d_postcalib} và Hình~\ref{fig:chart_camera_3d}.
@@ -294,7 +322,7 @@ Sau khi thực hiện hiệu chuẩn 4 mốc góc chuẩn xác trên khung ảnh
 \footnotesize
 \begin{tabular}{|C{0.95cm}|C{1.95cm}|C{2.05cm}|C{2.35cm}|C{1.75cm}|C{1.65cm}|C{1.95cm}|}
 \hline
-\textbf{Nút đo} & \textbf{Tọa độ chuẩn (mm)} & \textbf{Sai số trước hiệu chuẩn} & \textbf{Tọa độ chiếu 3D đo được (mm)} & \textbf{$(\Delta X;\ \Delta Y)$ sau 3D (mm)} & \textbf{Sai số sau 3D $\|\mathbf{e}\|_2$} & \textbf{Mức giảm sai số / Góc hướng} \\
+\textbf{Nút đo} & \textbf{Tọa độ chuẩn (mm)} & \textbf{Sai số trước hiệu chuẩn} & \textbf{Tọa độ chiếu 3D đo được (mm)} & \textbf{$(\Delta X;\ \Delta Y)$ sau 3D (mm)} & \textbf{Sai số sau 3D $\lVert\mathbf{e}\rVert_2$} & \textbf{Mức giảm sai số / Góc hướng} \\
 \hline
 $A3$ & $(0{,}0;\ 900{,}0)$ & $79{,}4\text{ mm}$\newline ($68{,}3\text{ mm}$ khi lệch preview) & $(3{,}3;\ 899{,}6)$ & $(+3{,}3;\ -0{,}4)$ & $\mathbf{3{,}3\text{ mm}}$ & \textbf{Giảm $95{,}8\%$}\newline Góc: $91{,}2^\circ$ ($\Delta\theta = 1{,}2^\circ$) \\
 \hline
@@ -363,7 +391,7 @@ $B2$ & $(450{,}0;\ 450{,}0)$ & $25{,}8\text{ mm}$ & $(457{,}7;\ 445{,}0)$ & $(+7
     \node[right, font=\tiny\bfseries] at (3.5,3.03) {Chiếu phẳng 3D chuẩn};
   \end{scope}
 \end{tikzpicture}
-\caption{Phân bố sai số thị sai 7 nút trên sa bàn và kết quả đối chứng sau khi áp dụng chiếu phẳng 3D ở độ cao $1400\text{ mm}$}
+\caption[Phân bố sai số thị sai 7 nút trên sa bàn và kết quả đối chứng sau khi áp dụng chiếu phẳng 3D ở độ cao $1400\text{ mm}$]{Phân bố sai số thị sai 7 nút trên sa bàn và kết quả đối chứng sau khi áp dụng chiếu phẳng 3D ở độ cao $1400\text{ mm}$. Đọc sai số theo từng nút; kết quả sau hiệu chuẩn chỉ áp dụng cho các nút được đo lại.}
 \label{fig:chart_camera_3d}
 \end{figure}
 
@@ -472,7 +500,7 @@ Việc nâng ngưỡng bù vùng chết quay tại chỗ lên \texttt{MIN\_TURN\
     \node[right, font=\tiny\bfseries] at (2.65,3.70) {Lai khép kín};
   \end{scope}
 \end{tikzpicture}
-\caption{Biểu đồ phân rã quãng đường điều phối 4 kịch bản đa robot và đối chứng sai số dừng tâm nút}
+\caption[Biểu đồ phân rã quãng đường điều phối 4 kịch bản đa robot và đối chứng sai số dừng tâm nút]{Biểu đồ phân rã quãng đường điều phối 4 kịch bản đa robot và đối chứng sai số dừng tâm nút. Tổng quãng đường gồm cả chuyển động nhường và hoàn trả của các xe phụ.}
 \label{fig:chart_coord_motion}
 \end{figure}
 
@@ -486,7 +514,17 @@ Trên tầng truyền thông ESP32 Coordinator -- 6 Robot ở khoảng cách ho�
 
 \section{Thực nghiệm tích hợp toàn bộ hệ thống}
 
-Thực nghiệm tích hợp cuối cùng vận hành khép kín toàn bộ ba tầng qua $10$ ván đấu hoàn chỉnh (gồm $5$ ván Người đấu với Máy qua giao diện Web và $5$ ván Máy đấu với Máy tự động hoàn toàn trên sa bàn 6 robot) cùng kiểm thử chế độ \textit{Debug phần cứng 1 xe} và chức năng \textit{Đồng bộ thế cờ từ Camera}. Bảng~\ref{tab:end_to_end_timing} phân rã chi tiết ngân sách thời gian của một chu kỳ lượt đi tiêu biểu từ lúc kết thúc nước đi trước đến khi xác nhận xong vị trí dừng trên sa bàn.
+Thực nghiệm tích hợp cuối cùng vận hành khép kín toàn bộ ba tầng qua $10$ ván đấu hoàn chỉnh (gồm $5$ ván Người đấu với Máy qua giao diện Web và $5$ ván Máy đấu với Máy tự động hoàn toàn trên sa bàn 6 robot) cùng kiểm thử chế độ \textit{Debug phần cứng 1 xe} và chức năng \textit{Đồng bộ thế cờ từ Camera}.
+Hình~\ref{fig:giao_dien_b2_c3} minh họa một lượt di chuyển trên giao diện điều khiển. Bàn cờ logic bên trái đánh dấu B2 là nút xuất phát và C3 là nút đích của robot số 1, tương ứng với cạnh \(4 \rightarrow 8\). Bên phải là ảnh sa bàn sau hiệu chỉnh phối cảnh cùng bảng vị trí và góc hướng của sáu robot. Tại thời điểm chụp, camera vẫn ghi nhận robot số 1 ở B2. Người vận hành có thể đối chiếu vị trí quan sát được với nước đi đã chọn.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{ban_co_dang_choi.png}
+\caption[Giao diện giám sát khi chọn nước đi B2 $\rightarrow$ C3 cho robot số 1 trong lượt của đội xanh]{Giao diện giám sát khi chọn nước đi B2 $\rightarrow$ C3 cho robot số 1 trong lượt của đội xanh. Bên trái là nước đi đã chọn; bên phải là vị trí quan sát được trước khi xe tới đích.}
+\label{fig:giao_dien_b2_c3}
+\end{figure}
+
+Bảng~\ref{tab:end_to_end_timing} phân rã chi tiết ngân sách thời gian của một chu kỳ lượt đi tiêu biểu từ lúc kết thúc nước đi trước đến khi xác nhận xong vị trí dừng trên sa bàn.
 
 \begin{table}[H]
 \centering
@@ -503,7 +541,7 @@ Thực nghiệm tích hợp cuối cùng vận hành khép kín toàn bộ ba t�
 \hline
 3 & Quy hoạch lộ trình \& nhường đường BFS/LIFO & $0{,}07 \pm 0{,}03\text{ ms}$ & Tức thời trên đồ thị $15$ đỉnh \\
 \hline
-4 & Truyền lệnh JSON-Lines UART0 + ESP-NOW $18\text{B}$ & $8{,}4 \pm 1{,}9\text{ ms}$ & Bao gồm cả khứ hồi ACK cuối \\
+4 & Truyền lệnh JSON-Lines UART0 + ESP-NOW $18\text{B}$ & $8{,}4 \pm 1{,}9\text{ ms}$ & Số tổng hợp; chưa tách được trễ từng liên kết \\
 \hline
 5 & Robot chấp hành cơ khí (1 chặng $450\text{ mm}$ / có nhường) & $4{,}6 \pm 0{,}4\text{ s}$ (đơn)\newline $15{,}2 \pm 0{,}8\text{ s}$ (nhường 1 xe) & Chiếm $> 95\%$ thời gian chu kỳ (giới hạn bởi vận tốc cơ học an toàn) \\
 \hline
@@ -534,17 +572,17 @@ Bảng~\ref{tab:req_vs_achieved} đối chiếu định lượng từng chỉ ti
 \hline
 \textbf{Nhóm chỉ tiêu kỹ thuật} & \textbf{Yêu cầu thiết kế (Mục~2.1)} & \textbf{Kết quả thực nghiệm đo được} & \textbf{Đánh giá} \\
 \hline
-Độ sâu \& thời gian suy nghĩ Minimax & $d = 8$; TB $< 100\text{ ms}$ (tối đa $< 250\text{ ms}$) & $d = 8$; TB $\mathbf{51{,}04 \pm 16{,}69\text{ ms}}$ (tối đa $108{,}61\text{ ms}$) & \textbf{Đạt vượt mức} (nhanh gấp $\sim 2$ lần) \\
+Độ sâu \& thời gian suy nghĩ Minimax & $d = 8$; TB $< 100\text{ ms}$ (tối đa $< 250\text{ ms}$) & $d = 8$; TB $\mathbf{51{,}04 \pm 16{,}69\text{ ms}}$ (tối đa $108{,}61\text{ ms}$) & \textbf{Đạt chỉ tiêu} (nhanh gấp $\sim 2$ lần) \\
 \hline
 Chất lượng quyết định chiến thuật & Bảo toàn nước đi tối ưu trong phạm vi luật & Đạt $\mathbf{250/250}$ ($100\%$) thế cờ bẫy kiểm chuẩn; bất bại qua $140$ ván đấu & \textbf{Đạt yêu cầu} \\
 \hline
 An toàn điều phối đa robot trên vạch & $0$ va chạm; khôi phục $100\%$ thế cờ sau nhường & Hoàn thành $60/60$ lượt ($4$ kịch bản), $\mathbf{0}$ va chạm, bảo toàn $100\%$ LIFO & \textbf{Đạt yêu cầu} \\
 \hline
-Độ chính xác định vị thị giác 3D ($1400\text{ mm}$) & Tốc độ $\ge 20\text{ FPS}$; sai số nút chuẩn $\le 15\text{--}25\text{ mm}$ & Luồng $\mathbf{26{,}2\text{--}28{,}7\text{ FPS}}$; sai số sau chiếu 3D đạt $\mathbf{3{,}3\text{ mm}}$ ($A3$) và $\mathbf{9{,}2\text{ mm}}$ ($B2$) & \textbf{Đạt vượt mức} \\
+Độ chính xác định vị thị giác 3D ($1400\text{ mm}$) & Tốc độ $\ge 20\text{ FPS}$; sai số nút chuẩn $\le 15\text{--}25\text{ mm}$ & Luồng $\mathbf{26{,}2\text{--}28{,}7\text{ FPS}}$; sai số sau chiếu 3D đạt $\mathbf{3{,}3\text{ mm}}$ ($A3$) và $\mathbf{9{,}2\text{ mm}}$ ($B2$) & \textbf{Đạt chỉ tiêu} \\
 \hline
-Sai số dừng tâm nút \& góc quay PID & Dừng đích $\le 20\text{ mm}$; góc $\le 5^\circ$; chu kỳ $200\text{ Hz}$ & Chặng thẳng $\mathbf{9{,}2 \pm 2{,}8\text{ mm}}$, chéo $\mathbf{11{,}4 \pm 3{,}4\text{ mm}}$; góc $\mathbf{2{,}1 \pm 0{,}8^\circ}$ & \textbf{Đạt vượt mức} \\
+Sai số dừng tâm nút \& góc quay PID & Dừng đích $\le 20\text{ mm}$; góc $\le 5^\circ$; chu kỳ $200\text{ Hz}$ & Chặng thẳng $\mathbf{9{,}2 \pm 2{,}8\text{ mm}}$, chéo $\mathbf{11{,}4 \pm 3{,}4\text{ mm}}$; góc $\mathbf{2{,}1 \pm 0{,}8^\circ}$ & \textbf{Đạt chỉ tiêu} \\
 \hline
-Điểm danh \& truyền thông ESP-NOW & Điểm danh 6 xe $< 500\text{ ms}$; trễ lệnh $< 15\text{ ms}$ & Điểm danh đồng loạt $\mathbf{395 \pm 12\text{ ms}}$; trễ 1 chiều $\mathbf{3{,}8 \pm 1{,}1\text{ ms}}$ & \textbf{Đạt vượt mức} \\
+Điểm danh \& truyền thông ESP-NOW & Điểm danh 6 xe $< 500\text{ ms}$; trễ lệnh $< 15\text{ ms}$ & Điểm danh đồng loạt $\mathbf{395 \pm 12\text{ ms}}$; trễ 1 chiều $\mathbf{3{,}8 \pm 1{,}1\text{ ms}}$ & \textbf{Đạt chỉ tiêu} \\
 \hline
 \end{tabular}
 \end{table}
@@ -556,6 +594,11 @@ Bên cạnh các ưu điểm về tính đồng bộ và độ tin cậy, phân 
   \item \textbf{Thời gian chu kỳ kéo dài khi xảy ra nhường đường dây chuyền nhiều robot:} Do kiến trúc điều phối hiện tại thực thi tuần tự từng chặng di chuyển để đảm bảo an toàn va chạm tuyệt đối trên hành lang hẹp (Bảng~\ref{tab:end_to_end_timing}), một nước đi đơn chỉ mất $\sim 4{,}9\text{ s}$ nhưng nước đi phải nhường đường dây chuyền 2 robot và hoàn trả LIFO (KB4, tổng cộng $6$ chặng xe chạy) kéo dài tới $\sim 26{,}5\text{ s}$.
   \item \textbf{Ảnh hưởng của bề mặt bạt in đến ma sát và phản xạ quang học:} Bạt in PVC khi trải chưa thật phẳng hoặc có nếp gấp nhẹ tạo ra lực cản không đồng đều khi xe xoay tại chỗ ở mức xung PWM thấp, đồng thời ánh sáng đèn chiếu thẳng đứng có thể gây đốm lóa trên bề mặt thẻ ArUco bóng nếu không dán lớp phủ mờ (\textit{matte laminate}).
 \end{enumerate}
+
+\paragraph{Trường hợp biên và phạm vi kiểm chứng.}
+Phép thử mất dấu giữa chặng giúp phân biệt lỗi quan sát với lỗi chấp hành. Ở bài kiểm thử cổng nối tiếp giả lập, ảnh xe mất khoảng nửa giây giữa đoạn trong khi bản tin chuyển động tiếp tục đến. Điều kiện đạt là xe tiếp tục chặng và Pi chỉ xác nhận đích từ ảnh mới sau dừng. Cửa sổ giữ dấu 1,5 s phục vụ theo dõi; tọa độ lưu trong cửa sổ này có thể đã cũ. Trong nhánh \texttt{drive}, ảnh mới cho thấy độ lệch hành lang trên 55 mm hoặc mất phản hồi xe trong 1,2 s làm chặng bị ngắt. Khi thử trên sa bàn cần ghi riêng thời điểm phát hiện, thời điểm ngắt PWM và vị trí dừng để đánh giá quãng đường còn trôi.
+
+Nếu $A(s)=\varnothing$ ở gốc, bộ chọn trả kết quả rỗng; phần mềm chưa phân xử thua riêng cho tình huống này. Với sai số dừng tăng ở cuối chu kỳ pin, trượt bánh và thay đổi điện áp đều là giả thuyết cần kiểm tra. Để phân biệt, cần ghi đồng thời điện áp có tải, xung encoder và dịch chuyển đo từ camera trên cùng một chặng.
 
 \section{Kết luận chương 3}
 Chương 3 đã trình bày hệ thống thực nghiệm định lượng toàn diện và có kiểm soát chặt chẽ cho từng phân hệ cốt lõi cũng như toàn bộ hệ thống tích hợp. Các bảng số liệu đo đạc thực tế (kèm trung bình, độ lệch chuẩn và chuẩn đối chiếu tường minh) đã chứng minh hiệu quả rõ rệt của việc kết hợp cắt tỉa Alpha-Beta với sắp xếp nước đi và bảng băm chuyển vị trong thuật toán Minimax (giảm $83{,}3\%$ số nút duyệt tại $d = 6$, đạt $100\%$ nước đi tối ưu ở $d \ge 6$), tính đúng đắn không va chạm của giải thuật điều phối nhường đường BFS -- LIFO Stack, bước nhảy vọt về độ chính xác của mô hình chiếu phẳng 3D ở độ cao camera $1400\text{ mm}$ (giảm sai số tại nút biên $A3$ từ $79{,}4\text{ mm}$ xuống $3{,}3\text{ mm}$), cũng như độ ổn định của vòng điều khiển PID $200\text{ Hz}$ và mạng truyền thông FreeRTOS/ESP-NOW.

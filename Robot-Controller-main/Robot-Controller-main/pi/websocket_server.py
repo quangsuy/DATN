@@ -11,11 +11,31 @@ import json
 import logging
 from typing import Any, Dict, Optional, Set
 
+from .board_planner import plan_cooperative_line_move
+from .board_model import PHYSICAL_BOARD_NODES_MM, PHYSICAL_BAYS_MM
 from .backend import MorrisBackend, SimulationTransport
 from .coordinator_protocol import hex_to_rgb
 from .morris_game import IllegalMove
 
 log = logging.getLogger(__name__)
+
+
+def demo_plan(action):
+    """Plan against the browser snapshot without touching live hardware or game state."""
+    robot, goal, positions = action["robot"], action["goal"], action["positions"]
+    if (type(robot) is not int or not 1 <= robot <= 6 or type(goal) is not int or not 0 <= goal < 9
+            or not isinstance(positions, list) or len(positions) != 6
+            or any(type(n) is not int or not 0 <= n < 15 for n in positions)
+            or len(set(positions)) != 6):
+        raise ValueError("Trạng thái bàn Demo không hợp lệ.")
+    live = {i: n if n < 9 else f"bay_{n-8}" for i, n in enumerate(positions, 1)}
+    plan = plan_cooperative_line_move(robot, live[robot], goal, live, {}, PHYSICAL_BOARD_NODES_MM, PHYSICAL_BAYS_MM)
+    def motion(phase, rid, route):
+        return dict(phase=phase, robot=rid, route=[
+            n if isinstance(n, int) else int(n.split("_")[1])+8 for n in route])
+    return ([motion("pre_yield_steps", s.robot_id, (s.from_node, s.to_node)) for s in plan.pre_yield_steps]
+            + [motion("primary_path", robot, plan.primary_route)]
+            + [motion("post_restore_steps", s.robot_id, (s.from_node, s.to_node)) for s in plan.post_restore_steps])
 
 
 class MorrisWebSocketServer:
@@ -218,6 +238,14 @@ class MorrisWebSocketServer:
                         if not isinstance(action, dict):
                             raise ValueError("message must be a JSON object")
                         kind = action.get("type")
+                        if kind == "plan_demo":
+                            reply = {"type": "demo_plan", "request": action.get("request")}
+                            try:
+                                reply["motions"] = demo_plan(action)
+                            except (ValueError, KeyError, TypeError) as error:
+                                reply["error"] = str(error)
+                            await queue.put(reply)
+                            continue
                         running = self._motion_task is not None and not self._motion_task.done()
                         cancel = getattr(self.backend.transport, "motion_cancel", None)
                         if running:

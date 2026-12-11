@@ -468,6 +468,11 @@ class SerialCoordinatorTransport:
                 if pose and 0 <= now - pose.get("last_seen", 0) <= 0.35:
                     if point_to_segment_distance_mm(pose["x_mm"], pose["y_mm"], ax, ay, bx, by) > 55:
                         return "camera_corridor_deviation"
+                    if (self.segment_feedback and self.segment_feedback[0] == "moving"
+                            and pose["last_seen"] > start
+                            and math.hypot(bx - pose["x_mm"], by - pose["y_mm"]) <= 22):
+                        self._drive(robot_id, 0, 0)
+                        return "arrived"
                 if now >= next_send:
                     self._write_packet(packet)
                     next_send = now + 0.22
@@ -494,8 +499,18 @@ class SerialCoordinatorTransport:
         if self.camera_pose_provider is None or len(path.waypoints) < 2:
             return {"status": "camera_or_path_unavailable"}
         last_frame = 0.0
-        for index, (origin, target) in enumerate(zip(path.waypoints, path.waypoints[1:]), 1):
+        origin = path.waypoints[0]
+        for index, target in enumerate(path.waypoints[1:], 1):
+            if index + 1 < len(path.waypoints):
+                following = path.waypoints[index + 1]
+                dx, dy = target[0] - origin[0], target[1] - origin[1]
+                nx, ny = following[0] - target[0], following[1] - target[1]
+                # One encoder command through collinear nodes of this planned move.
+                if (dx * nx + dy * ny > 0 and abs(dx * ny - dy * nx) < 1e-6
+                        and origin[4] == target[4] == following[4]):
+                    continue
             ax, ay, bx, by = origin[0], origin[1], target[0], target[1]
+            origin = target
             segment_heading = math.atan2(by - ay, bx - ax)
             along_x, along_y = math.cos(segment_heading), math.sin(segment_heading)
             corrected = False
@@ -504,6 +519,7 @@ class SerialCoordinatorTransport:
             deadline = monotonic() + 35.0
             last_seen_at = monotonic()
             stopped_at = None
+            previous_stop_sample = None
             turn = None
             turn_deadline = 0.0
             turn_done_at = None
@@ -522,9 +538,12 @@ class SerialCoordinatorTransport:
                     self._read_drive_telemetry()
                     pose = self.camera_pose_provider(robot_id)
                     now = monotonic()
+                    if pose and pose.get("robot_id", robot_id) != robot_id:
+                        pose = None
                     stamp = pose.get("last_seen", 0) if pose else 0
                     if not pose or not last_frame < stamp <= now or now - stamp > 0.35:
-                        gap_s = now - last_seen_at
+                        if not pose or stamp != last_frame:
+                            previous_stop_sample = None
                         limit = 0.6 if stopped_at is not None else 0.5
                         if now - (stopped_at if stopped_at is not None else last_seen_at) >= limit:
                             return {"status": "camera_tracking_lost", "wp_index": index}
@@ -545,6 +564,15 @@ class SerialCoordinatorTransport:
                             return {"status": "camera_tracking_lost"}
                         if stamp <= stopped_at:
                             continue
+                        seq = pose.get("detection_seq")
+                        prev = previous_stop_sample
+                        previous_stop_sample = (seq, x, y)
+                        adjacent = (prev is not None and isinstance(seq, int)
+                                    and prev[0] == seq - 1)
+                        if not adjacent or math.hypot(x - prev[1], y - prev[2]) > 5.0:
+                            time.sleep(0.008)
+                            continue
+                        previous_stop_sample = None
                         if 35 < distance <= 90 and not corrected:
                             corrected = True
                             driving = approaching = False

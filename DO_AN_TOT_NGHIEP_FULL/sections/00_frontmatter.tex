@@ -80,7 +80,7 @@
   \end{flushleft}
 
   \vfill
-  {\fontsize{12}{16}\selectfont\bfseries HÀ NỘI -- 2026\par}
+  {\fontsize{12}{16}\selectfont\bfseries HÀ NỘI, 11/2026\par}
   \vspace*{0.3cm}
 \end{titlepage}
 
@@ -90,39 +90,149 @@
 \pagestyle{frontmatterstyle}
 
 % ==================== PHÊ DUYỆT, GIAO NHIỆM VỤ ĐỀ TÀI ====================
+\begingroup
+\pagestyle{empty}\thispagestyle{empty}
+\setstretch{1.15}
+\setlength{\parindent}{1cm}\setlength{\parskip}{0pt}
+% Tiêu đề mục: đậm nghiêng
+\providecommand{\dcmuc}{}
+\renewcommand{\dcmuc}[1]{\par\vspace{3pt}\noindent\textbf{\textit{#1}}\par}
+% Tên chương và mục con
+\providecommand{\dcchuong}{}
+\renewcommand{\dcchuong}[1]{\par\noindent\textbf{#1}\par}
+\providecommand{\dcmucon}{}
+\renewcommand{\dcmucon}[2]{\par\noindent\hspace*{1cm}%
+	\parbox[t]{\dimexpr\linewidth-1cm}{\hangindent=2.3em\hangafter=1 #1\ #2\strut}\par}
+% Tài liệu tham khảo: thụt treo
+\providecommand{\dctl}{}
+\renewcommand{\dctl}[2]{\par\noindent\hspace*{1cm}%
+	\parbox[t]{\dimexpr\linewidth-1cm}{\hangindent=2em\hangafter=1 [#1] #2\strut}\par}
+
+\phantomsection\addcontentsline{toc}{chapter}{Đề cương đồ án tốt nghiệp đại học}
+
+% ===== Quốc hiệu =====
+\noindent\makebox[\linewidth][c]{%
+	\begin{tabular}{@{}C{6.1cm}C{9.1cm}@{}}
+		\small HỌC VIỆN CÔNG NGHỆ & \small\bfseries CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM\\
+		\small BƯU CHÍNH VIỄN THÔNG & \small\bfseries Độc lập -- Tự do -- Hạnh phúc\\
+		\small\bfseries KHOA KỸ THUẬT ĐIỆN TỬ 1 & \\[-8pt]
+		\rule{3cm}{0.4pt} & \rule{4.5cm}{0.4pt}
+\end{tabular}}
+
+\vspace{8pt}
+\begin{center}\large\bfseries ĐỀ CƯƠNG ĐỒ ÁN TỐT NGHIỆP ĐẠI HỌC\end{center}
+
+% ===== Thông tin sinh viên =====
+\noindent\hspace*{0.5cm}\textbf{Nhóm sinh viên thực hiện:}
+\begin{center}
+	\renewcommand{\arraystretch}{1.2}
+	\begin{tabular}{|C{4.6cm}|C{4.4cm}|C{4cm}|}
+		\hline
+		Dương Sơn Quang & MSV: B22DCDT238 & Lớp: D22DTMT01\\
+		\hline
+		Trương Hoàng Phúc & MSV: B22DCDT234 & Lớp: D22DTMT01\\
+		\hline
+	\end{tabular}
+\end{center}
+
+\noindent\hspace*{0.5cm}\textbf{Khóa:} D22\par
+\noindent\hspace*{0.5cm}\textbf{Ngành đào tạo:} Công nghệ kỹ thuật điện, điện tử\hfill
+\textbf{Hệ đào tạo:} Đại học chính quy\par
+
+% ===== Nội dung =====
+\dcmuc{1/ Tên đề tài:}
+\begin{center}
+	\itshape “Nghiên cứu, ứng dụng thuật toán Minimax trong bài toán\\
+	ra quyết định và điều phối Robot bầy đàn”
+\end{center}
+
+\dcmuc{2/ Lý do lựa chọn đề tài:}
+Trong trò chơi Cờ ba quân, một nước đi hợp lệ trên bàn cờ logic có thể gặp trở ngại khi thực hiện trên sa bàn. Chẳng hạn, khi cửa ra của bãi đỗ đang bị một xe khác chiếm giữ, hệ thống phải cho xe chắn đường di chuyển tạm thời rồi đưa xe đó về đúng vị trí để bảo toàn thế cờ.
+
+Nhóm chọn bài toán này để nghiên cứu mối liên hệ giữa quyết định chiến thuật và chuyển động vật lý. Máy tính trung tâm chọn nước đi bằng Minimax và lập thứ tự điều động sáu robot. Mỗi robot điều khiển chuyển động bằng cảm biến trên xe; camera trên cao cung cấp vị trí để đối chiếu với thế cờ sau mỗi chặng.
+
+\dcmuc{3/ Nội dung nghiên cứu dự kiến:}
+\dcchuong{CHƯƠNG I: TỔNG QUAN BÀI TOÁN RA QUYẾT ĐỊNH VÀ ĐIỀU PHỐI ĐA ROBOT}
+\dcmucon{1.1.}{Mô hình Cờ ba quân, luật đặt quân, di chuyển và điều kiện kết thúc.}
+\dcmucon{1.2.}{Kiến trúc điều phối tập trung và điều khiển chuyển động cục bộ.}
+\dcmucon{1.3.}{Cơ sở của tìm kiếm Minimax, cắt tỉa Alpha--Beta và quy hoạch trên đồ thị.}
+
+\dcchuong{CHƯƠNG II: ĐỀ XUẤT GIẢI PHÁP VÀ TRIỂN KHAI HỆ THỐNG}
+\dcmucon{2.1.}{Mô hình hóa thế cờ, xây dựng hàm lượng giá và tra cứu trạng thái đối xứng.}
+\dcmucon{2.2.}{Tìm đường trên mạng vạch, lập lịch nhường đường và hoàn trả vị trí.}
+\dcmucon{2.3.}{Hiệu chuẩn camera, nhận dạng thẻ ArUco và bù thị sai do độ cao thẻ.}
+\dcmucon{2.4.}{Thiết kế phần cứng xe, điều khiển quay và bám vạch bằng ESP32.}
+\dcmucon{2.5.}{Tích hợp máy tính trung tâm, Coordinator, mạng ESP-NOW và giao diện Web.}
+
+\dcchuong{CHƯƠNG III: THỰC NGHIỆM VÀ ĐÁNH GIÁ KẾT QUẢ}
+\dcmucon{3.1.}{Xác định điều kiện thử, mốc thời gian và tiêu chí đánh giá.}
+\dcmucon{3.2.}{Đánh giá chất lượng nước đi, số nút duyệt và thời gian tính Minimax.}
+\dcmucon{3.3.}{Đo sai số định vị, sai số dừng và khả năng hoàn trả thế cờ sau nhường đường.}
+\dcmucon{3.4.}{Kiểm thử tích hợp, tái hiện lỗi, sửa lỗi và kiểm thử lại.}
+
+\dcmuc{4/ Tài liệu tham khảo \textmd{(dự kiến)}:}
+\dctl{1}{Từ Minh Phương, \textit{Giáo trình Nhập môn Trí tuệ nhân tạo}. Nhà xuất bản Thông tin và Truyền thông, Hà Nội, 2016.}
+\dctl{2}{Đặng Hoài Bắc, Vũ Anh Đào, \textit{Giáo trình Cơ sở điều khiển tự động}. Học viện Công nghệ Bưu chính Viễn thông, Hà Nội, 2014.}
+\dctl{3}{S. Russell và P. Norvig, \textit{Artificial Intelligence: A Modern Approach}.}
+\dctl{4}{S. Garrido-Jurado và cộng sự, “Automatic generation and detection of highly reliable fiducial markers under occlusion”, \textit{Pattern Recognition}, 2014.}
+\dctl{5}{Espressif Systems, \textit{ESP-IDF Programming Guide}, mục ESP-NOW.}
+
+
+\dcmuc{5/ Ngày giao đề tài: \textmd{\makebox[4cm]{\dotfill}}}
+\dcmuc{6/ Ngày nộp quyển: \textmd{\makebox[4cm]{\dotfill}}}
+
+% ===== Khối chữ ký (không bị tách trang) =====
+\par\vspace{6pt}
+\noindent\begin{minipage}{\linewidth}
+	\begin{flushright}\textit{Hà Nội, ngày \ldots\ tháng \ldots\ năm 2026}\end{flushright}
+	
+	% Hàng trên: giảng viên và trưởng khoa
+	\noindent\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}C{6.5cm}C{6.5cm}@{}}
+		\bfseries GIẢNG VIÊN HƯỚNG DẪN & \bfseries TRƯỞNG KHOA\\
+		\itshape (Ký và ghi rõ họ tên) & \itshape (Ký và ghi rõ họ tên)\\[2.3cm]
+		\bfseries TS. Phạm Hoàng Anh &
+	\end{tabular*}
+	
+	\vspace{0.8cm}
+	% Hàng dưới: hai sinh viên
+	\begin{center}
+		\textbf{SINH VIÊN}\\
+		\textit{(Ký và ghi rõ họ tên)}
+	\end{center}
+	\noindent\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}C{6.5cm}C{6.5cm}@{}}
+		\rule{0pt}{2.3cm}\bfseries Dương Sơn Quang & \bfseries Trương Hoàng Phúc
+	\end{tabular*}
+\end{minipage}
+
+\clearpage
+\endgroup
+\clearpage
 \chapter*{PHÊ DUYỆT, GIAO NHIỆM VỤ ĐỀ TÀI}
 \addcontentsline{toc}{chapter}{PHÊ DUYỆT, GIAO NHIỆM VỤ ĐỀ TÀI}
+\begingroup\small\setstretch{1.12}
+\noindent\textbf{Thông tin chung}\par
+\noindent Tên đề tài: Nghiên cứu, ứng dụng thuật toán Minimax trong bài toán ra quyết định và điều phối Robot bầy đàn.\\
+Sinh viên thực hiện: Dương Sơn Quang (B22DCDT238) và Trương Hoàng Phúc (B22DCDT234), lớp D22DTMT-01.\\
+Ngành đào tạo: Công nghệ Kỹ thuật Điện, Điện tử (chuyên ngành Điện tử -- Máy tính).\\
+Giảng viên hướng dẫn: TS. Phạm Hoàng Anh, Khoa Kỹ thuật Điện tử 1.
 
-\noindent\textbf{Thông tin chung:}
-\begin{itemize}
-  \item \textbf{Tên đề tài:} Nghiên cứu, ứng dụng thuật toán Minimax trong bài toán ra quyết định và điều phối Robot bầy đàn.
-  \item \textbf{Nhóm sinh viên thực hiện:}
-  \begin{itemize}
-    \item Dương Sơn Quang -- Mã sinh viên: B22DCDT238 -- Lớp: D22DTMT01
-    \item Trương Hoàng Phúc -- Mã sinh viên: B22DCDT234 -- Lớp: D22DTMT01
-  \end{itemize}
-  \item \textbf{Ngành đào tạo:} Công nghệ Kỹ thuật Điện - Điện tử (Chuyên ngành Điện tử -- Máy tính).
-  \item \textbf{Giảng viên hướng dẫn:} TS. Phạm Hoàng Anh -- Khoa Kỹ thuật Điện tử 1.
-\end{itemize}
-
-\vspace{0.2cm}
-\noindent\textbf{Nội dung nhiệm vụ được giao:}
-\begin{enumerate}
-  \item Nghiên cứu tổng quan về hệ thống đa robot và robot bầy đàn, phân tích các kiến trúc điều phối và bài toán ra quyết định đối kháng theo lý thuyết trò chơi dựa trên thuật toán Minimax kết hợp cắt tỉa Alpha-Beta, bảng băm chuyển vị và cơ chế lưu trữ, tra cứu kinh nghiệm đối xứng trên mô hình Cờ ba quân (\textit{Three Men's Morris}).
-  \item Nghiên cứu và xây dựng hệ thống nhận thức, định vị thị giác máy tính từ trên cao sử dụng thư viện OpenCV, thẻ mốc chuẩn ArUco và phép chiếu hình học bù thị sai độ cao để xác định tọa độ và góc hướng thời gian thực cho đội hình 6 robot.
-  \item Nghiên cứu và đề xuất thuật toán quy hoạch đường đi, điều phối đa robot trên đồ thị: kết hợp giải thuật tìm đường ngắn nhất có xét vật cản (BFS, A*) và cơ chế điều phối nhường đường hợp tác theo ngăn xếp (LIFO Stack) đảm bảo không xảy ra va chạm.
-  \item Thiết kế sơ đồ nguyên lý, chế tạo mạch in PCB hai lớp và lắp ráp hoàn chỉnh phần cứng cho cụm 6 xe tự hành vi sai (vi điều khiển ESP32-WROOM-32D, mạch cầu H DRV8833, động cơ giảm tốc gắn bộ mã hóa vòng quay, cảm biến quán tính MPU6050, mảng 5 cảm biến hồng ngoại TCRT5000L, dải 5 LED RGB WS2812B) cùng bộ điều phối trung tâm ESP32 Coordinator giao tiếp ESP-NOW.
-  \item Xây dựng phần mềm điều khiển khép kín, giao diện giám sát -- điều khiển qua web và tiến hành thực nghiệm định lượng đánh giá hiệu quả toàn hệ thống.
+\noindent\textbf{Nội dung nhiệm vụ được giao}
+\begin{enumerate}[leftmargin=*,nosep]
+\item Nghiên cứu bài toán ra quyết định trong Cờ ba quân bằng Minimax, cắt tỉa Alpha--Beta, bảng băm chuyển vị và tra cứu các thế cờ đối xứng.
+\item Xây dựng hệ thống thị giác trên cao dùng OpenCV và thẻ ArUco. Bù thị sai do độ cao thẻ để xác định vị trí và hướng của sáu robot trên sa bàn.
+\item Xây dựng thuật toán tìm đường trên đồ thị có vật cản, điều phối nhường đường và hoàn trả vị trí theo thứ tự LIFO.
+\item Thiết kế sơ đồ nguyên lý, chế tạo PCB hai lớp và lắp ráp sáu xe tự hành vi sai cùng bộ điều phối ESP32. Tích hợp động cơ, encoder, cảm biến quán tính, cảm biến dò vạch và truyền thông ESP-NOW.
+\item Xây dựng phần mềm điều khiển khép kín và giao diện giám sát trên Web. Thực nghiệm trên sa bàn để đánh giá khả năng ra quyết định, định vị và chấp hành chuyển động.
 \end{enumerate}
-
-\vspace{0.8cm}
-\noindent
-\begin{tabular}{@{}C{7.4cm}C{7.4cm}@{}}
-  \textbf{TRƯỞNG KHOA KỸ THUẬT ĐIỆN TỬ 1} & \textit{Hà Nội, ngày ...... tháng ...... năm 2026} \\
-  \textit{(Ký và ghi rõ họ tên)} & \textbf{GIẢNG VIÊN HƯỚNG DẪN} \\
-   & \textit{(Ký và ghi rõ họ tên)} \\[2.0cm]
-   & \textbf{TS. Phạm Hoàng Anh} \\
-\end{tabular}
+\vspace{0.4cm}
+\noindent\begin{minipage}{\linewidth}
+\begin{flushright}\textit{Hà Nội, ngày \ldots\ tháng \ldots\ năm 2026}\end{flushright}
+\noindent\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}C{7.3cm}C{7.1cm}@{}}
+\textbf{TRƯỞNG KHOA KỸ THUẬT ĐIỆN TỬ 1} & \textbf{GIẢNG VIÊN HƯỚNG DẪN}\\
+\textit{(Ký và ghi rõ họ tên)} & \textit{(Ký và ghi rõ họ tên)}\\[1.7cm]
+& \textbf{TS. Phạm Hoàng Anh}
+\end{tabular*}\end{minipage}
+\endgroup
 
 % ==================== PHÂN CÔNG NHIỆM VỤ NHÓM THỰC HIỆN ====================
 \clearpage
@@ -150,10 +260,12 @@
 \hline
 7 & Tích hợp khép kín toàn hệ thống, đo đạc số liệu thực nghiệm đối chứng và biên soạn quyển Báo cáo Đồ án tốt nghiệp & Dương Sơn Quang,\newline Trương Hoàng Phúc & 30/11/2026 \\
 \hline
+8 & Chạy bộ kiểm thử phần mềm, kiểm tra tích hợp Pi--Coordinator--xe; tái hiện lỗi, sửa lỗi và chạy lại các ca kiểm thử liên quan & Dương Sơn Quang,\newline Trương Hoàng Phúc & Trong quá trình tích hợp \\
+\hline
 \end{tabular}
 \end{table}
 
-\vspace{0.2cm}
+\clearpage
 \noindent\textbf{NHÓM THỰC HIỆN TỰ ĐÁNH GIÁ}
 
 \begin{table}[H]
@@ -186,6 +298,26 @@
 
 % ==================== LỜI CAM ĐOAN ====================
 \clearpage
+\chapter*{NHẬN XÉT CỦA GIẢNG VIÊN HƯỚNG DẪN}
+\noindent Họ và tên giảng viên: \dotfill
+
+\noindent Nhận xét về nội dung chuyên môn, kết quả thực nghiệm và phần việc của sinh viên:
+
+\bigskip
+\foreach \i in {1,...,9}{\noindent\dotfill\par\medskip}
+\begin{flushright}Ngày \ldots\ tháng \ldots\ năm \ldots\\ Giảng viên ký và ghi rõ họ tên\end{flushright}
+\clearpage
+
+\chapter*{NHẬN XÉT CỦA GIẢNG VIÊN PHẢN BIỆN}
+\noindent Họ và tên giảng viên: \dotfill
+
+\noindent Nhận xét về nội dung chuyên môn, kết quả thực nghiệm và phần việc của sinh viên:
+
+\bigskip
+\foreach \i in {1,...,9}{\noindent\dotfill\par\medskip}
+\begin{flushright}Ngày \ldots\ tháng \ldots\ năm \ldots\\ Giảng viên ký và ghi rõ họ tên\end{flushright}
+\clearpage
+
 \chapter*{LỜI CAM ĐOAN}
 \addcontentsline{toc}{chapter}{LỜI CAM ĐOAN}
 
@@ -204,6 +336,17 @@ Nếu phát hiện có bất kỳ sự sao chép hay gian lận khoa học nào,
 \textbf{Dương Sơn Quang \qquad Trương Hoàng Phúc}
 \end{minipage}
 \end{flushright}
+
+\clearpage
+\chapter*{TRÁCH NHIỆM ĐẠO ĐỨC NGHỀ NGHIỆP}
+\addcontentsline{toc}{chapter}{TRÁCH NHIỆM ĐẠO ĐỨC NGHỀ NGHIỆP}
+\textbf{Trung thực khi báo cáo.} Một lần xe đến đúng nút chỉ xác nhận lần chạy đó. Khi tổng hợp kết quả, nhóm có trách nhiệm ghi cả lần thất bại, số lần phải vi chỉnh, cấu hình máy và điều kiện ánh sáng. Kết quả mô phỏng, kiểm thử bằng cổng nối tiếp giả lập và số đo trên sa bàn cần được nhận diện riêng. Với số liệu thiếu nhật ký gốc, phạm vi kết luận phải ghi rõ giới hạn đó.
+
+\textbf{Sử dụng thiết bị đúng điều kiện.} Người vận hành có trách nhiệm kiểm tra cấu hình phát vô tuyến 2,4 GHz theo điều kiện sử dụng tại nơi thử. Trước khi cấp nguồn cho xe cần kiểm tra cực tính, tình trạng bộ pin Li-ion 2S và bộ sạc phù hợp. Việc dùng một mô-đun thương mại chưa xác lập chứng nhận cho toàn hệ thống.
+
+\textbf{Trách nhiệm khi xe chuyển động.} Người thử giữ vùng chạy thông thoáng, theo dõi xe thật và chuẩn bị ngắt nguồn tại chỗ. Lệnh dừng qua mạng phụ thuộc vào đường truyền. Khi mất dấu hoặc dừng khẩn, cần xác nhận lại vị trí các xe trước khi tiếp tục ván đấu.
+
+\textbf{Bàn giao và tái sử dụng.} Khung xe, bo điều khiển và sa bàn có thể dùng lại cho các khóa sau. Khi bàn giao cần lưu phiên bản firmware, ánh xạ ID xe với thẻ ArUco, thông số hiệu chuẩn và tình trạng pin. Pin hư hỏng được tách khỏi bộ thiết bị tái sử dụng.
 
 % ==================== LỜI CẢM ƠN ====================
 \clearpage
@@ -278,7 +421,7 @@ PCB & Bản mạch in điện tử (\textit{Printed Circuit Board}) \\ \hline
 PID & Bộ điều khiển tỷ lệ -- tích phân -- vi phân (\textit{Proportional -- Integral -- Derivative}) \\ \hline
 PWM & Điều chế độ rộng xung (\textit{Pulse-Width Modulation}) \\ \hline
 RSSI & Chỉ số cường độ tín hiệu vô tuyến thu được (\textit{Received Signal Strength Indicator}) \\ \hline
-TT & Bảng băm chuyển vị lưu trạng thái cây trò chơi (\textit{Transposition Table}) \\ \hline
+TT & Bảng băm chuyển vị (\textit{Transposition Table}), dùng để lưu kết quả tìm kiếm theo trạng thái \\ \hline
 UART & Bộ thu phát nối tiếp bất đồng bộ (\textit{Universal Asynchronous Receiver-Transmitter}) \\ \hline
 \end{longtable}
 

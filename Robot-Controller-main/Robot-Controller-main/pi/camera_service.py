@@ -113,13 +113,13 @@ BAY_NODES_MM: Dict[str, Tuple[float, float]] = {
 FrameSource = Callable[[], Optional[np.ndarray]]
 
 
-def _build_aruco_detector() -> cv2.aruco.ArucoDetector:
+def _build_aruco_detector(family="5X5_100") -> cv2.aruco.ArucoDetector:
     """Cấu hình bộ lọc ArUco tối ưu cho bạt bóng có lóa đèn và góc nhìn nghiêng từ điện thoại."""
     params = cv2.aruco.DetectorParameters()
     # 1. Quét dải cửa sổ ngưỡng thích nghi rộng để chống bóng lóa trên mặt bạt
-    params.adaptiveThreshWinSizeMin = 3
-    params.adaptiveThreshWinSizeMax = 35
-    params.adaptiveThreshWinSizeStep = 4
+    params.adaptiveThreshWinSizeMin = 5
+    params.adaptiveThreshWinSizeMax = 21
+    params.adaptiveThreshWinSizeStep = 8
     params.adaptiveThreshConstant = 7
     # 2. Chấp nhận thẻ ở góc xa (như Goc 91) hoặc sát mép ảnh và bị méo phối cảnh
     params.minMarkerPerimeterRate = 0.012
@@ -130,9 +130,9 @@ def _build_aruco_detector() -> cv2.aruco.ArucoDetector:
     # 3. Tăng khả năng sửa lỗi bit & làm mịn tọa độ góc sub-pixel
     params.errorCorrectionRate = 0.80
     params.cornerRefinementMethod = cv2.aruco.CORNER_REFINE_SUBPIX
-    params.cornerRefinementWinSize = 5
+    params.cornerRefinementWinSize = 3
     params.cornerRefinementMaxIterations = 30
-    dictionary = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_5X5_100)
+    dictionary = cv2.aruco.getPredefinedDictionary(getattr(cv2.aruco, "DICT_" + family))
     return cv2.aruco.ArucoDetector(dictionary, params)
 
 
@@ -337,7 +337,10 @@ class CameraService:
         self._cap: Optional[cv2.VideoCapture] = None
         self.device = "custom-source" if source else None
 
-        self._detector = _build_aruco_detector()
+        self._marker_family = os.environ.get("MORRIS_ARUCO_FAMILY", "5X5_100").upper()
+        if self._marker_family not in ("5X5_100", "4X4_50"):
+            raise ValueError("MORRIS_ARUCO_FAMILY must be 4X4_50 or 5X5_100")
+        self._detector = _build_aruco_detector(self._marker_family)
         self._clahe = cv2.createCLAHE(clipLimit=2.2, tileGridSize=(8, 8))
         self._dst = np.float32([
             [CORNER_PAD, CORNER_PAD],
@@ -357,6 +360,7 @@ class CameraService:
         self._capture_seq = 0
         self._detection_seq = 0
         self._processing_latency_ms = 0
+        self._roi_tracks = {}
         self._frame_shape = None
         self._calibration_shape = None
         self._control_poses: Dict[int, Dict[str, object]] = {}
@@ -486,6 +490,8 @@ class CameraService:
         try:
             with open(self.calib_path, "r", encoding="utf-8") as handle:
                 data = json.load(handle)
+            if data.get("marker_family", "5X5_100") != self._marker_family:
+                return False
             matrix = np.array(data["matrix"], dtype=np.float64)
             if (matrix.shape == (3, 3) and np.isfinite(matrix).all()
                     and data.get("board_size") == BOARD_SIZE):
@@ -515,6 +521,7 @@ class CameraService:
             self._projection = None
             self._alignment_active = False
             self._calibration_shape = None
+            self._roi_tracks.clear()
             self._control_poses = {}
             self._calibrating = True
         log.info("Bắt đầu hiệu chỉnh camera (gom mẫu độc lập cho 4 góc 90..93)")
@@ -540,6 +547,7 @@ class CameraService:
                 json.dump(
                     {
                         "board_size": BOARD_SIZE,
+                        "marker_family": self._marker_family,
                         "warp_width": WARP_WIDTH,
                         "warp_height": WARP_HEIGHT,
                         "frame_shape": self._calibration_shape,
@@ -692,9 +700,16 @@ class CameraService:
             poses[marker_id] = pose
         return poses
 
+    def _decode_markers(self, image):
+        corners, ids, rejected = self._detector.detectMarkers(image)
+        if ids is not None and self._marker_family == "4X4_50":
+            # Physical 40..43 refer to the existing logical anchors G90..G93.
+            ids = np.where((ids >= 40) & (ids <= 43), ids + 50, ids)
+        return corners, ids, rejected
+
     def _detect_markers_multi_pass(self, gray: np.ndarray, full_scan: bool = True) -> Tuple[list, Optional[np.ndarray]]:
         """Quét ArUco 2 lớp (ảnh xám gốc + ảnh tăng tương phản cục bộ CLAHE chống lóa đèn)."""
-        corners, ids, _ = self._detector.detectMarkers(gray)
+        corners, ids, _ = self._decode_markers(gray)
         if not self.multi_pass or self.watch_robot_id is not None:
             # Luồng điều khiển thời gian thực: đúng 1 lượt dò trên ảnh xám gốc.
             return corners, ids
@@ -703,7 +718,7 @@ class CameraService:
         expected_robots = set(self.robots)
         if len(seen_set) < 10 and (full_scan or not expected_robots.issubset(seen_set)):
             enhanced = self._clahe.apply(gray)
-            c2, ids2, _ = self._detector.detectMarkers(enhanced)
+            c2, ids2, _ = self._decode_markers(enhanced)
             if ids2 is not None:
                 corners_list = list(corners) if corners is not None else []
                 ids_list = [int(i) for i in ids.flatten()] if ids is not None else []
@@ -718,12 +733,51 @@ class CameraService:
                     ids = np.array([[i] for i in ids_list], dtype=np.int32)
         return corners, ids
 
+    def _detect_tracked_markers(self, gray, captured_at, full_scan):
+        rid = self.watch_robot_id
+        track = self._roi_tracks.get(rid)
+        offset = None
+        if (track is not None and self.control_calibrated and not self._calibrating
+                and self._detection_seq % 12 != 0):
+            center, velocity, last_read = track
+            dt = captured_at - last_read
+            if 0 <= dt <= 0.25:
+                h, w = gray.shape
+                x, y = np.rint(center + velocity * dt).astype(int)
+                x0, y0 = max(0, x - 70), max(0, y - 70)
+                x1, y1 = min(w, x + 70), min(h, y + 70)
+                if x1 - x0 >= 60 and y1 - y0 >= 60:
+                    offset = np.float32([x0, y0])
+                    corners, ids, _ = self._decode_markers(gray[y0:y1, x0:x1])
+                    corners = [quad + offset for quad in corners]
+                    if ids is None or rid not in ids.ravel():
+                        # Reacquire on the next frame without scanning this one twice.
+                        self._roi_tracks.pop(rid, None)
+        if offset is None:
+            corners, ids = self._detect_markers_multi_pass(gray, full_scan=full_scan)
+        if ids is not None:
+            for quad, marker in zip(corners, ids.ravel()):
+                if marker not in ROBOT_IDS:
+                    continue
+                center = quad.reshape(4, 2).mean(axis=0)
+                previous = self._roi_tracks.get(int(marker))
+                velocity = np.zeros(2)
+                if previous is not None:
+                    old_center, old_velocity, last_read = previous
+                    dt = captured_at - last_read
+                    if 0.001 < dt <= 0.25:
+                        velocity = 0.5 * (old_velocity + (center - old_center) / dt)
+                        # Limit predicted travel to one ROI half-width in 0.25 s.
+                        velocity *= min(1.0, 280.0 / max(1.0, np.linalg.norm(velocity)))
+                self._roi_tracks[int(marker)] = (center, velocity, captured_at)
+        return corners, ids
+
     def _update_tracked_state(self, raw_poses: Dict[int, Dict[str, object]], raw_corners: Dict[int, Dict[str, float]], captured_at: float) -> None:
         """Bộ lọc giữ dấu Anti-Flicker (TTL 1.5s) và làm mượt EMA cho 6 xe & 4 góc."""
         now = time.monotonic()
         use_hold = self._thread is not None and self._thread.is_alive()
         self._control_poses = {
-            rid: {**pose, "last_seen": captured_at, "stale": False}
+            rid: {**pose, "detection_seq": self._detection_seq, "last_seen": captured_at, "stale": False}
             for rid, pose in raw_poses.items()
         }
 
@@ -800,7 +854,7 @@ class CameraService:
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
         self._detection_seq += 1
         full_scan = self._matrix is None or self._calibrating or self._detection_seq % 4 == 0
-        corners, ids = self._detect_markers_multi_pass(gray, full_scan=full_scan)
+        corners, ids = self._detect_tracked_markers(gray, captured_at, full_scan)
 
         raw_seen = set(int(i) for i in ids.flatten()) if ids is not None else set()
         raw_corners: Dict[int, Dict[str, float]] = {}
@@ -869,7 +923,7 @@ class CameraService:
         if (self.watch_robot_id is None and self.multi_pass and self._matrix is not None and len(raw_poses) < 6
                 and (full_scan or not set(self.robots).issubset(raw_poses))):
             warped_gray = cv2.warpPerspective(gray, self._matrix, (WARP_WIDTH, WARP_HEIGHT))
-            w_corners, w_ids, _ = self._detector.detectMarkers(warped_gray)
+            w_corners, w_ids, _ = self._decode_markers(warped_gray)
             if w_ids is not None:
                 warped_poses = self._robot_poses(w_corners, w_ids, already_warped=True)
                 for rid, wpose in warped_poses.items():
@@ -1360,6 +1414,7 @@ class CameraService:
             "zone": str(pose.get("zone", "--")),
             "stale": False,
             "age_ms": int(pose.get("age_ms", 0)),
+            "detection_seq": pose["detection_seq"],
             "last_seen": float(last_seen) if last_seen is not None else time.monotonic(),
         }
 

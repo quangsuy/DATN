@@ -2,7 +2,7 @@
 % CHƯƠNG 2. ĐỀ XUẤT GIẢI PHÁP VÀ THIẾT KẾ HỆ THỐNG RA QUYẾT ĐỊNH, ĐIỀU PHỐI ĐA ROBOT
 % (Phần 1: Mục 2.1 -> 2.5)
 % =============================================================================
-\chapter{ĐỀ XUẤT GIẢI PHÁP VÀ THIẾT KẾ HỆ THỐNG RA QUYẾT ĐỊNH, ĐIỀU PHỐI ĐA ROBOT}
+\chapter[Giải pháp và thiết kế hệ thống điều phối đa robot]{ĐỀ XUẤT GIẢI PHÁP VÀ THIẾT KẾ HỆ THỐNG RA QUYẾT ĐỊNH, ĐIỀU PHỐI ĐA ROBOT}
 
 \section{Phân tích yêu cầu hệ thống}
 
@@ -35,7 +35,7 @@ Nhận thức và định vị thị giác & Tốc độ luồng ảnh $\ge 20\t
 \hline
 Điều khiển chuyển động cục bộ & Chu kỳ vòng lặp điều khiển $\Delta t = 5\text{ ms}$ ($200\text{ Hz}$); sai số dừng tâm nút khép kín $\le 20\text{ mm}$, sai số góc hướng $\le 5^\circ$. & Bề mặt bạt in có ma sát thay đổi và độ bóng nhẹ; động cơ DC giảm tốc N20 có vùng chết điện áp thấp. \\
 \hline
-Truyền thông và giám sát an toàn & Điểm danh đủ $6$ xe $< 500\text{ ms}$; độ trễ gói lệnh đơn $< 15\text{ ms}$; dừng khẩn cấp khi lệch hành lang $> 150\text{ mm}$. & Giao tiếp nối tiếp USB-UART0 ($115200\text{ bps}$) kết hợp mạng sao không dây $2{,}4\text{ GHz}$ không phụ thuộc bộ định tuyến Wi-Fi. \\
+Truyền thông và giám sát an toàn & Điểm danh đủ $6$ xe $< 500\text{ ms}$; độ trễ gói lệnh đơn $< 15\text{ ms}$; dừng khẩn cấp khi lệch hành lang $> 150\text{ mm}$. & Giao tiếp nối tiếp USB--UART (cổng UART số 0) ($115200\text{ bps}$) kết hợp mạng sao không dây $2{,}4\text{ GHz}$ không phụ thuộc bộ định tuyến Wi-Fi. \\
 \hline
 \end{tabular}
 \end{table}
@@ -48,7 +48,7 @@ Truyền thông và giám sát an toàn & Điểm danh đủ $6$ xe $< 500\text{
 \begin{figure}[H]
 	\centering
 	\fbox{\includegraphics[width=0.92\textwidth]{hinh2_1.png}}
-	\caption{Sơ đồ kiến trúc chức năng tổng thể 3 tầng và vòng phản hồi kép của hệ thống}
+\caption[Sơ đồ kiến trúc chức năng tổng thể 3 tầng và vòng phản hồi kép của hệ thống]{Sơ đồ kiến trúc chức năng tổng thể 3 tầng và vòng phản hồi kép của hệ thống. Theo chiều lệnh từ Pi xuống xe; đường phản hồi đưa trạng thái xe về Pi.}
 %\end{figure}
 \label{fig:overall_functional_arch}
 \end{figure}
@@ -87,15 +87,18 @@ Cơ chế ánh xạ từ quyết định của Minimax sang nhiệm vụ robot c
 \subsection{Mô hình hóa không gian trạng thái, hành động và phân tích quy nạp ngược}
 Bàn cờ chính được biểu diễn bằng đồ thị vô hướng $G_{\text{bàn}} = (V_{\text{bàn}}, E_{\text{bàn}})$ với tập $9$ đỉnh $V_{\text{bàn}} = \{0, 1, \dots, 8\}$ ánh xạ theo thứ tự hàng -- cột: $0 \equiv A1, 1 \equiv B1, 2 \equiv C1, 3 \equiv A2, 4 \equiv B2, 5 \equiv C2, 6 \equiv A3, 7 \equiv B3, 8 \equiv C3$. Tập $16$ cạnh hợp lệ $E_{\text{bàn}}$ nối các đỉnh kề theo hàng ngang, cột dọc và hai đường chéo chính đi qua tâm $B2$ (đỉnh $4$). Tập các tổ hợp thắng gồm $8$ bộ ba thẳng hàng:
 \begin{equation}
-  \mathcal{W} = \big\{(0,1,2),\ (3,4,5),\ (6,7,8),\ (0,3,6),\ (1,4,7),\ (2,5,8),\ (0,4,8),\ (2,4,6)\big\}
+  \begin{aligned}
+ W=\big\{&(0,1,2),\ (3,4,5),\ (6,7,8),\ (0,3,6),\\
+         &(1,4,7),\ (2,5,8),\ (0,4,8),\ (2,4,6)\big\}.
+ \end{aligned}
   \label{eq:winning_lines}
 \end{equation}
 
 Một trạng thái trò chơi tại thời điểm bất kỳ được định nghĩa bởi bộ $s = (B, p, \phi, h_{\text{rep}}, c_{\text{move}})$, trong đó $B = (b_0, b_1, \dots, b_8) \in \{0, 1, 2\}^9$ biểu thị trạng thái chiếm giữ tại $9$ nút ($0$: trống, $1$: Đội 1, $2$: Đội 2); $p \in \{1, 2\}$ là phe đến lượt; $\phi \in \{\text{drop}, \text{move}, \text{game\_over}\}$ là pha hiện tại; $h_{\text{rep}}$ là lịch sử các cặp $(B, p)$ phục vụ kiểm tra hòa do lặp trạng thái $5$ lần; và $c_{\text{move}}$ là số nước di chuyển liên tiếp phục vụ luật hòa $50$ nước.
 
-Về mặt tổ hợp lý thuyết, $9$ ô với $3$ giá trị tạo ra $3^9 = 19.683$ cấu hình bảng. Tuy nhiên, do ràng buộc luật chơi (mỗi bên có tối đa $3$ quân, Đội 1 đi trước nên số quân hai bên luôn thỏa mãn $0 \le n_1 - n_2 \le 1$, và ván đấu dừng ngay khi một bên đạt cấu hình thắng trong $\mathcal{W}$), khi thực hiện duyệt toàn bộ đồ thị trạng thái xuất phát từ bàn cờ rỗng và phân tích quy nạp ngược (\textit{retrograde analysis}), không gian trạng thái hợp lệ thu gọn chính xác còn \textbf{$5.390$ trạng thái} $(B, p)$ có thể đạt tới. Phân bố giá trị lý thuyết trò chơi của $5.390$ trạng thái này gồm: $3.413$ trạng thái thắng cưỡng bức cho phe đến lượt, $769$ trạng thái thua cưỡng bức (bao gồm các trạng thái kết thúc vừa bị đối phương chiếu thắng hoặc bị khóa kín không còn nước đi hợp lệ) và $1.208$ trạng thái hòa lý thuyết; trong đó có $3.849$ trạng thái chiến thuật không tầm thường (tồn tại đồng thời cả nước đi tối ưu lẫn nước đi sai lầm làm đánh rơi giá trị ván cờ). Kết quả phân tích cấu trúc đồ thị cũng chỉ ra sự bất đối xứng bậc đỉnh rất mạnh:
+Về mặt tổ hợp lý thuyết, $9$ ô với $3$ giá trị tạo ra $3^9 = 19.683$ cấu hình bảng. Tuy nhiên, do ràng buộc luật chơi (mỗi bên có tối đa $3$ quân, Đội 1 đi trước nên số quân hai bên luôn thỏa mãn $0 \le n_1 - n_2 \le 1$, và ván đấu dừng ngay khi một bên đạt cấu hình thắng trong $W$), khi thực hiện duyệt toàn bộ đồ thị trạng thái xuất phát từ bàn cờ rỗng và phân tích quy nạp ngược (\textit{retrograde analysis}), không gian trạng thái hợp lệ thu gọn chính xác còn \textbf{$5.390$ trạng thái} $(B, p)$ có thể đạt tới. Phân bố giá trị lý thuyết trò chơi của $5.390$ trạng thái này gồm: $3.413$ trạng thái thắng cưỡng bức cho phe đến lượt, $769$ trạng thái thua cưỡng bức (bao gồm các trạng thái kết thúc vừa bị đối phương chiếu thắng) và $1.208$ trạng thái hòa lý thuyết; trong đó có $3.849$ trạng thái chiến thuật không tầm thường (tồn tại đồng thời cả nước đi tối ưu lẫn nước đi sai lầm làm đánh rơi giá trị ván cờ). Kết quả phân tích cấu trúc đồ thị cũng chỉ ra sự bất đối xứng bậc đỉnh rất mạnh:
 \begin{itemize}
-  \item \textbf{Đỉnh tâm $B2$ (nút $4$):} Có bậc $\deg(4) = 8$ (nối trực tiếp tới cả $8$ nút còn lại) và tham gia vào $4/8$ đường thắng trong $\mathcal{W}$.
+  \item \textbf{Đỉnh tâm $B2$ (nút $4$):} Có bậc $\deg(4) = 8$ (nối trực tiếp tới cả $8$ nút còn lại) và tham gia vào $4/8$ đường thắng trong $W$.
   \item \textbf{Bốn đỉnh góc $\{A1, C1, A3, C3\}$ (nút $0, 2, 6, 8$):} Có bậc $\deg = 3$ và mỗi đỉnh tham gia vào $3/8$ đường thắng (1 hàng, 1 cột, 1 đường chéo).
   \item \textbf{Bốn đỉnh cạnh giữa $\{B1, A2, C2, B3\}$ (nút $1, 3, 5, 7$):} Có bậc $\deg = 3$ nhưng không có đường chéo nối nhau nên mỗi đỉnh chỉ tham gia vào $2/8$ đường thắng.
 \end{itemize}
@@ -109,32 +112,34 @@ Tại trạng thái gốc $s$, thuật toán triển khai cây trò chơi luân 
     +1000 + 500 \cdot d & \text{nếu } \text{winner}(s) = p_{\text{AI}} \\
     -1000 - 500 \cdot d & \text{nếu } \text{winner}(s) = p_{\text{opp}} \\
     0 & \text{nếu } s \text{ là trạng thái hòa} \\
-    E(s) & \text{nếu } d = 0 \text{ hoặc } \mathcal{A}(s) = \varnothing \\
-    \max_{a \in \mathcal{A}(s)} V\big(\mathcal{T}(s, a), d - 1\big) & \text{nếu } \mathcal{P}(s) = p_{\text{AI}} \\
-    \min_{a \in \mathcal{A}(s)} V\big(\mathcal{T}(s, a), d - 1\big) & \text{nếu } \mathcal{P}(s) = p_{\text{opp}}
+    E(s) & \text{nếu } d = 0 \text{ hoặc } A(s) = \varnothing \\
+    \max_{a \in A(s)} V\big(\mathcal{T}(s, a), d - 1\big) & \text{khi } \mathcal{P}(s) = p_{\text{AI}} \\
+    \min_{a \in A(s)} V\big(\mathcal{T}(s, a), d - 1\big) & \text{khi } \mathcal{P}(s) = p_{\text{opp}}
   \end{cases}
   \label{eq:minimax_depth_reward}
 \end{equation}
+
+Trong pha di chuyển, nếu $A(s)=\varnothing$ và chưa có bên thắng, hàm tìm kiếm trả về $E(s)$ tại nút con. Nếu gặp trường hợp này ở gốc, bộ chọn nước đi trả về kết quả rỗng. Phần mềm hiện chưa gán thua riêng cho tình huống bị khóa.
 
 Thành phần thưởng/phạt theo độ sâu còn lại $\pm 500 \cdot d$ trong Công thức~\eqref{eq:minimax_depth_reward} đóng vai trò quyết định đến tính sắc bén của AI: ở độ sâu gốc $d_{\max} = 8$, một nước thắng trực tiếp ngay lượt hiện tại ($d = 7$) đạt $+4500$ điểm, cao hơn hẳn nước thắng sau $3$ lượt ($d = 5$, đạt $+3500$ điểm), buộc AI luôn kết liễu ván đấu bằng đường ngắn nhất; ngược lại khi ở thế bị ép thua, AI chọn nhánh có $d$ nhỏ nhất nhằm kéo dài số nước đi tối đa.
 
 Khi chạm ngưỡng cắt độ sâu $d = 0$ tại một trạng thái chưa kết thúc, hàm lượng giá tĩnh $E(s)$ đánh giá thế cờ dựa trên tổng hợp tuyến tính của các đặc trưng hình học và chiến thuật:
 \begin{equation}
-  E(s) = w_{\text{tâm}}\Delta_{\text{tâm}}(s) + w_{\text{góc}}\Delta_{\text{góc}}(s) + E_{\text{cơ động}}(s) + E_{\text{đe dọa}}(s) + E_{\text{gọng kìm}}(s) + w_{\text{quân}}\Delta_{\text{quân}}(s)
+  E(s) = w_{\mathrm{ctr}}\Delta_{\mathrm{ctr}}(s) + w_{\mathrm{cor}}\Delta_{\mathrm{cor}}(s) + E_{\mathrm{mob}}(s) + E_{\mathrm{thr}}(s) + E_{\mathrm{fork}}(s) + w_{\mathrm{pc}}\Delta_{\mathrm{pc}}(s)
   \label{eq:heuristic_full}
 \end{equation}
 trong đó các thành phần được định nghĩa tường minh và chọn trọng số theo nguyên tắc phân tầng ưu tiên nghiêm ngặt (không thành phần cấp thấp nào được phép lấn át thành phần cấp cao hơn):
 \begin{enumerate}
-  \item \textbf{Kiểm soát vị trí chiến lược ($w_{\text{tâm}} = 30$, $w_{\text{góc}} = 8$):} $\Delta_{\text{tâm}}(s) \in \{-1, 0, +1\}$ nhận $+1$ nếu AI chiếm $B2$, $-1$ nếu đối thủ chiếm $B2$; $\Delta_{\text{góc}}(s) = n_{\text{góc}}(p_{\text{AI}}) - n_{\text{góc}}(p_{\text{opp}})$. Tỷ lệ $30 : 8$ phản ánh ưu thế vượt trội của đỉnh tâm bậc $8$ so với bốn đỉnh góc bậc $3$.
-  \item \textbf{Độ cơ động và phạt khóa quân ($E_{\text{cơ động}}$):} Với mỗi quân trên bàn tại nút $u$, gọi $f(u) = |\{v \in \mathcal{N}(u) : b_v = 0\}|$ là số nút kề đang trống. Mỗi cạnh trống cộng $+5$ điểm cho phe sở hữu quân đó; đặc biệt nếu $f(u) = 0$ (quân bị bao vây hoàn toàn không thể di chuyển), phe sở hữu bị phạt thêm $-12$ điểm. Tiêu chí này giúp AI chủ động dồn ép làm tê liệt quân đối phương trong pha di chuyển.
-  \item \textbf{Đe dọa hai quân thẳng hàng ($E_{\text{đe dọa}}$):} Duyệt qua $8$ đường thắng $\ell \in \mathcal{W}$. Gọi $t_{\text{AI}}$ là số đường có đúng $2$ quân AI và $1$ ô trống; $t_{\text{opp}}$ là số đường có đúng $2$ quân đối thủ và $1$ ô trống:
+  \item \textbf{Kiểm soát vị trí chiến lược ($w_{\mathrm{ctr}} = 30$, $w_{\mathrm{cor}} = 8$):} $\Delta_{\mathrm{ctr}}(s) \in \{-1, 0, +1\}$ nhận $+1$ nếu AI chiếm $B2$, $-1$ nếu đối thủ chiếm $B2$; $\Delta_{\mathrm{cor}}(s) = n_{\mathrm{cor}}(p_{\text{AI}}) - n_{\mathrm{cor}}(p_{\text{opp}})$. Tỷ lệ $30 : 8$ phản ánh ưu thế vượt trội của đỉnh tâm bậc $8$ so với bốn đỉnh góc bậc $3$.
+  \item \textbf{Độ cơ động và phạt khóa quân ($E_{\mathrm{mob}}$):} Với mỗi quân trên bàn tại nút $u$, gọi $f(u) = |\{v \in \mathcal{N}(u) : b_v = 0\}|$ là số nút kề đang trống. Mỗi cạnh trống cộng $+5$ điểm cho phe sở hữu quân đó; đặc biệt nếu $f(u) = 0$ (quân bị bao vây hoàn toàn không thể di chuyển), phe sở hữu bị phạt thêm $-12$ điểm. Tiêu chí này giúp AI chủ động dồn ép làm tê liệt quân đối phương trong pha di chuyển.
+  \item \textbf{Đe dọa hai quân thẳng hàng ($E_{\mathrm{thr}}$):} Duyệt qua $8$ đường thắng $\ell \in W$. Gọi $t_{\text{AI}}$ là số đường có đúng $2$ quân AI và $1$ ô trống; $t_{\text{opp}}$ là số đường có đúng $2$ quân đối thủ và $1$ ô trống:
   \begin{equation}
-    E_{\text{đe dọa}}(s) = +60 \cdot t_{\text{AI}} - 90 \cdot t_{\text{opp}}
+    E_{\mathrm{thr}}(s) = +60 \cdot t_{\text{AI}} - 90 \cdot t_{\text{opp}}
     \label{eq:threat_asym}
   \end{equation}
   Trọng số phòng thủ ($-90$) được thiết kế bất đối xứng lớn hơn trọng số tấn công ($+60$) vì tại các nút lá $d = 0$, việc để sót một đường $2$ quân của đối thủ chưa bị chặn có rủi ro dẫn tới thua ngay ở tầng kế tiếp vượt ngoài tầm nhìn chân trời (\textit{horizon effect}).
-  \item \textbf{Thế gọng kìm kép -- \textit{Fork} ($E_{\text{gọng kìm}}$):} Nếu $t_{\text{AI}} \ge 2$, cộng thêm $+80$ điểm; nếu $t_{\text{opp}} \ge 2$, trừ thêm $-110$ điểm. Khi một phe tạo đồng thời hai đường đe dọa độc lập, đối phương chỉ có thể chặn một đường trong một lượt nên đây là dấu hiệu sớm của thế thắng cưỡng bức.
-  \item \textbf{Chênh lệch quân trong pha triển khai ($w_{\text{quân}} = 4$):} $\Delta_{\text{quân}}(s) = n(p_{\text{AI}}) - n(p_{\text{opp}})$, đóng vai trò phân giải hòa điểm nhỏ ở giai đoạn đặt quân.
+  \item \textbf{Thế gọng kìm kép -- \textit{Fork} ($E_{\mathrm{fork}}$):} Nếu $t_{\text{AI}} \ge 2$, cộng thêm $+80$ điểm; nếu $t_{\text{opp}} \ge 2$, trừ thêm $-110$ điểm. Khi một phe tạo đồng thời hai đường đe dọa độc lập, đối phương chỉ có thể chặn một đường trong một lượt nên đây là dấu hiệu sớm của thế thắng cưỡng bức.
+  \item \textbf{Chênh lệch quân trong pha triển khai ($w_{\mathrm{pc}} = 4$):} $\Delta_{\mathrm{pc}}(s) = n(p_{\text{AI}}) - n(p_{\text{opp}})$, đóng vai trò phân giải hòa điểm nhỏ ở giai đoạn đặt quân.
 \end{enumerate}
 
 Tổng biên độ dao động của hàm lượng giá tĩnh $E(s)$ luôn nằm gọn trong khoảng $(-450, +450)$, nhỏ hơn bước nhảy $500$ điểm của một tầng kết thúc thắng/thua trong Công thức~\eqref{eq:minimax_depth_reward}. Nhờ ràng buộc bất đẳng thức này, \textbf{không một tổ hợp điểm heuristic nào có thể đánh lừa AI bỏ qua nước thắng thật sự hoặc đi vào nước thua cưỡng bức đã nhìn thấy trong cây tìm kiếm}.
@@ -142,7 +147,7 @@ Tổng biên độ dao động của hàm lượng giá tĩnh $E(s)$ luôn nằm
 \subsection{Tích hợp cắt tỉa Alpha-Beta, sắp xếp nước đi, bảng băm chuyển vị và cơ chế tra cứu kinh nghiệm đối xứng $D_4$}
 Để giảm thiểu số nút duyệt trên Raspberry Pi, bốn kỹ thuật bổ trợ được kết hợp đồng bộ vào bộ giải:
 \begin{enumerate}
-  \item \textbf{Cắt tỉa Alpha-Beta kết hợp sắp xếp nước đi một bước (\textit{1-Ply Move Ordering}):} Tại mỗi nút trong cây, danh sách nước đi hợp lệ $\mathcal{A}(s)$ được tiền đánh giá bằng cách áp dụng thử một bước $\mathcal{T}(s, a)$ và xếp ưu tiên theo thứ tự: (i) nước thắng trực tiếp ($\text{ưu tiên} = -20000$); (ii) các nước trung gian sắp xếp giảm dần theo giá trị $E(\mathcal{T}(s,a)) + B_{\text{exp}}(s,a)$; (iii) nước dẫn tới đối phương thắng ngay đặt cuối cùng. Nhờ xét nhánh mạnh nhất trước, cửa sổ $[\alpha, \beta]$ thu hẹp rất nhanh ngay từ nhánh con đầu tiên.
+  \item \textbf{Cắt tỉa Alpha-Beta kết hợp sắp xếp nước đi một bước (\textit{1-Ply Move Ordering}):} Tại mỗi nút trong cây, danh sách nước đi hợp lệ $A(s)$ được tiền đánh giá bằng cách áp dụng thử một bước $\mathcal{T}(s, a)$ và xếp ưu tiên theo thứ tự: (i) nước thắng trực tiếp ($\text{ưu tiên} = -20000$); (ii) các nước trung gian sắp xếp giảm dần theo giá trị $E(\mathcal{T}(s,a)) + B_{\text{exp}}(s,a)$; (iii) nước dẫn tới đối phương thắng ngay đặt cuối cùng. Nhờ xét nhánh mạnh nhất trước, cửa sổ $[\alpha, \beta]$ thu hẹp rất nhanh ngay từ nhánh con đầu tiên.
   \item \textbf{Bảng băm chuyển vị (\textit{Transposition Table} -- TT) ba nhãn cận:} Khóa băm là cặp bất biến $k = (B, p)$. Mỗi mục lưu bộ ba $(v_{\text{cache}}, d_{\text{cache}}, \text{flag})$ với $\text{flag} \in \{\text{EXACT}, \text{LOWER}, \text{UPPER}\}$. Khi gặp lại khóa $k$ ở độ sâu yêu cầu $d \le d_{\text{cache}}$: nếu $\text{flag} = \text{EXACT}$ thì trả về ngay $v_{\text{cache}}$; nếu $\text{flag} = \text{LOWER}$ thì cập nhật $\alpha \leftarrow \max(\alpha, v_{\text{cache}})$; nếu $\text{flag} = \text{UPPER}$ thì cập nhật $\beta \leftarrow \min(\beta, v_{\text{cache}})$ và cắt nhánh ngay nếu $\alpha \ge \beta$.
   \item \textbf{Cơ chế lưu trữ và tra cứu kinh nghiệm lịch sử theo nhóm đối xứng $D_4$ (\texttt{ExperienceMemory}):} Cần nhấn mạnh rõ về mặt bản chất học thuật: đây \textbf{không phải là thuật toán học tăng cường} (\textit{Reinforcement Learning}) huấn luyện mạng nơ-ron hay hàm giá trị Markov, mà là \textbf{cơ chế bảng tra cứu điểm điều chỉnh lịch sử dựa trên lan truyền ngược chuỗi nước thua qua phép biến đổi đối xứng hình học}. Cụ thể, bàn cờ vuông $3 \times 3$ bất biến dưới nhóm nhị diện $D_4$ gồm $8$ phép đẳng cấu (phép đồng nhất, $3$ phép quay $90^\circ, 180^\circ, 270^\circ$ và $4$ phép lật gương ngang, dọc, chéo chính, chéo phụ). Nếu trong một ván đấu thực tế AI bị thua (ví dụ khi chạy ở chế độ độ sâu thấp hoặc rơi vào biến cuộc bất lợi), hệ thống duyệt ngược danh sách các bước đi của AI từ cuối ván về đầu ván với chỉ số bước lùi $k = 0, 1, 2, \dots$:
   \begin{equation}
@@ -162,10 +167,10 @@ Lưu đồ thuật toán tổng thể của bộ ra quyết định Minimax đ�
 \end{figure}
 
 \subsection{Ví dụ minh họa cụ thể quá trình lượng giá và chọn nước đi}
-Xét tình huống thực tế ở lượt thứ $4$ của giai đoạn đặt quân ($\phi = \text{drop}$), đến lượt AI (Đội 2, $p_{\text{AI}} = 2$): Đội 1 đã chiếm góc $A1$ (nút $0$) và góc $C1$ (nút $2$); Đội 2 đã chiếm tâm $B2$ (nút $4$). Như vậy vector bàn cờ hiện tại là $B = (1, 0, 1, 0, 2, 0, 0, 0, 0)$, đang có $7$ ô trống hợp lệ $\mathcal{A}(s) = \{1, 3, 5, 6, 7, 8\}$.
+Xét tình huống thực tế ở lượt thứ $4$ của giai đoạn đặt quân ($\phi = \text{drop}$), đến lượt AI (Đội 2, $p_{\text{AI}} = 2$): Đội 1 đã chiếm góc $A1$ (nút $0$) và góc $C1$ (nút $2$); Đội 2 đã chiếm tâm $B2$ (nút $4$). Như vậy vector bàn cờ hiện tại là $B = (1, 0, 1, 0, 2, 0, 0, 0, 0)$, đang có $7$ ô trống hợp lệ $A(s) = \{1, 3, 5, 6, 7, 8\}$.
 \begin{itemize}
   \item \textbf{Bước 1 (Tiền đánh giá và sắp xếp tại gốc):} Nếu AI đặt vào $B1$ (nút $1$), đường thắng $(0,1,2)$ của Đội 1 bị khóa hoàn toàn ($t_{\text{opp}} = 0$), đồng thời AI giữ tâm $B2$ ($+30$), hàm đánh giá 1-ply cho $E = +42$. Ngược lại, nếu AI đặt vào góc $A3$ (nút $6$), Đội 1 vẫn duy trì đường đe dọa $(0,1,2)$ gồm hai quân tại $A1, C1$ và ô trống $B1$ ($t_{\text{opp}} = 1 \Rightarrow -90$), khiến điểm 1-ply tụt xuống $E = -44$. Do đó, bộ sắp xếp đưa nước đi $\text{drop} \to B1$ (nút $1$) lên vị trí đầu tiên.
-  \item \textbf{Bước 2 (Triển khai cây và cắt tỉa Alpha-Beta):} Khi duyệt nhánh đầu tiên $\text{drop} \to B1$ tới độ sâu $d = 8$, mọi đối sách của Đội 1 (như đặt quân thứ ba vào $B3$ để chặn cột dọc $(1,4,7)$ của AI) đều dẫn tới thế cân bằng chiến thuật trong giai đoạn di chuyển với cận dưới $\alpha = 0$ (hòa lý thuyết). Khi chuyển sang xét nhánh thứ hai $\text{drop} \to A3$ (nút $6$), ngay ở tầng MIN kế tiếp ($d = 7$), bộ sắp xếp của đối thủ xét trước nước Đội 1 đặt vào $B1$ hoàn thành hàng ngang $(A1, B1, C1)$ nhận giá trị $-1000 - 500 \times 6 = -4000$. Vì $\beta = -4000 \le \alpha = 0$, điều kiện cắt tỉa kích hoạt tức thì, bỏ qua toàn bộ $5$ lựa chọn còn lại của tầng MIN ở nhánh này và tương tự cắt ngay tại nhánh đầu tiên cho cả $5$ nhánh gốc còn lại. Kết quả: AI quyết định dứt khoát chọn nước $\text{drop} \to B1$ chỉ sau vài chục nút duyệt, vừa phòng thủ triệt để vừa tạo đe dọa phản công dọc trục $(B1, B2, B3)$.
+  \item \textbf{Bước 2 (Triển khai cây và cắt tỉa Alpha-Beta):} Khi duyệt nhánh đầu tiên $\text{drop} \to B1$ tới độ sâu $d = 8$, mọi đối sách của Đội 1 (như đặt quân thứ ba vào $B3$ để chặn cột dọc $(1,4,7)$ của AI) đều dẫn tới thế cân bằng chiến thuật trong giai đoạn di chuyển với cận dưới $\alpha = 0$ (hòa lý thuyết). Khi chuyển sang xét nhánh thứ hai $\text{drop} \to A3$ (nút $6$), ngay ở tầng MIN kế tiếp ($d = 7$), bộ sắp xếp của đối thủ xét trước nước Đội 1 đặt vào $B1$ hoàn thành hàng ngang $(A1, B1, C1)$ nhận giá trị $-1000 - 500 \times 6 = -4000$. Vì $\beta = -4000 \le \alpha = 0$, điều kiện cắt tỉa kích hoạt tức thì, bỏ qua toàn bộ $5$ lựa chọn còn lại của tầng MIN ở nhánh này và tương tự cắt ngay tại nhánh đầu tiên cho cả $5$ nhánh gốc còn lại. Kết quả: AI quyết định dứt khoát chọn nước $\text{drop} \to B1$ chỉ sau vài chục nút duyệt, vừa chặn được đe dọa đang xét vừa tạo đe dọa phản công dọc trục $(B1, B2, B3)$.
 \end{itemize}
 
 \section{Đề xuất giải pháp quy hoạch đường đi và điều phối đa robot}
@@ -251,7 +256,7 @@ Giả sử tại một lượt đi, bộ điều phối nhận yêu cầu đưa 
 \begin{figure}[H]
 \centering
 	\fbox{\includegraphics[width=0.92\textwidth]{hinh2_4.png}}
-\caption{Lưu đồ thuật toán quy hoạch lộ trình và điều phối nhường đường hợp tác đa robot BFS -- LIFO Stack}
+\caption[Lưu đồ quy hoạch và nhường đường BFS--LIFO]{Lưu đồ quy hoạch và nhường đường BFS--LIFO. BFS tìm chuỗi trượt tới đỉnh trống $b_m \notin \Gamma^*$ để giải phóng hành lang $\Gamma^*$.}
 \label{fig:coop_planner_flowchart}
 \end{figure}
 
@@ -278,6 +283,18 @@ Một điểm cải tiến kỹ thuật quan trọng trong thiết kế nắn ph
 \end{equation}
 Nhờ khung chuẩn $1040 \times 800\text{ px}$, mọi ô lưới $450 \times 450\text{ mm}$ đều hiển thị thành hình vuông chuẩn $317 \times 317\text{ px}$ trên giao diện giám sát.
 
+Ảnh nguồn của cả thẻ xe và thẻ góc có lõi mã rộng 400 pixel, với lề trắng 50 pixel mỗi bên. Kích thước cạnh vật lý phụ thuộc tỷ lệ in. Khi tái lập thí nghiệm cần đo riêng cạnh ngoài của vùng mã đen trên xe và trên sa bàn, tính bằng milimét và loại trừ lề trắng.
+
+\begin{table}[H]\centering
+\caption{Quy ước tọa độ và chiều dương của góc quay}\label{tab:he_quy_chieu}
+\small
+\begin{tabular}{@{}p{3cm}p{10.6cm}@{}}\toprule
+Hệ quy chiếu & Gốc, đơn vị và chiều dương \\ \midrule
+Ảnh OpenCV & Gốc tại góc trên trái; $u$ tăng sang phải, $v$ tăng xuống dưới, đơn vị pixel. Hướng trên ảnh phụ thuộc cách đặt camera.\\
+Mặt bàn & Gốc A1; $+X$ từ A1 đến C1, $+Y$ từ A1 đến A3, đơn vị mm. Sau phép chiếu, $\theta=\operatorname{atan2}(\Delta Y,\Delta X)$ bằng 0 khi xe hướng theo $+X$ và tăng theo chiều kim đồng hồ trên sơ đồ bàn.\\
+Gyro trên xe & Đo tốc độ quay quanh trục $Z$ của cảm biến. Firmware bù độ lệch tĩnh và đổi dấu theo cách lắp để quay phải có góc dương. Góc tích phân là tương đối; hướng ban đầu được đồng bộ từ thẻ xe.\\ \bottomrule
+\end{tabular}\end{table}
+
 \subsection{Mô hình định vị chiếu phẳng 3D bù thị sai độ cao thẻ xe}
 Trong hệ tọa độ Đề-các ba chiều của bàn cờ (gốc $A1 = (0, 0, 0)\text{ mm}$, trục $+X$ sang phải, $+Y$ xuống dưới, $+Z$ hướng thẳng đứng xuống mặt sàn), bốn mốc góc mặt sàn có tọa độ thực lần lượt là $G_{90}(-230, -50, 0)$, $G_{91}(1132, -50, 0)$, $G_{92}(1132, 972, 0)$ và $G_{93}(-230, 972, 0)$. Tâm quang học của camera đặt tại $\mathbf{C}_{\text{cam}} = (X_{\text{nadir}}, Y_{\text{nadir}}, -H_{\text{cam}})$ với $H_{\text{cam}} = 1400\text{ mm}$.
 
@@ -303,7 +320,7 @@ Khi camera thu nhận tâm thẻ ArUco trên nóc robot tại điểm ảnh $\ma
 
   % Đường vuông góc Nadir
   \draw[dashed, blue!75!black, line width=0.9pt] (C) -- (N);
-  \filldraw[blue!80!black] (C) circle (2.4pt) node[above, font=\bfseries] {Tâm quang học Camera $\mathbf{C}_{\text{cam}}(X_{\text{nadir}}, Y_{\text{nadir}}, -H_{\text{cam}})$};
+  \filldraw[blue!80!black] (C) circle (2.4pt) node[above right, font=\bfseries] {Tâm quang học camera $\mathbf{C}_{\text{cam}}(X_{\text{nadir}}, Y_{\text{nadir}}, -H_{\text{cam}})$};
   \filldraw[blue!80!black] (N) circle (1.8pt) node[below] {$\mathbf{p}_{\text{nadir}}$};
 
   % Thân xe robot

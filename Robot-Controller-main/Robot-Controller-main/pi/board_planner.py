@@ -423,6 +423,7 @@ def _find_escape_slide_chain(
     forbidden_nodes: Set[GraphNode],
     occupied_map: Dict[GraphNode, int],
     allow_bays: bool = True,
+    fixed_node: Optional[GraphNode] = None,
 ) -> Optional[List[GraphNode]]:
     """BFS from blocker_node to find the shortest chain [blocker_node, ..., empty_buffer_node]
     where empty_buffer_node is unoccupied and not in forbidden_nodes (outside the main corridor).
@@ -437,11 +438,14 @@ def _find_escape_slide_chain(
             validate_line_route(chain, ADJACENCY)
             return chain
 
+        if curr not in occupied_map:
+            continue
+
         # Prefer board nodes over bays when expanding neighbors
         neighbors = list(ADJACENCY.get(curr, ()))
         neighbors.sort(key=lambda n: (1 if isinstance(n, str) else 0))
         for nxt in neighbors:
-            if nxt in visited:
+            if nxt in visited or nxt == fixed_node:
                 continue
             if not allow_bays and isinstance(nxt, str):
                 continue
@@ -542,7 +546,7 @@ def plan_cooperative_line_move(
                 b_node,
                 forbidden_nodes=corridor_set,
                 occupied_map=occupied_map,
-                allow_bays=True,
+                allow_bays=True, fixed_node=start_node,
             )
             if chain is not None and (best_chain is None or len(chain) < len(best_chain)):
                 best_chain = chain
@@ -554,7 +558,7 @@ def plan_cooperative_line_move(
                     b_node,
                     forbidden_nodes={start_node, target_node},
                     occupied_map=occupied_map,
-                    allow_bays=True,
+                    allow_bays=True, fixed_node=start_node,
                 )
                 if chain is not None:
                     best_chain = chain

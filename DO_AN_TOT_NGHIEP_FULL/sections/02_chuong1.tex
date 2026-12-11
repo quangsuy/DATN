@@ -1,7 +1,7 @@
 % =============================================================================
 % CHƯƠNG 1. GIỚI THIỆU VÀ TỔNG QUAN VỀ BÀI TOÁN RA QUYẾT ĐỊNH VÀ ĐIỀU PHỐI ĐA ROBOT
 % =============================================================================
-\chapter{GIỚI THIỆU VÀ TỔNG QUAN VỀ BÀI TOÁN RA QUYẾT ĐỊNH VÀ ĐIỀU PHỐI ĐA ROBOT}
+\chapter[Tổng quan về ra quyết định và điều phối đa robot]{GIỚI THIỆU VÀ TỔNG QUAN VỀ BÀI TOÁN RA QUYẾT ĐỊNH VÀ ĐIỀU PHỐI ĐA ROBOT}
 
 \section{Giới thiệu chung}
 
@@ -61,7 +61,7 @@ Theo khảo sát của Yan và cộng sự \cite{yan2013survey} cùng Siciliano 
 \section{Tổng quan về các phương pháp ra quyết định trong môi trường đối kháng}
 
 \subsection{Lý thuyết trò chơi và bài toán ra quyết định đối kháng}
-Trong trí tuệ nhân tạo, các bài toán có hai tác tử (hoặc hai đội tác tử) cạnh tranh trực tiếp với lợi ích đối lập được mô hình hóa bằng \textbf{trò chơi tổng bằng không, thông tin đầy đủ, tất định và luân phiên} (\textit{two-player, zero-sum, perfect-information, deterministic game}) \cite{vonneumann1944theory, russell2020aima}. Một trò chơi như vậy được biểu diễn hình thức bởi bộ $(S, s_0, \mathcal{P}, \mathcal{A}, \mathcal{T}, \mathcal{U})$, trong đó $S$ là tập trạng thái hữu hạn, $s_0 \in S$ là trạng thái khởi đầu, $\mathcal{P}(s) \in \{\text{MAX}, \text{MIN}\}$ xác định phe đến lượt tại trạng thái $s$, $\mathcal{A}(s)$ là tập hành động hợp lệ, $\mathcal{T}(s, a) \in S$ là hàm chuyển trạng thái và $\mathcal{U}(s) \in \mathbb{R}$ là hàm lợi ích tại các trạng thái kết thúc.
+Trong trí tuệ nhân tạo, các bài toán có hai tác tử (hoặc hai đội tác tử) cạnh tranh trực tiếp với lợi ích đối lập được mô hình hóa bằng \textbf{trò chơi tổng bằng không, thông tin đầy đủ, tất định và luân phiên} (\textit{two-player, zero-sum, perfect-information, deterministic game}) \cite{vonneumann1944theory, russell2020aima}. Một trò chơi như vậy được biểu diễn hình thức bởi bộ $(S, s_0, \mathcal{P}, \mathcal{A}, \mathcal{T}, \mathcal{U})$, trong đó $S$ là tập trạng thái hữu hạn, $s_0 \in S$ là trạng thái khởi đầu, $\mathcal{P}(s) \in \{\text{MAX}, \text{MIN}\}$ xác định phe đến lượt tại trạng thái $s$, $A(s)$ là tập hành động hợp lệ, $\mathcal{T}(s, a) \in S$ là hàm chuyển trạng thái và $\mathcal{U}(s) \in \mathbb{R}$ là hàm lợi ích tại các trạng thái kết thúc.
 
 Theo định lý nền tảng của Zermelo và von Neumann \cite{vonneumann1944theory}, mọi trò chơi hữu hạn, thông tin đầy đủ và không có yếu tố ngẫu nhiên đều tồn tại một giá trị lý thuyết trò chơi xác định (thắng cưỡng bức cho người đi trước, thắng cưỡng bức cho người đi sau, hoặc hòa khi cả hai bên đều chơi tối ưu). Đối với các trò chơi có không gian trạng thái vừa phải, phương pháp \textbf{phân tích quy nạp ngược} (\textit{retrograde analysis}) xuất phát từ tập trạng thái kết thúc và lan truyền ngược trạng thái thắng/thua/hòa về gốc cho phép giải chính xác giá trị lý thuyết của mọi thế cờ \cite{gasser1996solving, russell2020aima}.
 

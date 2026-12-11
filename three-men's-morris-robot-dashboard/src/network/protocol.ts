@@ -93,6 +93,7 @@ export type WSServerEvent =
     }
   | {
       type: 'move_start';
+      demo_phase?: 'pre_yield_steps' | 'primary_path' | 'post_restore_steps';
       robot_id: number;
       start: number | string;
       goal: number | string;

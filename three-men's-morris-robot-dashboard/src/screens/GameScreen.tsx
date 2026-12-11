@@ -309,7 +309,9 @@ export const GameScreen: React.FC<GameScreenProps> = ({
           isCompleted: false,
         };
         setActiveMoveStep(moveStep);
-        setPipelineStatus(`XE #${event.robot_id} ĐANG DI CHUYỂN`);
+        const phaseLabel = event.demo_phase === 'pre_yield_steps' ? 'NHƯỜNG ĐƯỜNG'
+          : event.demo_phase === 'post_restore_steps' ? 'HOÀN TRẢ' : 'DI CHUYỂN';
+        setPipelineStatus(`XE #${event.robot_id} · ${phaseLabel}`);
         sound.playRoverDrive();
         if (!wsService.isSimulated) {
           movingRobotRef.current = event.robot_id;

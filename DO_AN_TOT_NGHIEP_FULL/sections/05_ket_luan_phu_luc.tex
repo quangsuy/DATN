@@ -7,7 +7,7 @@
 \addcontentsline{toc}{chapter}{KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN}
 
 \section*{1. Kết quả đạt được}
-Đối chiếu trực tiếp với các mục tiêu nghiên cứu đặt ra ở phần Mở đầu và bài toán phát biểu tại Chương 1, đồ án tốt nghiệp \textit{``Nghiên cứu, ứng dụng thuật toán Minimax trong bài toán ra quyết định và điều phối Robot bầy đàn''} đã hoàn thành trọn vẹn các nhiệm vụ từ nghiên cứu lý thuyết, thiết kế chế tạo phần cứng đến xây dựng phần mềm và thực nghiệm kiểm chứng:
+Đối chiếu trực tiếp với các mục tiêu nghiên cứu đặt ra ở phần Mở đầu và bài toán phát biểu tại Chương 1, đồ án tốt nghiệp \textit{``Nghiên cứu, ứng dụng thuật toán Minimax trong bài toán ra quyết định và điều phối Robot bầy đàn''} đã triển khai các nhiệm vụ từ nghiên cứu lý thuyết, thiết kế chế tạo phần cứng đến xây dựng phần mềm và thực nghiệm kiểm chứng:
 \begin{enumerate}
   \item \textbf{Về thuật toán ra quyết định đối kháng Minimax:} Đã mô hình hóa chặt chẽ không gian $5.390$ trạng thái hợp lệ của trò chơi Cờ ba quân, xây dựng hàm lượng giá đa tiêu chí phân tầng trọng số có cơ sở hình học rõ ràng, tích hợp đồng bộ cắt tỉa Alpha-Beta, sắp xếp nước đi ưu tiên 1 bước, bảng băm chuyển vị ba nhãn cận và cơ chế bảng tra cứu kinh nghiệm lịch sử theo nhóm đối xứng $D_4$. Thực nghiệm đối chứng cho thấy bộ giải giảm $83{,}3\%$ số nút duyệt ở cùng độ sâu $d = 6$, đạt tỷ lệ bảo toàn nước đi tối ưu $100\%$ trên tập $250$ thế cờ chiến thuật ở độ sâu $d = 8$ với thời gian phản hồi trung bình $51{,}04\text{ ms}$.
   \item \textbf{Về quy hoạch đường đi và điều phối đa robot:} Đã đề xuất và hiện thực hóa giải thuật điều phối nhường đường hợp tác đa bước kết hợp tìm đường BFS/A*, chọn hành lang ít vật cản nhất bằng Dijkstra phạt và khôi phục trạng thái theo ngăn xếp LIFO trên đồ thị mạng vạch $15$ đỉnh, đạt tỷ lệ hoàn thành $100\%$ với $0$ va chạm vật lý qua $60$ lượt thực nghiệm trên $4$ kịch bản cản trở phức tạp.
@@ -17,7 +17,7 @@
 
 \section*{2. Những hạn chế còn tồn tại}
 Bên cạnh các kết quả đạt được, trong phạm vi thời gian và điều kiện phần cứng của đồ án, hệ thống vẫn còn một số hạn chế khách quan cần được nhìn nhận thẳng thắn:
-\begin{itemize}
+\begin{itemize}[label=\textbullet]
   \item Raspberry Pi và Coordinator đều là điểm lỗi đơn. Khi một trong hai ngừng hoạt động, hệ thống mất khả năng điều phối lượt đi mới. Firmware Coordinator và xe còn phụ thuộc vào cùng một định dạng gói nhị phân. Hướng phát triển là quy định phiên bản gói, xác định cách xử lý phiên bản chưa hỗ trợ và kiểm thử với hai đầu khác phiên bản cũng như với gói sai định dạng.
 
   \item \textbf{Thực thi điều phối nhường đường còn mang tính tuần tự:} Để ưu tiên độ an toàn tránh va chạm và hạn chế nhiễu dòng tiêu thụ đồng thời trên sa bàn hẹp, tại mỗi thời điểm bộ điều phối chỉ phát lệnh di chuyển cho một robot duy nhất; do đó trong các tình huống nghẽn phức tạp phải trượt nhường đường nhiều xe và hoàn trả LIFO, tổng thời gian thực thi vật lý của một lượt đi còn kéo dài ($15\text{--}26\text{ s}$).
@@ -42,6 +42,12 @@ Từ nền tảng kiến trúc lai phân tầng và đội hình 6 robot đã ho
 \renewcommand{\bibname}{DANH MỤC TÀI LIỆU THAM KHẢO}
 \begin{thebibliography}{99}
 \addcontentsline{toc}{chapter}{DANH MỤC TÀI LIỆU THAM KHẢO}
+
+\bibitem{russell2020aima}
+Từ Minh Phương, \textit{Giáo trình Nhập môn Trí tuệ nhân tạo.} Nhà xuất bản Thông tin và Truyền thông, Hà Nội 2016.
+
+\bibitem{russell2020aima}
+Đặng Hoài Bắc, Vũ Anh Đào, \textit{Giáo trình Cơ sở điều khiển tự động.}  Học viện Công nghệ Bưu chính Viễn thông, Hà Nội 2014.
 
 \bibitem{russell2020aima}
 S. Russell and P. Norvig, \textit{Artificial Intelligence: A Modern Approach}, 4th ed. Hoboken, NJ, USA: Pearson, 2020.
@@ -130,12 +136,12 @@ Cảm biến hồng ngoại dò vạch & Mảng 5 mắt TCRT5000L & Bước són
 \hline
 Đèn hiển thị trạng thái \& màu đội & Chuỗi 5 LED RGB WS2812B-5050 & Tích hợp IC điều khiển dòng không đổi bên trong từng mắt LED; giao tiếp nối tiếp đơn dây $800\text{ kbps}$ qua \texttt{GPIO 23} (có trở hạn dòng xung $330\ \Omega$), điều chế $24\text{ bit}$ màu mỗi LED, cấp nguồn $5{,}0\text{ V}$. \\
 \hline
-Khối phân phối nguồn hai tầng & MP1584EN (Buck) + AMS1117-3.3 (SOT-223) & Tầng 1: Hạ áp xung tần số cao ($\sim 1{,}5\text{ MHz}$) từ Pin Li-ion 2S ($7{,}4\text{--}8{,}4\text{ V}$) xuống $5{,}0\text{ V}$ dòng tối đa $3\text{ A}$ (hiệu suất $\sim 90\%$). Tầng 2: Ổn áp tuyến tính LDO hạ từ $5{,}0\text{ V}$ xuống $3{,}3\text{ V}$ ($1\text{ A}$), nhiễu gợn thấp cho MCU \& IMU. \\
+Khối phân phối nguồn hai tầng & XL1509 (Buck) + AMS1117-3.3 & Từ pin Li-ion 2S, tầng Buck tạo đường nguồn 5 V (định mức 2 A). Tầng LDO tạo nguồn 3,3 V cho MCU và IMU. \\
 \hline
 \end{tabular}
 \end{table}
 
-\section*{Phụ lục B. Danh mục bản tin JSON-Lines giao tiếp trên kênh USB-UART0}
+\section*{Phụ lục B. Danh mục bản tin JSON-Lines giao tiếp trên kênh USB--UART (cổng UART số 0)}
 Bảng~B.1 tóm tắt định dạng các bản tin chuẩn trao đổi giữa Raspberry Pi (Tầng 1) và ESP32 Coordinator (Tầng 2) ở tốc độ $115200\text{ bps}$, cấu hình 8N1.
 
 \begin{table}[H]
@@ -146,21 +152,23 @@ Bảng~B.1 tóm tắt định dạng các bản tin chuẩn trao đổi giữa R
 \hline
 \textbf{Trường \texttt{type}} & \textbf{Chiều truyền} & \textbf{Cấu trúc trường \texttt{payload} và chức năng điều khiển} \\
 \hline
-\texttt{waypoint} & Pi $\to$ Coord & \texttt{\{robot\_id, move\_id, wp\_index, wp\_count, x\_mm, y\_mm, heading\_mrad, speed\}}: Nạp tọa độ gốc (\texttt{wp\_index = 0}) hoặc ra lệnh di chuyển tới điểm mốc đích (\texttt{wp\_index >= 1}). \\
+\texttt{waypoint} & Pi $\rightarrow$ Coord & \texttt{\{robot\_id, move\_id, wp\_index, wp\_count, x\_mm, y\_mm, heading\_mrad, speed\}}: Nạp tọa độ gốc (\texttt{wp\_index = 0}) hoặc ra lệnh di chuyển tới điểm mốc đích (\texttt{wp\_index >= 1}). \\
 \hline
-\texttt{set\_led} & Pi $\to$ Coord & \texttt{\{robot\_id, r, g, b, brightness\}}: Đặt màu phe và độ sáng cho dải 5 LED WS2812B trên thân robot tương ứng. \\
+\texttt{set\_led} & Pi $\rightarrow$ Coord & \texttt{\{robot\_id, r, g, b, brightness\}}: Đặt màu phe và độ sáng cho dải 5 LED WS2812B trên thân robot tương ứng. \\
 \hline
-\texttt{ping} & Pi $\to$ Coord & \texttt{\{robot\_id: 0 | 1..6\}}: Thăm dò một xe cụ thể hoặc điểm danh đồng loạt cả 6 xe (\texttt{robot\_id = 0}) trong cửa sổ $400\text{ ms}$. \\
+\texttt{ping} & Pi $\rightarrow$ Coord & \texttt{\{robot\_id: 0 | 1..6\}}: Thăm dò một xe cụ thể hoặc điểm danh đồng loạt cả 6 xe (\texttt{robot\_id = 0}) trong cửa sổ $400\text{ ms}$. \\
 \hline
-\texttt{emergency\_stop} & Pi $\to$ Coord & \texttt{\{robot\_id: 0 | 1..6\}}: Ngắt công suất cầu H tức thời trên một xe hoặc toàn bộ đội hình 6 xe khi phát hiện lệch hành lang. \\
+\texttt{emergency\_stop} & Pi $\rightarrow$ Coord & \texttt{\{robot\_id: 0 | 1..6\}}: Ngắt công suất cầu H tức thời trên một xe hoặc toàn bộ đội hình 6 xe khi phát hiện lệch hành lang. \\
 \hline
-\texttt{ack} & Coord $\to$ Pi & \texttt{\{robot\_id, status: "completed"|"timeout", move\_id, wp\_index, x\_mm, y\_mm, yaw\_rad, online\_ids\}}: Báo kết quả thực thi lệnh đồng bộ. \\
+\texttt{turn} & Pi $\rightarrow$ Coord & Quay tương đối theo chiều và góc đặt. Trường \texttt{turn\_id} ghép phản hồi với lệnh quay. \\ \hline
+\texttt{drive} & Pi $\rightarrow$ Coord & Chạy thẳng theo \texttt{target\_dist\_mm}. Pi gia hạn cùng mã đoạn với \texttt{lease\_ms}=1350. Xe dừng khi hết hạn hoặc đạt quãng đường. \\ \hline
+\texttt{ack} & Coord $\rightarrow$ Pi & Phản hồi lệnh đồng bộ theo số thứ tự. Trạng thái có thể là \texttt{reached}, \texttt{completed}, \texttt{error} hoặc \texttt{timeout}. Nhánh drive theo quãng đường dùng bản tin trạng thái xe để báo đến đích. \\
 \hline
-\texttt{robot\_status} & Coord $\to$ Pi & \texttt{\{robot\_id, status, move\_id, wp\_index, x\_mm, y\_mm, yaw\_rad, tick\_A, tick\_B, rssi\_dbm, error\_code\}}: Dòng dữ liệu tư thế thời gian thực mỗi $150\text{ ms}$ khi xe đang chạy và khi đổi trạng thái. \\
+\texttt{robot\_status} & Coord $\rightarrow$ Pi & \texttt{\{robot\_id, status, move\_id, wp\_index, x\_mm, y\_mm, yaw\_rad, tick\_A, tick\_B, rssi\_dbm, error\_code\}}: Dòng dữ liệu tư thế thời gian thực mỗi $150\text{ ms}$ khi xe đang chạy và khi đổi trạng thái. \\
 \hline
-\texttt{system\_info} & Coord $\to$ Pi & \texttt{\{uptime\_s, free\_heap, active\_peers, online\_ids, missing\_ids\}}: Báo cáo sức khỏe hệ thống định kỳ mỗi $5000\text{ ms}$ từ \texttt{task\_heartbeat}. \\
+\texttt{system\_info} & Coord $\rightarrow$ Pi & \texttt{\{uptime\_s, free\_heap, active\_peers, online\_ids, missing\_ids\}}: Báo cáo sức khỏe hệ thống định kỳ mỗi $5000\text{ ms}$ từ \texttt{task\_heartbeat}. \\
 \hline
-\texttt{fault} & Coord $\to$ Pi & \texttt{\{robot\_id, error, seq\}}: Cảnh báo tức thời khi gói JSON sai cú pháp, đầy hàng đợi hoặc robot phát mã lỗi phần cứng (\texttt{error\_code 1..9}). \\
+\texttt{fault} & Coord $\rightarrow$ Pi & \texttt{\{robot\_id, error, seq\}}: Cảnh báo tức thời khi gói JSON sai cú pháp, đầy hàng đợi hoặc robot phát mã lỗi phần cứng (\texttt{error\_code 1..9}). \\
 \hline
 \end{tabular}
 \end{table}

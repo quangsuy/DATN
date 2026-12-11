@@ -26,6 +26,40 @@ def synthetic_board(width: int = 640, height: int = 480) -> np.ndarray:
 
 
 class CameraServiceTests(unittest.TestCase):
+    def test_4x4_printed_anchors_keep_board_coordinates(self):
+        from unittest.mock import patch
+        with patch.dict(os.environ, MORRIS_ARUCO_FAMILY="4X4_50"):
+            camera = CameraService(calib_path="nonexistent.json")
+        dictionary = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50)
+        for physical, logical in zip((1, 6, 40, 41, 42, 43), (1, 6, *CORNER_IDS)):
+            image = np.full((100, 100), 255, np.uint8)
+            image[20:80, 20:80] = cv2.aruco.generateImageMarker(dictionary, physical, 60)
+            _, ids, _ = camera._decode_markers(image)
+            self.assertEqual(ids.ravel().tolist(), [logical])
+
+    def test_watched_roi_reacquires_real_marker_after_dark_patch(self):
+        with tempfile.TemporaryDirectory() as directory:
+            camera = CameraService(calib_path=os.path.join(directory, "calibration.json"))
+            camera._matrix = np.eye(3)
+            camera._allow_measured_planar = True
+            camera.watch_robot_id = 1
+            dictionary = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_5X5_100)
+            marker = cv2.aruco.generateImageMarker(dictionary, 1, 28)
+            now = time.monotonic()
+            for step, x in enumerate((150, 160, 170, 340)):
+                frame = np.full((300, 480, 3), 255, np.uint8)
+                frame[120:148, x:x+28] = 0 if step == 2 else marker[:, :, None]
+                camera._detect(frame, captured_at=now + step * 0.02)
+                pose = camera.get_fresh_robot_pose(1)
+                if step == 2:
+                    self.assertIsNone(pose)
+                    self.assertNotIn(1, camera._roi_tracks)
+                else:
+                    self.assertIsNotNone(pose)
+                    center, _, stamp = camera._roi_tracks[1]
+                    self.assertAlmostEqual(center[0], x + 13.5, delta=1)
+                    self.assertEqual(stamp, now + step * 0.02)
+
     def test_heading_uses_board_mm_and_control_uses_original_frame_time(self):
         with tempfile.TemporaryDirectory() as directory:
             camera = CameraService(calib_path=os.path.join(directory, "calibration.json"))

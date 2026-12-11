@@ -54,13 +54,70 @@ def _two_waypoint_path() -> MotionPath:
     )
 
 
+def number_frames(provider):
+    """Stamp simulated camera exposures, including misses, like CameraService."""
+    sequence = 0
+    previous = None
+    def read(rid):
+        nonlocal sequence, previous
+        pose = provider(rid)
+        stamp = pose["last_seen"] if pose else None
+        if stamp != previous:
+            sequence += 1
+            previous = stamp
+        return dict(pose, detection_seq=sequence, robot_id=rid) if pose else None
+    return read
+
+
 class SerialCoordinatorTests(unittest.TestCase):
+    def test_arrival_requires_adjacent_stable_same_id_frames(self):
+        clock = [1.0]
+        # Destination x=100. Same stamp, wrong ID, missing sequence, then drift.
+        samples = iter([(1, 1, 0), (2, 1, 90), (2, 1, 90), (3, 2, 90),
+                        (4, 1, 91), (6, 1, 92), (7, 1, 110), (8, 1, 115)])
+        observed = []
+        def camera(rid):
+            seq, observed_id, x = next(samples)
+            clock[0] = 1 + seq * 0.05
+            observed.append(seq)
+            return dict(robot_id=observed_id, detection_seq=seq, last_seen=clock[0],
+                        x_mm=x, y_mm=0, heading_rad=0)
+        transport = SerialCoordinatorTransport(FakeSerial(), camera_control=True, camera_pose_provider=camera)
+        with patch.object(transport, "_run_encoder_segment", return_value="arrived"), patch(
+                "pi.serial_coordinator.monotonic", side_effect=lambda: clock[0]), patch(
+                "pi.serial_coordinator.time.sleep"):
+            result = transport.execute(1, _two_waypoint_path())
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(observed[-1], 8)
+        self.assertEqual(result["ack"]["x_mm"], 115)
+
+    def test_straight_intermediate_node_is_not_a_stop(self):
+        wire = FakeSerial()
+        clock = [1.0]
+        target = [0]
+        @number_frames
+        def camera(rid):
+            clock[0] += 0.01
+            return dict(x_mm=target[0], y_mm=0, heading_rad=0, last_seen=clock[0])
+
+        transport = SerialCoordinatorTransport(wire, camera_control=True, camera_pose_provider=camera)
+        def arrive(rid, distance, ax, ay, bx, by):
+            target[0] = bx
+            return "arrived"
+        points = tuple((x, 0, 0, i, 0) for i, x in enumerate((0, 450, 900)))
+        with patch.object(transport, "_run_encoder_segment", side_effect=arrive) as run, patch(
+                "pi.serial_coordinator.monotonic", side_effect=lambda: clock[0]):
+            result = transport.execute(1, MotionPath((0, 1, 2), points, 900))
+        self.assertEqual(result["status"], "completed")
+        run.assert_called_once_with(1, 900, 0, 0, 900, 0)
+
     def test_camera_controls_motors_and_confirms_post_stop_without_ack(self):
         clock = [1.0]
         capture = [0.0]
         frames = iter([(0, 0.0), (0, 0.0), (80, 0.0), (95, 0.0), (95, 0.0), (96, 0.0)])
         last_pose = None
 
+        @number_frames
         def camera(robot_id):
             nonlocal last_pose
             if clock[0] - capture[0] >= 0.19:
@@ -92,6 +149,7 @@ class SerialCoordinatorTests(unittest.TestCase):
         capture = [0]
         poses = iter(((0, -math.pi), (0, 3.12), (0, -2.9), (0, 0), (0, 0), (0, 0), (440, 0)))
 
+        @number_frames
         def camera(robot_id):
             capture[0] += 1
             if capture[0] == 4:
@@ -125,6 +183,7 @@ class SerialCoordinatorTests(unittest.TestCase):
         wire = EncoderSerial()
         transport = SerialCoordinatorTransport(wire, camera_control=True)
 
+        @number_frames
         def camera(robot_id):
             if wire.writes:
                 command = decode_message(wire.writes[0]).payload
@@ -152,6 +211,7 @@ class SerialCoordinatorTests(unittest.TestCase):
         readings = iter(((0, 0.0), (0, 0.0), (75, 0.0)))
         transport = SerialCoordinatorTransport(wire, camera_control=True)
 
+        @number_frames
         def camera(robot_id):
             y, heading = next(readings)
             return {"x_mm": 0, "y_mm": y, "heading_rad": heading, "last_seen": clock[0]}
@@ -178,6 +238,7 @@ class SerialCoordinatorTests(unittest.TestCase):
                 clock = [1.0]
                 wire = EncoderSerial()
 
+                @number_frames
                 def camera(robot_id):
                     if clock[0] < 1.15:
                         return {"x_mm": 0, "y_mm": 0, "heading_rad": -1.0, "last_seen": 1.0}
@@ -464,6 +525,7 @@ class SerialCoordinatorTests(unittest.TestCase):
                 wire = EncoderSerial()
                 transport = SerialCoordinatorTransport(wire, camera_control=True)
 
+                @number_frames
                 def camera(robot_id):
                     turns = [decode_message(w).payload for w in wire.writes
                              if decode_message(w).message_type == "turn"]
@@ -506,6 +568,7 @@ class SerialCoordinatorTests(unittest.TestCase):
         wire = EncoderSerial()
         events = []
 
+        @number_frames
         def camera(robot_id):
             t = clock[0]
             if t < 1.15:

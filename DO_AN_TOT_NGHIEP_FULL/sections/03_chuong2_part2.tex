@@ -3,6 +3,151 @@
 % =============================================================================
 \section{Thiết kế phần cứng hệ thống}
 
+\subsection{Giới thiệu các linh kiện phần cứng cơ bản}
+\subsubsection*{a) Raspberry Pi 3 Model B}
+
+\noindent\textbf{Giới thiệu.} Raspberry Pi 3 Model B là máy tính đơn bo có thể chạy Linux.
+
+\noindent\textbf{Nguyên lý hoạt động.} Pi khởi động hệ điều hành từ thẻ microSD. Dịch vụ camera nhận ảnh từ thiết bị quan sát trên cao và chuyển vị trí các thẻ ArUco sang hệ tọa độ bàn cờ. Từ thế cờ hiện tại, phần mềm xác định nước đi hợp lệ, tính lộ trình và đóng gói lệnh cho bộ điều phối.
+
+\noindent\textbf{Thông số chính.} Bộ xử lý BCM2837 có bốn nhân ARM Cortex-A53, xung nhịp 1,2 GHz và RAM 1 GB. Bo có cổng Ethernet, Wi-Fi 2,4 GHz và bốn cổng USB 2.0. Trong hệ thống, một cổng USB kết nối với cầu USB--UART của Coordinator ở tốc độ 115200 bit/s.
+
+\noindent\textbf{Vai trò trong hệ thống.} Pi quyết định xe nào cần đi, từ nút nào tới nút nào và xe nào phải nhường đường. Sau chuyển động, Pi đối chiếu ảnh mới với tọa độ đích trước khi xác nhận kết quả cho giao diện.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\linewidth]{hinh_linh_kien/pi3b.jpg}
+\caption{Máy tính đơn bo Raspberry Pi 3 Model B dùng làm nền tảng xử lý trung tâm}\label{fig:lk_pi3b}
+\end{figure}
+
+\subsubsection*{b) ESP32}
+
+\noindent\textbf{Giới thiệu.} ESP32 là vi điều khiển tích hợp vô tuyến Wi-Fi 2,4 GHz.
+
+\noindent\textbf{Nguyên lý hoạt động.} Ở Coordinator, tác vụ nhận UART phân tích bản tin từ Pi, rồi chuyển lệnh qua ESP-NOW đến địa chỉ MAC của xe đích. Trên xe, firmware nhận lệnh, đọc cảm biến và tạo tín hiệu điều khiển động cơ. Gói trạng thái đi theo chiều ngược lại để Pi theo dõi tiến độ.
+
+\noindent\textbf{Thông số chính.} Thiết kế xe dùng mô-đun ESP32-WROOM-32D với mức logic 3,3 V. Các ngoại vi được khai thác gồm ADC để đọc mảng dò vạch, I\textsuperscript{2}C để đọc cảm biến quán tính, đầu vào đếm xung encoder và ngõ ra PWM điều khiển cầu H.
+
+\noindent\textbf{Vai trò trong hệ thống.} Trong một chặng thẳng, Coordinator chuyển quãng đường mục tiêu tới đúng xe. ESP32 trên xe đếm xung, điều chỉnh hai bánh và chủ động dừng khi đạt quãng đường. Cách phân công này cho phép xe tiếp tục bám vạch khi ảnh camera tạm thời bị nhòe.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\linewidth]{hinh_linh_kien/esp32.jpg}
+\caption{Hai mặt của bo phát triển ESP32 DevKit V1}\label{fig:lk_esp32}
+\end{figure}
+
+\subsubsection*{c) Bộ điều khiển động cơ DRV8833}
+
+\noindent\textbf{Giới thiệu.} DRV8833 là vi mạch công suất gồm hai cầu H.
+
+\noindent\textbf{Nguyên lý hoạt động.} Một cầu H đổi chiều dòng điện qua cuộn dây bằng cách thay đổi cặp khóa dẫn. Firmware đặt tổ hợp mức logic để chọn chiều quay và điều chế độ rộng xung để điều chỉnh điện áp trung bình trên động cơ. Hai cầu hoạt động độc lập nên hai bánh có thể chạy với tốc độ và chiều khác nhau.
+
+\noindent\textbf{Thông số chính.} Dải nguồn động cơ trên mô-đun minh họa là 2,7--10,8 V. Thiết kế cấp đường 5 V cho tầng công suất. Mỗi kênh có hai ngõ vào điều khiển và hai đầu ra nối với một động cơ; mạch điều khiển và mạch công suất dùng chung mốc GND.
+
+\noindent\textbf{Vai trò trong hệ thống.} Khi robot chạy thẳng, bộ điều khiển thay đổi chênh lệch PWM hai bánh để sửa sai số hướng hoặc sai số vạch. Khi quay tại chỗ, hai động cơ quay ngược chiều để đổi hướng thân xe trong phạm vi một nút bàn cờ.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\linewidth]{hinh_linh_kien/drv8833.jpg}
+\caption{Mô-đun DRV8833 và nguyên tắc kết nối hai động cơ DC}\label{fig:lk_drv8833}
+\end{figure}
+
+\subsubsection*{d) Động cơ giảm tốc N20 gắn encoder}
+
+\noindent\textbf{Giới thiệu.} Cụm N20 gồm động cơ DC, hộp bánh răng giảm tốc và encoder.
+
+\noindent\textbf{Nguyên lý hoạt động.} Hai tín hiệu encoder lệch pha cho phép đếm chuyển động và xác định chiều quay. Nếu $N$ là số đếm trên một vòng bánh, $r$ là bán kính lăn và $\Delta n$ là số đếm trong một khoảng thời gian, quãng đường bánh lăn được ước tính theo $\Delta s=2\pi r\,\Delta n/N$.
+
+\noindent\textbf{Thông số chính.} Firmware hiện cấu hình $r=30$ mm và $N=1000$ số đếm trên một vòng bánh theo cách đếm hai cạnh kênh A. Đây là hệ số quy đổi cần hiệu chuẩn với cụm bánh và hộp số thực tế. Với cấu hình này, một số đếm tương ứng khoảng 0,188 mm quãng đường lăn lý thuyết.
+
+\noindent\textbf{Vai trò trong hệ thống.} ESP32 dùng quãng đường của hai bánh để xác định thời điểm giảm tốc và dừng. Nếu bánh trượt, encoder vẫn ghi nhận trục quay dù thân xe đi ngắn hơn dự tính. Vì vậy hệ thống dùng ảnh ArUco sau khi dừng để kiểm tra vị trí thực trên bàn.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\linewidth]{hinh_linh_kien/n20encoder.jpg}
+\caption{Động cơ N20 với hộp giảm tốc và encoder gắn phía sau}\label{fig:lk_n20encoder}
+\end{figure}
+
+\subsubsection*{e) Cảm biến quán tính MPU6050}
+
+\noindent\textbf{Giới thiệu.} MPU6050 tích hợp gia tốc kế ba trục và con quay hồi chuyển ba trục.
+
+\noindent\textbf{Nguyên lý hoạt động.} ESP32 đọc dữ liệu qua I\textsuperscript{2}C và quy đổi số đọc sang vận tốc góc. Khi xe đứng yên, giá trị đo được dùng để ước lượng độ lệch điểm không. Tích phân vận tốc góc đã bù theo thời gian cho độ biến thiên góc hướng kể từ đầu thao tác.
+
+\noindent\textbf{Thông số chính.} Firmware đặt thang đo con quay $\pm500^\circ/\mathrm{s}$, tương ứng hệ số 65,5 đơn vị số trên mỗi $1^\circ/\mathrm{s}$. Chiều dương của trục cảm biến phải thống nhất với quy ước chiều quay trong phần mềm.
+
+\noindent\textbf{Vai trò trong hệ thống.} Khi quay tại chỗ, góc quay tương đối là tín hiệu phản hồi cho điều khiển hai bánh. Khi chạy thẳng, xe dùng gyro để giữ hướng trong 55 mm đầu rời nút giao, nơi nhiều nhánh vạch cùng xuất hiện dưới mảng cảm biến.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\linewidth]{mpu6050.png}
+\caption{Mô-đun MPU6050 và các trục đo gắn với cảm biến}\label{fig:lk_mpu6050}
+\end{figure}
+
+\subsubsection*{f) Cảm biến phản xạ TCRT5000L}
+
+\noindent\textbf{Giới thiệu.} TCRT5000L gồm một LED phát hồng ngoại và một transistor quang đặt cạnh nhau, cùng hướng về bề mặt cần quan sát.
+
+\noindent\textbf{Nguyên lý hoạt động.} Bề mặt bạt sáng và vạch đen phản xạ lượng ánh sáng khác nhau. Mạch thu chuyển sự thay đổi ánh sáng thành điện áp để ESP32 lấy mẫu. Hiệu chuẩn từng mắt trên cả hai bề mặt giúp giảm ảnh hưởng của sai khác giữa các cảm biến và điều kiện chiếu sáng.
+
+\noindent\textbf{Thông số chính.} Mảng có năm kênh đo tương tự. Ngoài giá trị ADC dùng trong điều khiển, firmware mã hóa mẫu đen/trắng của năm mắt vào năm bit thấp của trường trạng thái vạch. Khoảng cách từ mắt đến bạt ảnh hưởng trực tiếp đến độ tương phản của phép đo.
+
+\noindent\textbf{Vai trò trong hệ thống.} Khi vạch lệch sang một bên, phân bố tín hiệu trên năm mắt cho biết hướng cần hiệu chỉnh. Bộ điều khiển thay đổi PWM hai bánh để đưa vạch về giữa mảng. Tại nút giao, mẫu nhiều mắt cùng nhận vạch cần được diễn giải theo hình học của nút.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\linewidth]{hinh_linh_kien/leddoline.jpg}
+\caption{Phần tử phát và thu hồng ngoại dùng trong mảng dò vạch}\label{fig:lk_leddoline}
+\end{figure}
+
+\subsubsection*{g) LED RGB định địa chỉ WS2812B}
+
+\noindent\textbf{Giới thiệu.} WS2812B tích hợp ba phần tử phát sáng đỏ, lục, lam và mạch điều khiển trong cùng một vỏ.
+
+\noindent\textbf{Nguyên lý hoạt động.} ESP32 phát chuỗi dữ liệu màu đến chân DIN của LED đầu tiên. Mỗi LED giữ phần dữ liệu dành cho mình và chuyển phần còn lại qua DOUT đến LED kế tiếp. Thứ tự nối dây vì thế xác định thứ tự LED trong chương trình.
+
+\noindent\textbf{Thông số chính.} Mỗi xe có năm LED, dùng đường nguồn 5 V. Mỗi điểm ảnh nhận 24 bit dữ liệu màu, tương ứng ba kênh 8 bit. Các chân VDD và VSS cấp nguồn, còn DIN và DOUT xác định hướng truyền dữ liệu.
+
+\noindent\textbf{Vai trò trong hệ thống.} Dải LED thể hiện màu đội trên xe thật để người vận hành đối chiếu với quân tương ứng trên giao diện. Khi đổi màu đội, Pi gửi lệnh qua Coordinator và ESP32 cập nhật cả dải trên xe được chọn.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\linewidth]{hinh_linh_kien/rgb.jpg}
+\caption{LED WS2812B và các chân nguồn, dữ liệu vào và dữ liệu ra}\label{fig:lk_rgb}
+\end{figure}
+
+\subsubsection*{h) Bộ hạ áp xung XL1509}
+
+\noindent\textbf{Giới thiệu.} XL1509 là bộ biến đổi DC--DC kiểu hạ áp.
+
+\noindent\textbf{Nguyên lý hoạt động.} Khóa công suất đóng ngắt để điều tiết năng lượng truyền qua cuộn cảm. Tụ đầu ra làm phẳng điện áp, còn vòng phản hồi điều chỉnh tỷ lệ thời gian đóng khóa để giữ điện áp ra gần giá trị đặt khi tải thay đổi.
+
+\noindent\textbf{Thông số chính.} Bộ pin 2S có điện áp danh định 7,4 V và đạt 8,4 V khi nạp đầy. Thiết kế đặt đầu ra ở 5 V. Mức 2 A là định mức của bộ hạ áp; khả năng cấp dòng liên tục trên PCB còn phụ thuộc cuộn cảm, bố trí đồng và điều kiện tản nhiệt.
+
+\noindent\textbf{Vai trò trong hệ thống.} Đường 5 V cấp cho cầu H, dải LED và đầu vào tầng ổn áp 3,3 V. Khi hai động cơ cùng khởi động, dòng tải tăng nhanh; điện áp tại đầu ra Buck là một điểm đo để phân biệt sụt nguồn với lỗi truyền thông.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\linewidth]{hinh_linh_kien/xl1509.jpg}
+\caption{Mô-đun hạ áp minh họa sử dụng XL1509}\label{fig:lk_xl1509}
+\end{figure}
+
+\subsubsection*{i) Bộ ổn áp tuyến tính AMS1117-3.3}
+
+\noindent\textbf{Giới thiệu.} AMS1117-3.3 là bộ ổn áp tuyến tính đầu ra cố định 3,3 V.
+
+\noindent\textbf{Nguyên lý hoạt động.} Mạch phản hồi bên trong điều chỉnh phần tử công suất nối tiếp để duy trì điện áp ra. Phần điện áp chênh lệch chuyển thành nhiệt với công suất gần đúng $P=(V_{\rm in}-V_{\rm out})I_{\text{tải}}$. Do đó cần xét dòng tải và diện tích đồng tản nhiệt trên PCB.
+
+\noindent\textbf{Thông số chính.} Trong thiết kế, đầu vào là 5 V và đầu ra là 3,3 V. Với dòng tải giả định 0,2 A, công suất tỏa nhiệt xấp xỉ 0,34 W. Ảnh minh họa ghi LM1117-ADJ với chân chỉnh áp ADJ; ở phiên bản AMS1117-3.3 cố định dùng trên xe, chân tương ứng nối GND.
+
+\noindent\textbf{Vai trò trong hệ thống.} Đường 3,3 V nuôi ESP32 và MPU6050. Khi chẩn đoán xe khởi động lại lúc đảo chiều động cơ, cần đối chiếu cả điện áp trước và sau LDO để xác định sụt áp bắt đầu ở đường 5 V hay ở tầng logic.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\linewidth]{hinh_linh_kien/ldo.jpg}
+\caption{Bố trí chân họ ổn áp 1117, minh họa bằng biến thể LM1117-ADJ}\label{fig:lk_ldo}
+\end{figure}
+
 \subsection{Sơ đồ khối phần cứng và luận cứ lựa chọn linh kiện theo yêu cầu kỹ thuật}
 Để chế tạo đồng bộ $6$ cá thể robot có kích thước bao gọn nhẹ ($\approx 110 \times 105 \times 60\text{ mm}$, bán kính quay tại chỗ $\approx 76\text{ mm}$, đảm bảo khoảng hở an toàn lớn trên bước lưới $450\text{ mm}$), kiến trúc phần cứng của mỗi robot được thiết kế tích hợp trên một bo mạch in duy nhất theo sơ đồ khối tại Hình~\ref{fig:robot_hw_block}. Các bảng tra cứu thông số datasheet chi tiết của từng vi mạch được tổng hợp tại Phụ lục~A; dưới đây trình bày cơ sở kỹ thuật của việc lựa chọn từng khối linh kiện gắn trực tiếp với yêu cầu hệ thống:
 
@@ -17,7 +162,7 @@
   \item \textbf{Máy tính trung tâm (Raspberry Pi 3 Model B) và Vi điều khiển (ESP32-WROOM-32D):} Raspberry Pi 3 (4 nhân Cortex-A53 $1{,}2\text{ GHz}$, $1\text{ GB}$ RAM) đủ năng lực chạy song song dịch vụ OpenCV/ArUco, máy chủ WebSocket và động cơ Minimax $d = 8$ trên Linux. Ở tầng chấp hành, mô-đun dán bề mặt ESP32-WROOM-32D được chọn thống nhất cho cả Coordinator và 6 robot vì tích hợp sẵn thu phát $2{,}4\text{ GHz}$ hỗ trợ giao thức tầng liên kết \textbf{ESP-NOW} (loại bỏ chi phí phần cứng mô-đun RF rời như nRF24L01 hay Zigbee), đồng thời kiến trúc 2 nhân $240\text{ MHz}$ tách bạch hoàn toàn ngăn xếp vô tuyến (Nhân 0) khỏi vòng lặp điều khiển cứng $200\text{ Hz}$ (Nhân 1) \cite{espressif2024esp32}.
   \item \textbf{Truyền động vi sai (Cầu H DRV8833 và Động cơ giảm tốc N20 gắn Encoder từ):} Thay vì dùng IC cầu H BJT truyền thống (như L298N có sụt áp tới $\sim 2\text{ V}$ và kích thước cồng kềnh), IC cầu H MOSFET đôi \textbf{DRV8833} \cite{ti2015drv8833} có tổng nội trở dẫn thấp ($R_{\text{DS(on)}} \approx 360\text{ m}\Omega$), dòng đỉnh $2\text{ A}$/kênh và đóng gói siêu nhỏ, cấp xung PWM tần số $2\text{ kHz}$ êm ái cho cặp động cơ kim loại N20 ($1:100$) gắn đĩa từ Hall hai pha A/B. Với bán kính bánh xe $R_w = 30{,}0\text{ mm}$, chiều rộng cơ sở hai bánh $L_b = 100{,}0\text{ mm}$ và độ phân giải $N_{\text{enc}} = 1000\text{ xung/vòng}$ (đếm hai sườn trên kênh A), độ phân giải quãng đường đạt $\Delta s = 2\pi R_w / N_{\text{enc}} \approx 0{,}1885\text{ mm/xung}$, dư sức đáp ứng chỉ tiêu dừng đích dưới $15\text{ mm}$.
   \item \textbf{Tổ hợp cảm biến nội tại (MPU6050 và 5 mắt TCRT5000L trên khối ADC1):} Trên mặt bạt in, khi robot xoay tại chỗ $90^\circ\text{--}180^\circ$, hiện tượng trượt vi sai giữa hai bánh lốp cao su làm góc quay suy từ Encoder sai lệch đáng kể. Việc tích hợp con quay hồi chuyển MEMS \textbf{MPU6050} \cite{invensense2013mpu6050} (thang đo $\pm 500^\circ/\text{s}$, bộ lọc thông thấp số DLPF $44\text{ Hz}$, giao tiếp I2C $400\text{ kHz}$) giúp đo trực tiếp vận tốc góc thực của thân xe. Song song đó, dãy $5$ mắt hồng ngoại phản xạ \textbf{TCRT5000L} đặt dưới mũi xe được thiết kế nối toàn bộ vào các chân thuộc \textbf{khối ADC1 của ESP32} (\texttt{GPIO 36, 39, 34, 35, 32}) -- đây là quyết định thiết kế phần cứng then chốt vì khối ADC2 của ESP32 bị xung đột phần cứng khi bật bộ thu phát Wi-Fi/ESP-NOW \cite{espressif2024esp32}.
-  \item \textbf{Phân phối nguồn hai tầng cách ly nhiễu (MP1584EN + AMS1117-3.3V):} Khi hai động cơ N20 đảo chiều phanh gấp hoặc khởi động đồng thời, sụt áp tức thời trên đường nguồn động lực rất lớn. Kiến trúc nguồn hai tầng sử dụng mạch hạ áp xung hiệu suất cao \textbf{MP1584EN} hạ từ pin Li-ion 2S ($7{,}4\text{--}8{,}4\text{ V}$) xuống $5{,}0\text{ V}$ nuôi cầu H DRV8833 và dải 5 LED RGB WS2812B, sau đó đi qua tầng ổn áp tuyến tính \textbf{AMS1117-3.3V} kèm mạng tụ lọc gốm/tụ hóa để tạo nguồn $3{,}3\text{ V}$ phẳng tuyệt đối cho ESP32 và MPU6050, triệt tiêu hoàn toàn hiện tượng treo vi điều khiển (\textit{brownout reset}) hoặc nhiễu con quay khi xe phanh.
+  \item \textbf{Phân phối nguồn hai tầng cách ly nhiễu (XL1509 + AMS1117-3.3V):} Khi hai động cơ N20 đảo chiều phanh gấp hoặc khởi động đồng thời, sụt áp tức thời trên đường nguồn động lực rất lớn. Kiến trúc nguồn hai tầng sử dụng mạch hạ áp xung hiệu suất cao \textbf{XL1509} hạ từ pin Li-ion 2S ($7{,}4\text{--}8{,}4\text{ V}$) xuống $5{,}0\text{ V}$ nuôi cầu H DRV8833 và dải 5 LED RGB WS2812B, sau đó đi qua tầng ổn áp tuyến tính \textbf{AMS1117-3.3V} kèm mạng tụ lọc gốm/tụ hóa để tạo nguồn $3{,}3\text{ V}$ ổn định cho ESP32 và MPU6050, giảm nguy cơ xảy ra hiện tượng treo vi điều khiển (\textit{brownout reset}) hoặc nhiễu con quay khi xe phanh.
 \end{itemize}
 
 \subsection{Thiết kế sơ đồ nguyên lý, mạch in PCB hai lớp và chế tạo cơ khí 6 robot}
@@ -26,7 +171,7 @@ Sơ đồ nguyên lý hoàn chỉnh của bo mạch xe tự hành được thi�
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.84\textwidth]{Power.png}
-\caption{Sơ đồ nguyên lý khối nguồn hai tầng MP1584EN ($5{,}0\text{ V}$) và AMS1117 ($3{,}3\text{ V}$)}
+\caption{Sơ đồ nguyên lý khối nguồn hai tầng XL1509 ($5{,}0\text{ V}$) và AMS1117 ($3{,}3\text{ V}$)}
 \label{fig:sch_power}
 \end{figure}
 
@@ -121,6 +266,10 @@ Nhờ lưu bảng ánh xạ \texttt{ROBOT\_MACS} trong bộ nhớ chương trìn
 \end{figure}
 
 Bộ điều phối trung tâm \textbf{ESP32 Coordinator} sử dụng bo mạch ESP32 DevKit 38 chân tích hợp chip chuyển đổi giao tiếp USB-UART CH340 kết nối trực tiếp bằng cáp USB ngắn chống nhiễu vào Raspberry Pi 3 ở tốc độ $115200\text{ bps}$ (cấu hình 8N1), đặt cố định cạnh mép sa bàn để phủ sóng đồng đều tới cả 6 xe trong bán kính $1{,}5\text{ m}$.
+
+Khay pin phía trên làm tăng mômen chúi hoặc ngửa khi xe đổi tốc độ. Khi lắp xe cần kiểm tra điểm tựa phụ và đo khe hở dưới cụm TCRT5000L khi đặt đủ pin. Khe hở 3--4 mm là giá trị tham khảo để thử độ tương phản đen/trắng. Tăng tốc mềm giúp hạn chế biến thiên khe hở khi rời nút.
+
+Để ước tính thời lượng vận hành từ cấu hình nguồn trên, cần xét dòng tiêu thụ của cả xe. Với hai cell nối tiếp, dung lượng tính bằng Ah bằng dung lượng một cell. Ví dụ, nếu dung lượng sử dụng được là 2,2 Ah và dòng trung bình đo ở đầu pin là 1,1 A thì thời lượng ước tính là $\frac{2{,}2\,\mathrm{Ah}}{1{,}1\,\mathrm{A}}=2$ giờ. Đây là ví dụ tính toán. Thời lượng mỗi xe phụ thuộc chu kỳ chạy, dừng và ngưỡng cắt pin.
 
 \section{Thiết kế phần mềm và hệ thống điều khiển}
 
@@ -218,7 +367,7 @@ Trên \textbf{ESP32 Coordinator}, phần mềm được thiết kế chuyên bi�
 \subsection{Thiết kế giao thức truyền thông hai tầng và Giao diện giám sát Web}
 Giao thức truyền thông được thiết kế chuyên biệt hóa theo đặc tính vật lý của từng chặng:
 \begin{itemize}
-  \item \textbf{Chặng Pi $\leftrightarrow$ Coordinator (USB-UART0, $115200\text{ bps}$, JSON-Lines):} Mỗi bản tin là một đối tượng JSON khép kín trên một dòng kết thúc bằng \texttt{\textbackslash n}, gồm các trường chuẩn \texttt{version}, \texttt{seq}, \texttt{type} và \texttt{payload}. Chiều xuống gồm các lệnh \texttt{waypoint}, \texttt{set\_led}, \texttt{ping}, \texttt{emergency\_stop}; chiều lên gồm \texttt{ack}, \texttt{robot\_status}, \texttt{system\_info} và \texttt{fault}. Khi mở cổng Serial nối với chip CH340, trình điều khiển trên Pi chủ động hạ các đường \texttt{DTR/RTS} để ngăn hiện tượng tự động đặt lại (\textit{auto-reset}) ESP32 Coordinator.
+  \item \textbf{Chặng Pi $\leftrightarrow$ Coordinator (USB--UART (cổng UART số 0), $115200\text{ bps}$, JSON-Lines):} Mỗi bản tin là một đối tượng JSON khép kín trên một dòng kết thúc bằng \texttt{\textbackslash n}, gồm các trường chuẩn \texttt{version}, \texttt{seq}, \texttt{type} và \texttt{payload}. Chiều xuống gồm các lệnh \texttt{waypoint}, \texttt{set\_led}, \texttt{ping}, \texttt{emergency\_stop}; chiều lên gồm \texttt{ack}, \texttt{robot\_status}, \texttt{system\_info} và \texttt{fault}. Khi mở cổng Serial nối với chip CH340, trình điều khiển trên Pi chủ động hạ các đường \texttt{DTR/RTS} để ngăn hiện tượng tự động đặt lại (\textit{auto-reset}) ESP32 Coordinator.
   \item \textbf{Chặng Coordinator $\leftrightarrow$ 6 Robot (ESP-NOW $2{,}4\text{ GHz}$, khung nhị phân đóng gói chặt \texttt{\_\_attribute\_\_((packed))}):} Để tối thiểu hóa thời gian chiếm dụng kênh vô tuyến dưới $1\text{ ms}$, mọi gói lệnh chiều xuống (\texttt{RobotCmdPacket} và \texttt{RobotLedPacket}) có kích thước cố định \textbf{$18\text{ byte}$} và gói trạng thái chiều lên (\texttt{RobotStatusPacket}) có kích thước cố định \textbf{$28\text{ byte}$} (được kiểm tra cứng ngay lúc biên dịch bằng \texttt{static\_assert}), mang đầy đủ tọa độ Odometry thực (\texttt{float x\_mm, y\_mm, yaw\_rad}), tổng xung hai bánh (\texttt{int32\_t tick\_A, tick\_B}), chỉ số \texttt{rssi\_dbm} và mã lỗi phần cứng \texttt{error\_code} (Hình~\ref{fig:espnow_frames}).
 \end{itemize}
 
@@ -248,7 +397,7 @@ Giao thức truyền thông được thiết kế chuyên biệt hóa theo đặ
 \hfill
 \begin{minipage}{0.485\textwidth}
   \centering
-  \includegraphics[width=\textwidth]{giao_dien_trong_tran_co_camera.png}
+  \includegraphics[width=\textwidth]{ban_co_dang_choi.png}
   \par\vspace{2pt}{\footnotesize b) Giao diện trận đấu tích hợp luồng Camera ArUco trực tiếp}
 \end{minipage}
 \caption{Giao diện giám sát và điều khiển hệ thống đa robot qua trình duyệt Web}
@@ -257,32 +406,89 @@ Giao thức truyền thông được thiết kế chuyên biệt hóa theo đặ
 
 Trên đường ESP-NOW, lệnh chiếm 18 byte và phản hồi trạng thái chiếm 28 byte. Mỗi firmware dùng \texttt{static\_assert} để kiểm tra kích thước cấu trúc khi biên dịch. Khi nhận, Coordinator đối chiếu độ dài, ID xe và địa chỉ MAC nguồn. Trường \texttt{version} của JSON-Lines chỉ áp dụng cho đường Pi--Coordinator. Gói nhị phân giữa Coordinator và xe hiện chưa có trường phiên bản hay thủ tục thương lượng tương thích. Hai bản firmware vẫn có thể diễn giải khác nhau một trường dù kích thước gói bằng nhau. Vì vậy, thay đổi bố cục hoặc ý nghĩa trường đòi hỏi cập nhật đồng bộ hai đầu.
 
+Bảng~\ref{tab:ket_noi_coordinator} cho biết giao diện nào mang lệnh điều khiển, giao diện nào trả trạng thái và cách theo dõi hoạt động của Coordinator.
+\begin{table}[H]\centering
+\caption{Các giao diện kết nối của ESP32 Coordinator}\label{tab:ket_noi_coordinator}
+\small
+\begin{tabular}{@{}p{0.26\linewidth}p{0.64\linewidth}@{}}
+\toprule
+Giao diện & Chức năng \\ \midrule
+USB--UART CH340 & Trao đổi JSON-Lines qua UART0 ở 115200 bit/s. Phần mềm mở cổng với DTR và RTS ở trạng thái không kích hoạt để tránh giữ ESP32 ở trạng thái reset.\\
+ESP-NOW & Chuyển lệnh từ Pi tới xe theo địa chỉ MAC và nhận trạng thái chấp hành.\\
+GPIO33 & LED trạng thái đổi mức theo chu kỳ tác vụ heartbeat.\\ \bottomrule
+\end{tabular}\end{table}
+
 \subsection{Tích hợp phần mềm trung tâm trên Raspberry Pi 3}
-Tầng xử lý trung tâm trên Raspberry Pi 3 được tổ chức thành 4 dịch vụ không chặn giao tiếp qua không gian trạng thái chia sẻ an toàn luồng (\texttt{MorrisBackend}):
+Trên Raspberry Pi 3, giao diện Web nhận sự kiện trạng thái qua WebSocket và nhận hình ảnh qua luồng HTTP/MJPEG. Các dịch vụ phối hợp qua đối tượng trạng thái dùng chung (\texttt{MorrisBackend}):
 \begin{itemize}
   \item \textbf{Dịch vụ thị giác HTTP/MJPEG (\texttt{camera\_service.py}):} Chạy luồng thu nhận khung ảnh riêng biệt để luôn giữ khung mới nhất không trễ bộ đệm, xuất đồng thời điểm cuối \texttt{/video} (ảnh gốc kèm nhãn hướng xe), \texttt{/warped} (ảnh nắn phẳng đẳng hướng $1040 \times 800\text{ px}$) và \texttt{/status} (tọa độ chiếu phẳng 3D kèm cờ an toàn \texttt{control\_calibrated}).
   \item \textbf{Động cơ trạng thái ván đấu và đồng bộ thực tế (\texttt{backend.py}):} Quản lý máy trạng thái luật chơi, kích hoạt \texttt{minimax.py} và \texttt{board\_planner.py}, đồng thời cung cấp hàm \texttt{sync\_board\_from\_camera()} cho phép quét tọa độ 3D tức thời của các xe hiện diện trên bàn cờ ($0..8$) và bãi đỗ (\texttt{bay\_1..6}) để khôi phục thế cờ thực tế chỉ bằng một nút bấm trên giao diện Web.
   \item \textbf{Trình điều phối nối tiếp và máy chủ WebSocket (\texttt{serial\_coordinator.py}, \texttt{websocket\_server.py}):} Duy trì luồng đọc bất đồng bộ JSON-Lines từ Coordinator, phát trực tuyến nhật ký gói tin và bảng trạng thái \texttt{present\_robot\_ids} lên trình duyệt với độ trễ dưới $20\text{ ms}$.
 \end{itemize}
 
+\paragraph{Tổ chức mã nguồn và tái lập một lượt thử.}
+\begin{verbatim}
+pi/                camera_service.py, minimax.py, board_planner.py
+                   backend.py, serial_coordinator.py, websocket_server.py
+coordinator_esp32/ uart_pi.cpp, cmd_handler.cpp, espnow_robot.cpp
+code_xe/           code_xe.ino, comms.cpp, drive.cpp, PID.cpp
+\end{verbatim}
+\begin{table}[H]\centering
+\caption{Đường đi của dữ liệu qua các mô-đun phần mềm}\label{tab:duong_du_lieu}
+\small\begin{tabular}{@{}p{3cm}p{10.6cm}@{}}\toprule
+Tầng & Đường đi của dữ liệu qua các tệp \\ \midrule
+Pi & \texttt{camera\_service} cung cấp vị trí xe; \texttt{minimax} chọn nước đi; \texttt{board\_planner} lập đường và thứ tự nhường. \texttt{backend} giữ thế cờ; \texttt{serial\_coordinator} thực thi chặng; \texttt{websocket\_server} chuyển sự kiện đến giao diện.\\
+Coordinator & \texttt{uart\_pi} giải mã dòng JSON; \texttt{cmd\_handler} phân loại lệnh; \texttt{espnow\_robot} giao nhận gói nhị phân.\\
+Xe & \texttt{comms} nhận và lọc gói; chương trình chính quản lý trạng thái; \texttt{drive} cập nhật encoder, gyro và động cơ; \texttt{PID} xử lý tín hiệu dò vạch.\\ \bottomrule\end{tabular}\end{table}
+JSON-Lines truyền các số dưới dạng văn bản. Trên đường ESP-NOW, hai firmware ESP32 trao đổi trực tiếp cấu trúc đóng gói theo thứ tự byte little-endian của nền tảng. Nếu thay nền tảng, cần định nghĩa cách mã hóa từng trường và đối chiếu bằng gói mẫu.
+
+Mã giả dưới đây mô tả việc gia hạn một chặng thẳng có cùng mã lệnh:
+\begin{verbatim}
+Pi: id = new_sequence()
+Pi: send_drive(id, distance_mm, lease_ms=1350)
+while segment_active:
+    Pi: read_robot_status()
+    Pi: check_fault_and_feedback_deadline()
+    Pi: periodically_resend_same_command(id)
+    ESP32: refresh_lease_without_resetting_encoder(id)
+    ESP32: stop_on_fault_or_expired_lease()
+    ESP32: stop_and_report_arrived_at_target()
+Pi: verify_new_camera_frame_after_stop()
+\end{verbatim}
+Từ thư mục chứa gói \texttt{pi}, có thể chạy thử phần mềm và khởi động chế độ mô phỏng bằng hai lệnh:
+\begin{verbatim}
+python -m unittest discover -s pi -t . -p "test_*.py" -v
+python -m pi.websocket_server --transport simulation
+\end{verbatim}
+Khi thử phần cứng, chọn cổng nối tiếp thực tế, bật camera, đồng bộ bàn rồi ghi lại ID xe, nút xuất phát, nút đích, phiên bản firmware và kết quả xác minh từng chặng.
+
 \section{Tích hợp hệ thống}
 
 \subsection{Quy trình tích hợp phần cứng -- phần mềm theo từng tầng}
-Để cô lập sớm các nguồn lỗi giao tiếp liên tầng, hệ thống được tích hợp theo quy trình tăng dần từ dưới lên trên: (1) Kiểm chuẩn độc lập từng robot ở Tầng 3 (hiệu chuẩn độ lệch không tải MPU6050, học mẫu tương phản trắng/đen cho 5 mắt TCRT5000L lưu vào NVS thông qua nút cứng \texttt{GPIO 4}, kiểm tra chiều Encoder và chiều cầu H DRV8833 bằng nút chạy thử \texttt{GPIO 13}); (2) Tích hợp mạng sao ESP-NOW giữa Tầng 2 (Coordinator) và 6 robot, xác nhận điểm danh đồng loạt 6 địa chỉ MAC và độ ổn định kênh 1 ở $2{,}4\text{ GHz}$; (3) Tích hợp cầu nối USB-UART0 với Tầng 1 (Raspberry Pi) và dịch vụ Camera ArUco chiếu 3D ở độ cao $1400\text{ mm}$; và (4) Khép kín vòng lặp điều phối tự động từ giao diện Web qua động cơ Minimax xuống sa bàn vật lý.
+Để cô lập sớm các nguồn lỗi giao tiếp liên tầng, hệ thống được tích hợp theo quy trình tăng dần từ dưới lên trên: (1) Kiểm chuẩn độc lập từng robot ở Tầng 3 (hiệu chuẩn độ lệch không tải MPU6050, học mẫu tương phản trắng/đen cho 5 mắt TCRT5000L lưu vào NVS thông qua nút cứng \texttt{GPIO 4}, kiểm tra chiều Encoder và chiều cầu H DRV8833 bằng nút chạy thử \texttt{GPIO 13}); (2) Tích hợp mạng sao ESP-NOW giữa Tầng 2 (Coordinator) và 6 robot, xác nhận điểm danh đồng loạt 6 địa chỉ MAC và độ ổn định kênh 1 ở $2{,}4\text{ GHz}$; (3) Tích hợp cầu nối USB--UART (cổng UART số 0) với Tầng 1 (Raspberry Pi) và dịch vụ Camera ArUco chiếu 3D ở độ cao $1400\text{ mm}$; và (4) Khép kín vòng lặp điều phối tự động từ giao diện Web qua động cơ Minimax xuống sa bàn vật lý.
 
 \subsection{Chu trình vận hành khép kín và cơ chế xác minh -- hiệu chỉnh liên phân hệ}
 Hình~\ref{fig:closed_loop_sequence} mô tả tuần tự tương tác thời gian thực giữa các phân hệ trong một chu kỳ nước đi hoàn chỉnh cùng hai lớp bảo vệ khép kín:
 
 \begin{figure}[H]
 \centering
-	\fbox{\includegraphics[width=0.92\textwidth]{hinh2_16.png}}
+	\begin{tikzpicture}[box/.style={draw,rounded corners,align=center,text width=5.6cm,inner sep=5pt,font=\small},arr/.style={->,>=Stealth}]
+\node[box,text width=9cm] (start) {Pi chọn nước đi và lập lộ trình qua Coordinator};
+\node[box,below left=7mm and 1mm of start.south] (drive) {\texttt{drive}: xe chạy theo encoder, gyro và vạch; giảm tốc trong 120 mm cuối};
+\node[box,below right=7mm and 1mm of start.south] (wp) {\texttt{waypoint}: xe thực hiện điểm mốc, gửi phản hồi vị trí về Pi};
+\node[box,below=5mm of drive] (d) {Ảnh sau dừng trong 600 ms\\$e\le35$ mm: chấp nhận\\$35<e\le90$ mm: vi chỉnh một lần\\$e>90$ mm: báo lỗi};
+\node[box,below=5mm of wp] (w) {Ảnh mới: so sai số với 40 mm\\Vượt ngưỡng: xét vi chỉnh\\Thiếu ảnh mới: xét odometry với ngưỡng 35 mm};
+\draw[arr] (start.south) -- (drive.north);\draw[arr] (start.south) -- (wp.north);
+\draw[arr] (drive) -- (d);\draw[arr] (wp) -- (w);
+\end{tikzpicture}
 \caption{Biểu đồ trình tự tích hợp khép kín một chu kỳ nước đi và cơ chế giám sát -- xác minh hai tầng}
 \label{fig:closed_loop_sequence}
 \end{figure}
 
 \begin{itemize}
-  \item \textbf{Giám sát an toàn trong hành trình (\textit{In-transit Corridor Watchdog}):} Trong suốt quá trình robot di chuyển giữa hai điểm mốc $\mathbf{a} \to \mathbf{b}$, Raspberry Pi tính khoảng cách vuông góc từ tọa độ phản hồi $150\text{ ms}$ tới đoạn thẳng quy hoạch. Nếu độ lệch vượt ngưỡng cảnh báo $90\text{ mm}$, hệ thống ghi nhật ký cảnh báo sớm; nếu vượt ngưỡng nguy hiểm $150\text{ mm}$ hoặc mất tín hiệu quá $1{,}2\text{ s}$, lệnh dừng khẩn cấp \texttt{emergency\_stop} được phát tức thời để ngăn va chạm sang các nút lân cận.
-  \item \textbf{Xác minh chéo hai nguồn và vi chỉnh sau khi đến đích (\textit{Dual-Source Post-Arrival Verification}):} Khi robot gửi báo cáo \texttt{ARRIVED}, tầng trung tâm kiểm tra đồng thời sai số Odometry ($\|\mathbf{p}_{\text{odom}} - \mathbf{p}_{\text{đích}}\|_2 \le 35\text{ mm}$) và chờ $150\text{ ms}$ cho thân xe hết dao động cơ khí rồi lấy mẫu ảnh mới từ Camera ArUco (tuổi mẫu $\le 0{,}5\text{ s}$, chỉ kích hoạt khi \texttt{control\_calibrated = true}) để kiểm tra sai số thực tế ($\|\mathbf{p}_{\text{cam}} - \mathbf{p}_{\text{đích}}\|_2 \le 40\text{ mm}$). Nếu xe dừng lệch vượt ngưỡng này, hệ thống tự động phát tối đa $1$ điểm mốc vi chỉnh ngắn dựa trên tọa độ thật vừa đo để kéo robot về đúng tâm nút giao trước khi chuyển lượt.
+  \item \textbf{Giám sát an toàn trong hành trình (\textit{In-transit Corridor Watchdog}):} Ở nhánh \texttt{waypoint}, khi robot di chuyển giữa hai điểm mốc $\mathbf{a} \to \mathbf{b}$, Raspberry Pi tính khoảng cách vuông góc từ tọa độ phản hồi $150\text{ ms}$ tới đoạn thẳng quy hoạch. Nếu độ lệch vượt ngưỡng cảnh báo $90\text{ mm}$, hệ thống ghi nhật ký cảnh báo sớm; nếu vượt ngưỡng nguy hiểm $150\text{ mm}$ hoặc mất tín hiệu quá $1{,}2\text{ s}$, lệnh dừng khẩn cấp \texttt{emergency\_stop} được phát tức thời để ngăn va chạm sang các nút lân cận.
+  \item \textbf{Nhánh điều khiển thẳng bằng encoder:} Xe giữ hướng bằng gyro trong 55 mm đầu, tăng tốc mềm trong 300 ms rồi bám vạch. Trong 120 mm cuối, tốc độ cơ sở giảm dần để hạn chế nhòe ảnh. Nếu ArUco mất dấu giữa đoạn, Pi tiếp tục giám sát phản hồi xe. Sau khi xe báo đến đích, Pi chờ ảnh mới tối đa 600 ms. Sai số tâm đến 35 mm được chấp nhận, trên 35 đến 90 mm cho phép một lần vi chỉnh. Mục tiêu thiết kế 20 mm dùng để đánh giá sai số dừng trung bình trên nhiều lượt. Trong hành trình \texttt{drive}, ngưỡng lệch hành lang theo ảnh mới là 55 mm.
+  \item \textbf{Nhánh \texttt{waypoint}: xác minh sau khi đến đích (\textit{Dual-Source Post-Arrival Verification}):} Khi robot gửi báo cáo \texttt{ARRIVED}, tầng trung tâm kiểm tra đồng thời sai số Odometry ($\|\mathbf{p}_{\text{odom}} - \mathbf{p}_{\text{đích}}\|_2 \le 35\text{ mm}$) và chờ $150\text{ ms}$ cho thân xe hết dao động cơ khí rồi lấy mẫu ảnh mới từ Camera ArUco (tuổi mẫu $\le 0{,}5\text{ s}$, chỉ kích hoạt khi \texttt{control\_calibrated = true}) để kiểm tra sai số thực tế ($\|\mathbf{p}_{\text{cam}} - \mathbf{p}_{\text{đích}}\|_2 \le 40\text{ mm}$). Nếu xe dừng lệch vượt ngưỡng này, hệ thống tự động phát tối đa $1$ điểm mốc vi chỉnh ngắn dựa trên tọa độ thật vừa đo để kéo robot về đúng tâm nút giao trước khi chuyển lượt.
 \end{itemize}
 
 \section{Kết luận chương 2}

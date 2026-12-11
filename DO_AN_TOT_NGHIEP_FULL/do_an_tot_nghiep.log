@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.28 (MiKTeX 25.12) (preloaded format=pdflatex 2026.7.5)  9 DEC 2026 23:39
+This is pdfTeX, Version 3.141592653-2.6-1.40.28 (MiKTeX 25.12) (preloaded format=pdflatex 2026.7.5)  10 DEC 2026 23:56
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -10,8 +10,7 @@ L3 programming layer <2025-12-24>
 Document Class: extreport 1996/10/08 v1.0 Non Standard LaTeX document class
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/base\size12.clo
 File: size12.clo 2025/01/22 v1.4n Standard LaTeX file (size option)
-)
-(C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/base\exscale.sty
+) (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/base\exscale.sty
 Package: exscale 2025/06/05 v2.1i Standard LaTeX package exscale
 LaTeX Font Info:    Redeclaring symbol font `largesymbols' on input line 57.
 LaTeX Font Info:    Overwriting symbol font `largesymbols' in version `normal'
@@ -32,20 +31,16 @@ LaTeX Font Info:    Overwriting symbol font `largesymbols' in version `bold'
 \abovecaptionskip=\skip49
 \belowcaptionskip=\skip50
 \bibindent=\dimen149
-)
-(C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/base\inputenc.sty
+) (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/base\inputenc.sty
 Package: inputenc 2024/02/08 v1.3d Input encoding file
 \inpenc@prehook=\toks17
 \inpenc@posthook=\toks18
-)
-(C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/base\fontenc.sty
+) (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/base\fontenc.sty
 Package: fontenc 2025/07/18 v2.1d Standard LaTeX package
-
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/vntex\t5enc.def
 File: t5enc.def 2006/11/21 v1.4 Vietnamese T5 encoding
 Now handling font encoding T5 ...
 ... processing UTF-8 mapping file for font encoding T5
-
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/vntex\t5enc.dfu
 File: t5enc.dfu 2006/08/19 v1.1 UTF8 support for Vietnamese
    defining Unicode char U+00AB (decimal 171)
@@ -202,11 +197,9 @@ File: t5enc.dfu 2006/08/19 v1.1 UTF8 support for Vietnamese
 ))
 LaTeX Font Info:    Trying to load font information for T5+cmr on input line 11
 6.
-
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/vntex\t5cmr.fd
 File: t5cmr.fd 1999/05/25 v2.5h Standard LaTeX font definitions
-))
-(C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/babel\babel.sty
+)) (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/babel\babel.sty
 Package: babel 2025/12/11 v25.17 The multilingual framework for LuaLaTeX, pdfLa
 TeX and XeLaTeX
 \babel@savecnt=\count284
@@ -226,14 +219,12 @@ LaTeX Encoding Info:    Ignoring declaration for text command \SS (encoding ?)
 on input line 2101.
 \U@D=\dimen150
 \l@unhyphenated=\language79
-
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/babel\txtbabel.def)
 \bbl@readstream=\read2
 \bbl@dirlevel=\count285
 Package babel Info: Configuration files are deprecated, as
 (babel)             they can break document portability.
 (babel)             Reported on input line 4196.
-
 *************************************
 * Local config file bblopts.cfg used
 *
@@ -250,7 +241,6 @@ Package babel Info: Importing font and identification data for vietnamese
 mese.ldf
 Language: vietnamese 
 
-
 Package babel Warning: No hyphenation patterns were preloaded for
 (babel)                the language 'Vietnamese' into the format.
 (babel)                Please, configure your TeX system to add them and
@@ -261,8 +251,8 @@ Package babel Info: Hyphen rules for 'vietnamese' set to \l@english
 (babel)             (\language0). Reported on input line 37.
 Package babel Info: Hyphen rules for 'vietnam' set to \l@english
 (babel)             (\language0). Reported on input line 38.
-Loading definitions for the Vietnamese font encoding
-(C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/vntex\t5enc.def
+Loading definitions for the Vietnamese font encoding (C:\Users\Quang\AppData\Lo
+cal\Programs\MiKTeX\tex/latex/vntex\t5enc.def
 File: t5enc.def 2006/11/21 v1.4 Vietnamese T5 encoding
 LaTeX Font Info:    Redeclaring font encoding T5 on input line 75.
 LaTeX Encoding Info:    Redeclaring text command \` (encoding T5) on input line
@@ -393,8 +383,7 @@ LaTeX Encoding Info:    Redeclaring text symbol \UHORN (encoding T5) on input l
 ine 432.
 )
 Package babel Info: Making " an active character on input line 147.
-))
-(C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/psnfss\mathptmx.sty
+)) (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/psnfss\mathptmx.sty
 Package: mathptmx 2020/03/25 PSNFSS-v9.3 Times w/ Math, improved (SPQR, WaS) 
 LaTeX Font Info:    Redeclaring symbol font `operators' on input line 28.
 LaTeX Font Info:    Overwriting symbol font `operators' in version `normal'
@@ -429,17 +418,13 @@ LaTeX Font Info:    Overwriting math alphabet `\mathit' in version `normal'
 LaTeX Font Info:    Overwriting math alphabet `\mathit' in version `bold'
 (Font)                  OT1/cmr/bx/it --> OT1/ptm/m/it on input line 35.
 LaTeX Info: Redefining \hbar on input line 50.
-)
-(C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/geometry\geometry.sty
+) (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/geometry\geometry.sty
 Package: geometry 2026/03/07 v6.0 Page Geometry
-
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/graphics\keyval.sty
 Package: keyval 2022/05/29 v1.15 key=value parser (DPC)
 \KV@toks@=\toks19
-)
-(C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/iftex\ifvtex.sty
+) (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/iftex\ifvtex.sty
 Package: ifvtex 2019/10/25 v1.7 ifvtex legacy package. Use iftex instead.
-
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/iftex\iftex.sty
 Package: iftex 2024/12/12 v1.0g TeX engine tests
 ))
@@ -455,29 +440,23 @@ Package: iftex 2024/12/12 v1.0g TeX engine tests
 \Gm@layouthoffset=\dimen157
 \Gm@layoutvoffset=\dimen158
 \Gm@dimlist=\toks20
-
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/geometry\geometry.cfg))
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/setspace\setspace.sty
 Package: setspace 2022/12/04 v6.7b set line spacing
-)
-(C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/amsmath\amsmath.sty
+) (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/amsmath\amsmath.sty
 Package: amsmath 2025/07/09 v2.17z AMS math features
 \@mathmargin=\skip51
-
 For additional information on amsmath, use the `?' option.
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/amsmath\amstext.sty
 Package: amstext 2024/11/17 v2.01 AMS text
-
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/amsmath\amsgen.sty
 File: amsgen.sty 1999/11/30 v2.0 generic functions
 \@emptytoks=\toks21
 \ex@=\dimen159
-))
-(C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/amsmath\amsbsy.sty
+)) (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/amsmath\amsbsy.sty
 Package: amsbsy 1999/11/29 v1.2d Bold Symbols
 \pmbraise@=\dimen160
-)
-(C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/amsmath\amsopn.sty
+) (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/amsmath\amsopn.sty
 Package: amsopn 2022/04/08 v2.04 operator names
 )
 \inf@bad=\count289
@@ -527,10 +506,8 @@ LaTeX Info: Redefining \Relbar on input line 970.
 \mathdisplay@stack=\toks25
 LaTeX Info: Redefining \[ on input line 2950.
 LaTeX Info: Redefining \] on input line 2951.
-)
-(C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/amsfonts\amssymb.sty
+) (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/amsfonts\amssymb.sty
 Package: amssymb 2013/01/14 v3.01 AMS font symbols
-
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/amsfonts\amsfonts.sty
 Package: amsfonts 2013/01/14 v3.01 Basic AMSFonts support
 \symAMSa=\mathgroup6
@@ -540,10 +517,8 @@ LaTeX Font Info:    Overwriting math alphabet `\mathfrak' in version `bold'
 )) (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/graphics\graphicx.st
 y
 Package: graphicx 2024/12/31 v1.2e Enhanced LaTeX Graphics (DPC,SPQR)
-
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/graphics\graphics.sty
 Package: graphics 2024/08/06 v1.4g Standard LaTeX Graphics (DPC,SPQR)
-
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/graphics\trig.sty
 Package: trig 2023/12/02 v1.11 sin cos tan (DPC)
 )
@@ -558,109 +533,158 @@ File: pdftex.def 2025/09/29 v1.2d Graphics/color driver for pdftex
 ))
 \Gin@req@height=\dimen168
 \Gin@req@width=\dimen169
+) (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/pdfpages\pdfpages.sty
+Package: pdfpages 2026/03/30 v0.6h Insert pages of external PDF documents (AM)
+(C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/base\ifthen.sty
+Package: ifthen 2024/03/16 v1.1e Standard LaTeX ifthen package (DPC)
+) (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/tools\calc.sty
+Package: calc 2025/03/01 v4.3b Infix arithmetic (KKT,FJ)
+\calc@Acount=\count301
+\calc@Bcount=\count302
+\calc@Adimen=\dimen170
+\calc@Bdimen=\dimen171
+\calc@Askip=\skip54
+\calc@Bskip=\skip55
+LaTeX Info: Redefining \setlength on input line 86.
+LaTeX Info: Redefining \addtolength on input line 87.
+\calc@Ccount=\count303
+\calc@Cskip=\skip56
+) (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/eso-pic\eso-pic.sty
+Package: eso-pic 2025/12/10 v3.0d eso-pic (RN)
+\ESO@tempdima=\dimen172
+\ESO@tempdimb=\dimen173
+(C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/xcolor\xcolor.sty
+Package: xcolor 2024/09/29 v3.02 LaTeX color extensions (UK)
+(C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/graphics-cfg\color.cfg
+File: color.cfg 2016/01/02 v1.6 sample color configuration
+)
+Package xcolor Info: Driver file: pdftex.def on input line 274.
+(C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/graphics\mathcolor.ltx)
+Package xcolor Info: Model `cmy' substituted by `cmy0' on input line 1349.
+Package xcolor Info: Model `hsb' substituted by `rgb' on input line 1353.
+Package xcolor Info: Model `RGB' extended on input line 1365.
+Package xcolor Info: Model `HTML' substituted by `rgb' on input line 1367.
+Package xcolor Info: Model `Hsb' substituted by `hsb' on input line 1368.
+Package xcolor Info: Model `tHsb' substituted by `hsb' on input line 1369.
+Package xcolor Info: Model `HSB' substituted by `hsb' on input line 1370.
+Package xcolor Info: Model `Gray' substituted by `gray' on input line 1371.
+Package xcolor Info: Model `wave' substituted by `hsb' on input line 1372.
+)) (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/etoolbox\etoolbox.st
+y
+Package: etoolbox 2025/10/02 v2.5m e-TeX tools for LaTeX (JAW)
+\etb@tempcnta=\count304
+)
+\AM@pagewidth=\dimen174
+\AM@pageheight=\dimen175
+\AM@fboxrule=\dimen176
+(C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/pdfpages\pppdftex.def
+File: pppdftex.def 2026/03/30 v0.6h Pdfpages driver for pdfTeX (AM)
+)
+\pdfpages@includegraphics@status=\count305
+\AM@pagebox=\box55
+\AM@global@opts=\toks26
+\AM@pagecnt=\count306
+\AM@toc@title=\toks27
+\AM@lof@heading=\toks28
+\c@AM@survey=\count307
+\AM@templatesizebox=\box56
 ) (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/float\float.sty
 Package: float 2001/11/08 v1.3d Float enhancements (AL)
-\c@float@type=\count301
-\float@exts=\toks26
-\float@box=\box55
-\@float@everytoks=\toks27
-\@floatcapt=\box56
-)
-(C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/tools\array.sty
+\c@float@type=\count308
+\float@exts=\toks29
+\float@box=\box57
+\@float@everytoks=\toks30
+\@floatcapt=\box58
+) (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/tools\array.sty
 Package: array 2025/09/25 v2.6n Tabular extension package (FMi)
-\col@sep=\dimen170
-\ar@mcellbox=\box57
-\extrarowheight=\dimen171
-\NC@list=\toks28
-\extratabsurround=\skip54
-\backup@length=\skip55
-\ar@cellbox=\box58
-)
-(C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/tools\longtable.sty
+\col@sep=\dimen177
+\ar@mcellbox=\box59
+\extrarowheight=\dimen178
+\NC@list=\toks31
+\extratabsurround=\skip57
+\backup@length=\skip58
+\ar@cellbox=\box60
+) (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/tools\longtable.sty
 Package: longtable 2025-10-13 v4.24 Multi-page Table package (DPC)
-\LTleft=\skip56
-\LTright=\skip57
-\LTpre=\skip58
-\LTpost=\skip59
-\LTchunksize=\count302
-\LTcapwidth=\dimen172
-\LT@head=\box59
-\LT@firsthead=\box60
-\LT@foot=\box61
-\LT@lastfoot=\box62
-\LT@gbox=\box63
-\LT@cols=\count303
-\LT@rows=\count304
-\c@LT@tables=\count305
-\c@LT@chunks=\count306
-\LT@p@ftn=\toks29
-)
-(C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/booktabs\booktabs.sty
+\LTleft=\skip59
+\LTright=\skip60
+\LTpre=\skip61
+\LTpost=\skip62
+\LTchunksize=\count309
+\LTcapwidth=\dimen179
+\LT@head=\box61
+\LT@firsthead=\box62
+\LT@foot=\box63
+\LT@lastfoot=\box64
+\LT@gbox=\box65
+\LT@cols=\count310
+\LT@rows=\count311
+\c@LT@tables=\count312
+\c@LT@chunks=\count313
+\LT@p@ftn=\toks32
+) (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/booktabs\booktabs.sty
 Package: booktabs 2020/01/12 v1.61803398 Publication quality tables
-\heavyrulewidth=\dimen173
-\lightrulewidth=\dimen174
-\cmidrulewidth=\dimen175
-\belowrulesep=\dimen176
-\belowbottomsep=\dimen177
-\aboverulesep=\dimen178
-\abovetopsep=\dimen179
-\cmidrulesep=\dimen180
-\cmidrulekern=\dimen181
-\defaultaddspace=\dimen182
-\@cmidla=\count307
-\@cmidlb=\count308
-\@aboverulesep=\dimen183
-\@belowrulesep=\dimen184
-\@thisruleclass=\count309
-\@lastruleclass=\count310
-\@thisrulewidth=\dimen185
-)
-(C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/multirow\multirow.sty
+\heavyrulewidth=\dimen180
+\lightrulewidth=\dimen181
+\cmidrulewidth=\dimen182
+\belowrulesep=\dimen183
+\belowbottomsep=\dimen184
+\aboverulesep=\dimen185
+\abovetopsep=\dimen186
+\cmidrulesep=\dimen187
+\cmidrulekern=\dimen188
+\defaultaddspace=\dimen189
+\@cmidla=\count314
+\@cmidlb=\count315
+\@aboverulesep=\dimen190
+\@belowrulesep=\dimen191
+\@thisruleclass=\count316
+\@lastruleclass=\count317
+\@thisrulewidth=\dimen192
+) (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/multirow\multirow.sty
 Package: multirow 2024/11/12 v2.9 Span multiple rows of a table
-\multirow@colwidth=\skip60
-\multirow@cntb=\count311
-\multirow@dima=\skip61
-\bigstrutjot=\dimen186
-)
-(C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/enumitem\enumitem.sty
+\multirow@colwidth=\skip63
+\multirow@cntb=\count318
+\multirow@dima=\skip64
+\bigstrutjot=\dimen193
+) (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/enumitem\enumitem.sty
 Package: enumitem 2025/02/06 v3.11 Customized lists
-\labelindent=\skip62
-\enit@outerparindent=\dimen187
-\enit@toks=\toks30
-\enit@inbox=\box64
-\enit@count@id=\count312
-\enitdp@description=\count313
-)
-(C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/titlesec\titlesec.sty
+\labelindent=\skip65
+\enit@outerparindent=\dimen194
+\enit@toks=\toks33
+\enit@inbox=\box66
+\enit@count@id=\count319
+\enitdp@description=\count320
+) (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/titlesec\titlesec.sty
 Package: titlesec 2025/01/04 v2.17 Sectioning titles
-\ttl@box=\box65
-\beforetitleunit=\skip63
-\aftertitleunit=\skip64
-\ttl@plus=\dimen188
-\ttl@minus=\dimen189
-\ttl@toksa=\toks31
-\titlewidth=\dimen190
-\titlewidthlast=\dimen191
-\titlewidthfirst=\dimen192
+\ttl@box=\box67
+\beforetitleunit=\skip66
+\aftertitleunit=\skip67
+\ttl@plus=\dimen195
+\ttl@minus=\dimen196
+\ttl@toksa=\toks34
+\titlewidth=\dimen197
+\titlewidthlast=\dimen198
+\titlewidthfirst=\dimen199
 )
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/pgf/frontendlayer\tikz.
+sty (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/pgf/basiclayer\pgf.
 sty
-(C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/pgf/basiclayer\pgf.sty
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/pgf/utilities\pgfrcs.st
 y
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/pgf/utilities\pgfutil
 -common.tex
-\pgfutil@everybye=\toks32
-\pgfutil@tempdima=\dimen193
-\pgfutil@tempdimb=\dimen194
+\pgfutil@everybye=\toks35
+\pgfutil@tempdima=\dimen256
+\pgfutil@tempdimb=\dimen257
 )
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/pgf/utilities\pgfutil
 -latex.def
-\pgfutil@abb=\box66
+\pgfutil@abb=\box68
 )
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/pgf/utilities\pgfrcs.
-code.tex
-(C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/pgf\pgf.revision.tex)
+code.tex (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/pgf\pgf.revi
+sion.tex)
 Package: pgfrcs 2025-08-29 v3.1.11a (3.1.11a)
 ))
 Package: pgf 2025-08-29 v3.1.11a (3.1.11a)
@@ -675,33 +699,33 @@ Package: pgfsys 2025-08-29 v3.1.11a (3.1.11a)
 
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/pgf/utilities\pgfkeys
 .code.tex
-\pgfkeys@pathtoks=\toks33
-\pgfkeys@temptoks=\toks34
+\pgfkeys@pathtoks=\toks36
+\pgfkeys@temptoks=\toks37
 
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/pgf/utilities\pgfkeys
 libraryfiltered.code.tex
-\pgfkeys@tmptoks=\toks35
+\pgfkeys@tmptoks=\toks38
 ))
-\pgf@x=\dimen195
-\pgf@y=\dimen196
-\pgf@xa=\dimen197
-\pgf@ya=\dimen198
-\pgf@xb=\dimen199
-\pgf@yb=\dimen256
-\pgf@xc=\dimen257
-\pgf@yc=\dimen258
-\pgf@xd=\dimen259
-\pgf@yd=\dimen260
+\pgf@x=\dimen258
+\pgf@y=\dimen259
+\pgf@xa=\dimen260
+\pgf@ya=\dimen261
+\pgf@xb=\dimen262
+\pgf@yb=\dimen263
+\pgf@xc=\dimen264
+\pgf@yc=\dimen265
+\pgf@xd=\dimen266
+\pgf@yd=\dimen267
 \w@pgf@writea=\write3
 \r@pgf@reada=\read3
-\c@pgf@counta=\count314
-\c@pgf@countb=\count315
-\c@pgf@countc=\count316
-\c@pgf@countd=\count317
-\t@pgf@toka=\toks36
-\t@pgf@tokb=\toks37
-\t@pgf@tokc=\toks38
-\pgf@sys@id@count=\count318
+\c@pgf@counta=\count321
+\c@pgf@countb=\count322
+\c@pgf@countc=\count323
+\c@pgf@countd=\count324
+\t@pgf@toka=\toks39
+\t@pgf@tokb=\toks40
+\t@pgf@tokc=\toks41
+\pgf@sys@id@count=\count325
 
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/pgf/systemlayer\pgf.c
 fg
@@ -720,31 +744,13 @@ File: pgfsys-common-pdf.def 2025-08-29 v3.1.11a (3.1.11a)
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/pgf/systemlayer\pgfsy
 ssoftpath.code.tex
 File: pgfsyssoftpath.code.tex 2025-08-29 v3.1.11a (3.1.11a)
-\pgfsyssoftpath@smallbuffer@items=\count319
-\pgfsyssoftpath@bigbuffer@items=\count320
+\pgfsyssoftpath@smallbuffer@items=\count326
+\pgfsyssoftpath@bigbuffer@items=\count327
 )
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/pgf/systemlayer\pgfsy
 sprotocol.code.tex
 File: pgfsysprotocol.code.tex 2025-08-29 v3.1.11a (3.1.11a)
 ))
-(C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/xcolor\xcolor.sty
-Package: xcolor 2024/09/29 v3.02 LaTeX color extensions (UK)
-
-(C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/graphics-cfg\color.cfg
-File: color.cfg 2016/01/02 v1.6 sample color configuration
-)
-Package xcolor Info: Driver file: pdftex.def on input line 274.
-(C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/graphics\mathcolor.ltx)
-Package xcolor Info: Model `cmy' substituted by `cmy0' on input line 1349.
-Package xcolor Info: Model `hsb' substituted by `rgb' on input line 1353.
-Package xcolor Info: Model `RGB' extended on input line 1365.
-Package xcolor Info: Model `HTML' substituted by `rgb' on input line 1367.
-Package xcolor Info: Model `Hsb' substituted by `hsb' on input line 1368.
-Package xcolor Info: Model `tHsb' substituted by `hsb' on input line 1369.
-Package xcolor Info: Model `HSB' substituted by `hsb' on input line 1370.
-Package xcolor Info: Model `Gray' substituted by `gray' on input line 1371.
-Package xcolor Info: Model `wave' substituted by `hsb' on input line 1372.
-)
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/pgf/basiclayer\pgfcor
 e.code.tex
 Package: pgfcore 2025-08-29 v3.1.11a (3.1.11a)
@@ -755,12 +761,12 @@ Package: pgfcore 2025-08-29 v3.1.11a (3.1.11a)
 code.tex)
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/pgf/math\pgfmathparse
 r.code.tex
-\pgfmath@dimen=\dimen261
-\pgfmath@count=\count321
-\pgfmath@box=\box67
-\pgfmath@toks=\toks39
-\pgfmath@stack@operand=\toks40
-\pgfmath@stack@operation=\toks41
+\pgfmath@dimen=\dimen268
+\pgfmath@count=\count328
+\pgfmath@box=\box69
+\pgfmath@toks=\toks42
+\pgfmath@stack@operand=\toks43
+\pgfmath@stack@operation=\toks44
 )
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/pgf/math\pgfmathfunct
 ions.code.tex)
@@ -784,59 +790,59 @@ ions.integerarithmetics.code.tex)
 code.tex)
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/pgf/math\pgfmathfloat
 .code.tex
-\c@pgfmathroundto@lastzeros=\count322
+\c@pgfmathroundto@lastzeros=\count329
 ))
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/pgf/math\pgfint.code.
 tex)
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/pgf/basiclayer\pgfcor
 epoints.code.tex
 File: pgfcorepoints.code.tex 2025-08-29 v3.1.11a (3.1.11a)
-\pgf@picminx=\dimen262
-\pgf@picmaxx=\dimen263
-\pgf@picminy=\dimen264
-\pgf@picmaxy=\dimen265
-\pgf@pathminx=\dimen266
-\pgf@pathmaxx=\dimen267
-\pgf@pathminy=\dimen268
-\pgf@pathmaxy=\dimen269
-\pgf@xx=\dimen270
-\pgf@xy=\dimen271
-\pgf@yx=\dimen272
-\pgf@yy=\dimen273
-\pgf@zx=\dimen274
-\pgf@zy=\dimen275
+\pgf@picminx=\dimen269
+\pgf@picmaxx=\dimen270
+\pgf@picminy=\dimen271
+\pgf@picmaxy=\dimen272
+\pgf@pathminx=\dimen273
+\pgf@pathmaxx=\dimen274
+\pgf@pathminy=\dimen275
+\pgf@pathmaxy=\dimen276
+\pgf@xx=\dimen277
+\pgf@xy=\dimen278
+\pgf@yx=\dimen279
+\pgf@yy=\dimen280
+\pgf@zx=\dimen281
+\pgf@zy=\dimen282
 )
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/pgf/basiclayer\pgfcor
 epathconstruct.code.tex
 File: pgfcorepathconstruct.code.tex 2025-08-29 v3.1.11a (3.1.11a)
-\pgf@path@lastx=\dimen276
-\pgf@path@lasty=\dimen277
+\pgf@path@lastx=\dimen283
+\pgf@path@lasty=\dimen284
 )
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/pgf/basiclayer\pgfcor
 epathusage.code.tex
 File: pgfcorepathusage.code.tex 2025-08-29 v3.1.11a (3.1.11a)
-\pgf@shorten@end@additional=\dimen278
-\pgf@shorten@start@additional=\dimen279
+\pgf@shorten@end@additional=\dimen285
+\pgf@shorten@start@additional=\dimen286
 )
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/pgf/basiclayer\pgfcor
 escopes.code.tex
 File: pgfcorescopes.code.tex 2025-08-29 v3.1.11a (3.1.11a)
-\pgfpic=\box68
-\pgf@hbox=\box69
-\pgf@layerbox@main=\box70
-\pgf@picture@serial@count=\count323
+\pgfpic=\box70
+\pgf@hbox=\box71
+\pgf@layerbox@main=\box72
+\pgf@picture@serial@count=\count330
 )
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/pgf/basiclayer\pgfcor
 egraphicstate.code.tex
 File: pgfcoregraphicstate.code.tex 2025-08-29 v3.1.11a (3.1.11a)
-\pgflinewidth=\dimen280
+\pgflinewidth=\dimen287
 )
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/pgf/basiclayer\pgfcor
 etransformations.code.tex
 File: pgfcoretransformations.code.tex 2025-08-29 v3.1.11a (3.1.11a)
-\pgf@pt@x=\dimen281
-\pgf@pt@y=\dimen282
-\pgf@pt@temp=\dimen283
+\pgf@pt@x=\dimen288
+\pgf@pt@y=\dimen289
+\pgf@pt@temp=\dimen290
 )
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/pgf/basiclayer\pgfcor
 equick.code.tex
@@ -853,14 +859,14 @@ File: pgfcorepathprocessing.code.tex 2025-08-29 v3.1.11a (3.1.11a)
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/pgf/basiclayer\pgfcor
 earrows.code.tex
 File: pgfcorearrows.code.tex 2025-08-29 v3.1.11a (3.1.11a)
-\pgfarrowsep=\dimen284
+\pgfarrowsep=\dimen291
 )
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/pgf/basiclayer\pgfcor
 eshade.code.tex
 File: pgfcoreshade.code.tex 2025-08-29 v3.1.11a (3.1.11a)
-\pgf@max=\dimen285
-\pgf@sys@shading@range@num=\count324
-\pgf@shadingcount=\count325
+\pgf@max=\dimen292
+\pgf@sys@shading@range@num=\count331
+\pgf@shadingcount=\count332
 )
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/pgf/basiclayer\pgfcor
 eimage.code.tex
@@ -869,7 +875,7 @@ File: pgfcoreimage.code.tex 2025-08-29 v3.1.11a (3.1.11a)
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/pgf/basiclayer\pgfcor
 eexternal.code.tex
 File: pgfcoreexternal.code.tex 2025-08-29 v3.1.11a (3.1.11a)
-\pgfexternal@startupbox=\box71
+\pgfexternal@startupbox=\box73
 )
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/pgf/basiclayer\pgfcor
 elayers.code.tex
@@ -890,7 +896,7 @@ File: pgfcorerdf.code.tex 2025-08-29 v3.1.11a (3.1.11a)
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/pgf/modules\pgfmodule
 shapes.code.tex
 File: pgfmoduleshapes.code.tex 2025-08-29 v3.1.11a (3.1.11a)
-\pgfnodeparttextbox=\box72
+\pgfnodeparttextbox=\box74
 )
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/pgf/modules\pgfmodule
 plot.code.tex
@@ -899,8 +905,8 @@ File: pgfmoduleplot.code.tex 2025-08-29 v3.1.11a (3.1.11a)
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/pgf/compatibility\pgfco
 mp-version-0-65.sty
 Package: pgfcomp-version-0-65 2025-08-29 v3.1.11a (3.1.11a)
-\pgf@nodesepstart=\dimen286
-\pgf@nodesepend=\dimen287
+\pgf@nodesepstart=\dimen293
+\pgf@nodesepend=\dimen294
 )
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/pgf/compatibility\pgfco
 mp-version-1-18.sty
@@ -911,17 +917,17 @@ y
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/pgf/utilities\pgfkeys.s
 ty
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/pgf/utilities\pgfkeys
-.code.tex))
-(C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/pgf/math\pgfmath.sty
+.code.tex)) (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/pgf/math\pg
+fmath.sty
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/pgf/math\pgfmath.code
 .tex))
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/pgf/utilities\pgffor.
 code.tex
 Package: pgffor 2025-08-29 v3.1.11a (3.1.11a)
-\pgffor@iter=\dimen288
-\pgffor@skip=\dimen289
-\pgffor@stack=\toks42
-\pgffor@toks=\toks43
+\pgffor@iter=\dimen295
+\pgffor@skip=\dimen296
+\pgffor@stack=\toks45
+\pgffor@toks=\toks46
 ))
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/pgf/frontendlayer/tik
 z\tikz.code.tex
@@ -930,34 +936,34 @@ Package: tikz 2025-08-29 v3.1.11a (3.1.11a)
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/pgf/libraries\pgflibr
 aryplothandlers.code.tex
 File: pgflibraryplothandlers.code.tex 2025-08-29 v3.1.11a (3.1.11a)
-\pgf@plot@mark@count=\count326
-\pgfplotmarksize=\dimen290
+\pgf@plot@mark@count=\count333
+\pgfplotmarksize=\dimen297
 )
-\tikz@lastx=\dimen291
-\tikz@lasty=\dimen292
-\tikz@lastxsaved=\dimen293
-\tikz@lastysaved=\dimen294
-\tikz@lastmovetox=\dimen295
-\tikz@lastmovetoy=\dimen296
-\tikzleveldistance=\dimen297
-\tikzsiblingdistance=\dimen298
-\tikz@figbox=\box73
-\tikz@figbox@bg=\box74
-\tikz@tempbox=\box75
-\tikz@tempbox@bg=\box76
-\tikztreelevel=\count327
-\tikznumberofchildren=\count328
-\tikznumberofcurrentchild=\count329
-\tikz@fig@count=\count330
+\tikz@lastx=\dimen298
+\tikz@lasty=\dimen299
+\tikz@lastxsaved=\dimen300
+\tikz@lastysaved=\dimen301
+\tikz@lastmovetox=\dimen302
+\tikz@lastmovetoy=\dimen303
+\tikzleveldistance=\dimen304
+\tikzsiblingdistance=\dimen305
+\tikz@figbox=\box75
+\tikz@figbox@bg=\box76
+\tikz@tempbox=\box77
+\tikz@tempbox@bg=\box78
+\tikztreelevel=\count334
+\tikznumberofchildren=\count335
+\tikznumberofcurrentchild=\count336
+\tikz@fig@count=\count337
 
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/pgf/modules\pgfmodule
 matrix.code.tex
 File: pgfmodulematrix.code.tex 2025-08-29 v3.1.11a (3.1.11a)
-\pgfmatrixcurrentrow=\count331
-\pgfmatrixcurrentcolumn=\count332
-\pgf@matrix@numberofcolumns=\count333
+\pgfmatrixcurrentrow=\count338
+\pgfmatrixcurrentcolumn=\count339
+\pgf@matrix@numberofcolumns=\count340
 )
-\tikz@expandcount=\count334
+\tikz@expandcount=\count341
 
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/pgf/frontendlayer/tik
 z/libraries\tikzlibrarytopaths.code.tex
@@ -978,10 +984,10 @@ File: tikzlibrarycalc.code.tex 2025-08-29 v3.1.11a (3.1.11a)
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/pgf/libraries\pgflibr
 aryarrows.meta.code.tex
 File: pgflibraryarrows.meta.code.tex 2025-08-29 v3.1.11a (3.1.11a)
-\pgfarrowinset=\dimen299
-\pgfarrowlength=\dimen300
-\pgfarrowwidth=\dimen301
-\pgfarrowlinewidth=\dimen302
+\pgfarrowinset=\dimen306
+\pgfarrowlength=\dimen307
+\pgfarrowwidth=\dimen308
+\pgfarrowlinewidth=\dimen309
 )
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/pgf/frontendlayer/tik
 z/libraries\tikzlibraryshapes.geometric.code.tex
@@ -994,8 +1000,8 @@ File: pgflibraryshapes.geometric.code.tex 2025-08-29 v3.1.11a (3.1.11a)
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/pgf/frontendlayer/tik
 z/libraries\tikzlibrarybackgrounds.code.tex
 File: tikzlibrarybackgrounds.code.tex 2025-08-29 v3.1.11a (3.1.11a)
-\pgf@layerbox@background=\box77
-\pgf@layerboxsaved@background=\box78
+\pgf@layerbox@background=\box79
+\pgf@layerboxsaved@background=\box80
 )
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/pgf/frontendlayer/tik
 z/libraries\tikzlibrarydecorations.pathreplacing.code.tex
@@ -1003,58 +1009,55 @@ z/libraries\tikzlibrarydecorations.pathreplacing.code.tex
 z/libraries\tikzlibrarydecorations.code.tex
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/pgf/modules\pgfmodule
 decorations.code.tex
-\pgfdecoratedcompleteddistance=\dimen303
-\pgfdecoratedremainingdistance=\dimen304
-\pgfdecoratedinputsegmentcompleteddistance=\dimen305
-\pgfdecoratedinputsegmentremainingdistance=\dimen306
-\pgf@decorate@distancetomove=\dimen307
-\pgf@decorate@repeatstate=\count335
-\pgfdecorationsegmentamplitude=\dimen308
-\pgfdecorationsegmentlength=\dimen309
+\pgfdecoratedcompleteddistance=\dimen310
+\pgfdecoratedremainingdistance=\dimen311
+\pgfdecoratedinputsegmentcompleteddistance=\dimen312
+\pgfdecoratedinputsegmentremainingdistance=\dimen313
+\pgf@decorate@distancetomove=\dimen314
+\pgf@decorate@repeatstate=\count342
+\pgfdecorationsegmentamplitude=\dimen315
+\pgfdecorationsegmentlength=\dimen316
 )
-\tikz@lib@dec@box=\box79
+\tikz@lib@dec@box=\box81
 )
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/pgf/libraries/decorat
-ions\pgflibrarydecorations.pathreplacing.code.tex))
-(C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/fancyhdr\fancyhdr.sty
+ions\pgflibrarydecorations.pathreplacing.code.tex)) (C:\Users\Quang\AppData\Loc
+al\Programs\MiKTeX\tex/latex/fancyhdr\fancyhdr.sty
 Package: fancyhdr 2025/02/07 v5.2 Extensive control of page headers and footers
 
-\f@nch@headwidth=\skip65
-\f@nch@offset@elh=\skip66
-\f@nch@offset@erh=\skip67
-\f@nch@offset@olh=\skip68
-\f@nch@offset@orh=\skip69
-\f@nch@offset@elf=\skip70
-\f@nch@offset@erf=\skip71
-\f@nch@offset@olf=\skip72
-\f@nch@offset@orf=\skip73
-\f@nch@height=\skip74
-\f@nch@footalignment=\skip75
-\f@nch@widthL=\skip76
-\f@nch@widthC=\skip77
-\f@nch@widthR=\skip78
-\@temptokenb=\toks44
-)
-(C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/caption\caption.sty
+\f@nch@headwidth=\skip68
+\f@nch@offset@elh=\skip69
+\f@nch@offset@erh=\skip70
+\f@nch@offset@olh=\skip71
+\f@nch@offset@orh=\skip72
+\f@nch@offset@elf=\skip73
+\f@nch@offset@erf=\skip74
+\f@nch@offset@olf=\skip75
+\f@nch@offset@orf=\skip76
+\f@nch@height=\skip77
+\f@nch@footalignment=\skip78
+\f@nch@widthL=\skip79
+\f@nch@widthC=\skip80
+\f@nch@widthR=\skip81
+\@temptokenb=\toks47
+) (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/caption\caption.sty
 Package: caption 2023/08/05 v3.6o Customizing captions (AR)
-
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/caption\caption3.sty
 Package: caption3 2023/07/31 v2.4d caption3 kernel (AR)
-\caption@tempdima=\dimen310
-\captionmargin=\dimen311
-\caption@leftmargin=\dimen312
-\caption@rightmargin=\dimen313
-\caption@width=\dimen314
-\caption@indent=\dimen315
-\caption@parindent=\dimen316
-\caption@hangindent=\dimen317
+\caption@tempdima=\dimen317
+\captionmargin=\dimen318
+\caption@leftmargin=\dimen319
+\caption@rightmargin=\dimen320
+\caption@width=\dimen321
+\caption@indent=\dimen322
+\caption@parindent=\dimen323
+\caption@hangindent=\dimen324
 Package caption Info: Standard document class detected.
 )
-\c@caption@flags=\count336
-\c@continuedfloat=\count337
+\c@caption@flags=\count343
+\c@continuedfloat=\count344
 Package caption Info: float package is loaded.
 Package caption Info: longtable package is loaded.
-
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/caption\ltcaption.sty
 Package: ltcaption 2021/01/08 v1.4c longtable captions (AR)
 )) (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/hyperref\hyperref.st
@@ -1071,7 +1074,6 @@ Package: kvdefinekeys 2019-12-19 v1.6 Define keys (HO)
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/pdfescape\pdfescape.s
 ty
 Package: pdfescape 2019/12/09 v1.15 Implements pdfTeX's escape features (HO)
-
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/ltxcmds\ltxcmds.sty
 Package: ltxcmds 2023-12-04 v1.26 LaTeX kernel commands for general use (HO)
 )
@@ -1087,13 +1089,10 @@ Package: infwarerr 2019/12/03 v1.5 Providing info/warning/error messages (HO)
 Package pdftexcmds Info: \pdf@primitive is available.
 Package pdftexcmds Info: \pdf@ifprimitive is available.
 Package pdftexcmds Info: \pdfdraftmode found.
-))
-(C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/hycolor\hycolor.sty
+)) (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/hycolor\hycolor.sty
 Package: hycolor 2020-01-27 v1.10 Color options for hyperref/bookmark (HO)
-)
-(C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/hyperref\nameref.sty
+) (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/hyperref\nameref.sty
 Package: nameref 2025-06-21 v2.57 Cross-referencing by name of section
-
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/refcount\refcount.sty
 Package: refcount 2019/12/15 v3.6 Data extraction from label references (HO)
 )
@@ -1104,29 +1103,25 @@ Package: gettitlestring 2019/12/15 v1.6 Cleanup title references (HO)
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/kvoptions\kvoptions.sty
 Package: kvoptions 2022-06-15 v3.15 Key value format for package options (HO)
 ))
-\c@section@level=\count338
-)
-(C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/etoolbox\etoolbox.sty
-Package: etoolbox 2025/10/02 v2.5m e-TeX tools for LaTeX (JAW)
-\etb@tempcnta=\count339
+\c@section@level=\count345
 )
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/stringenc\stringenc.s
 ty
 Package: stringenc 2019/11/29 v1.12 Convert strings between diff. encodings (HO
 )
 )
-\@linkdim=\dimen318
-\Hy@linkcounter=\count340
-\Hy@pagecounter=\count341
- (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/hyperref\pd1enc.def
+\@linkdim=\dimen325
+\Hy@linkcounter=\count346
+\Hy@pagecounter=\count347
+(C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/hyperref\pd1enc.def
 File: pd1enc.def 2025-07-12 v7.01o Hyperref: PDFDocEncoding definition (HO)
 Now handling font encoding PD1 ...
 ... no UTF-8 mapping file for font encoding PD1
 ) (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/intcalc\intcalc.sty
 Package: intcalc 2019/12/15 v1.3 Expandable calculations with integers (HO)
 )
-\Hy@SavedSpaceFactor=\count342
- (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/hyperref\puenc.def
+\Hy@SavedSpaceFactor=\count348
+(C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/hyperref\puenc.def
 File: puenc.def 2025-07-12 v7.01o Hyperref: PDF Unicode definition (HO)
 Now handling font encoding PU ...
 ... no UTF-8 mapping file for font encoding PU
@@ -1138,15 +1133,13 @@ Package hyperref Info: Plain pages OFF on input line 4210.
 Package hyperref Info: Backreferencing OFF on input line 4215.
 Package hyperref Info: Implicit mode ON; LaTeX internals redefined.
 Package hyperref Info: Bookmarks ON on input line 4462.
-\c@Hy@tempcnt=\count343
-
+\c@Hy@tempcnt=\count349
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/url\url.sty
 \Urlmuskip=\muskip18
 Package: url 2013/09/16  ver 3.4  Verb mode for urls, etc.
 )
 LaTeX Info: Redefining \url on input line 4801.
-\XeTeXLinkMargin=\dimen319
-
+\XeTeXLinkMargin=\dimen326
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/generic/bitset\bitset.sty
 Package: bitset 2019/12/09 v1.3 Handle bit-vector datatype (HO)
 
@@ -1155,9 +1148,9 @@ Package: bitset 2019/12/09 v1.3 Handle bit-vector datatype (HO)
 Package: bigintcalc 2019/12/15 v1.5 Expandable calculations on big integers (HO
 )
 ))
-\Fld@menulength=\count344
-\Field@Width=\dimen320
-\Fld@charsize=\dimen321
+\Fld@menulength=\count350
+\Field@Width=\dimen327
+\Fld@charsize=\dimen328
 Package hyperref Info: Hyper figures OFF on input line 6078.
 Package hyperref Info: Link nesting OFF on input line 6083.
 Package hyperref Info: Hyper index ON on input line 6086.
@@ -1165,16 +1158,15 @@ Package hyperref Info: backreferencing OFF on input line 6093.
 Package hyperref Info: Link coloring OFF on input line 6098.
 Package hyperref Info: Link coloring with OCG OFF on input line 6103.
 Package hyperref Info: PDF/A mode OFF on input line 6108.
-\Hy@abspage=\count345
-\c@Item=\count346
-\c@Hfootnote=\count347
+\Hy@abspage=\count351
+\c@Item=\count352
+\c@Hfootnote=\count353
 )
 Package hyperref Info: Driver (autodetected): hpdftex.
-
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/hyperref\hpdftex.def
 File: hpdftex.def 2025-07-12 v7.01o Hyperref driver for pdfTeX
-\Fld@listcount=\count348
-\c@bookmark@seq@number=\count349
+\Fld@listcount=\count354
+\c@bookmark@seq@number=\count355
 
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/rerunfilecheck\rerunfil
 echeck.sty
@@ -1187,21 +1179,26 @@ Package: uniquecounter 2019/12/15 v1.4 Provide unlimited unique counter (HO)
 Package uniquecounter Info: New unique counter `rerunfilecheck' on input line 2
 84.
 )
-\Hy@SectionHShift=\skip79
+\Hy@SectionHShift=\skip82
 )
 LaTeX Font Info:    Trying to load font information for T5+ptm on input line 10
 7.
-
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/vntex\t5ptm.fd
 File: t5utm.fd 2005/08/24 Fontinst v1.929 font definitions for T5/ptm.
 )
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/l3backend\l3backend-pdf
 tex.def
 File: l3backend-pdftex.def 2025-10-09 L3 backend support: PDF output (pdfTeX)
-\l__color_backend_stack_int=\count350
+\l__color_backend_stack_int=\count356
 ) (do_an_tot_nghiep.aux
 Package babel Info: 'vietnamese' activates 'vietnamese' shorthands.
 (babel)             Reported on input line 8.
+
+LaTeX Warning: Label `russell2020aima' multiply defined.
+
+
+LaTeX Warning: Label `russell2020aima' multiply defined.
+
 )
 \openout1 = `do_an_tot_nghiep.aux'.
 
@@ -1225,7 +1222,6 @@ LaTeX Font Info:    Checking defaults for PD1/pdf/m/n on input line 107.
 LaTeX Font Info:    ... okay on input line 107.
 LaTeX Font Info:    Checking defaults for PU/pdf/m/n on input line 107.
 LaTeX Font Info:    ... okay on input line 107.
-
 *geometry* driver: auto-detecting
 *geometry* detected driver: pdftex
 *geometry* verbose mode - [ preamble ] result:
@@ -1235,14 +1231,14 @@ LaTeX Font Info:    ... okay on input line 107.
 * layoutoffset:(h,v)=(0.0pt,0.0pt)
 * modes: 
 * h-part:(L,W,R)=(85.35826pt, 455.24411pt, 56.9055pt)
-* v-part:(T,H,B)=(62.59596pt, 719.85492pt, 62.59596pt)
+* v-part:(T,H,B)=(56.9055pt, 731.23584pt, 56.9055pt)
 * \paperwidth=597.50787pt
 * \paperheight=845.04684pt
 * \textwidth=455.24411pt
-* \textheight=719.85492pt
+* \textheight=731.23584pt
 * \oddsidemargin=13.08827pt
 * \evensidemargin=13.08827pt
-* \topmargin=-49.67403pt
+* \topmargin=-55.36449pt
 * \headheight=15.0pt
 * \headsep=25.0pt
 * \topskip=12.0pt
@@ -1264,17 +1260,17 @@ LaTeX Font Info:    ... okay on input line 107.
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/context/base/mkii\supp-pdf.mk
 ii
 [Loading MPS to PDF converter (version 2006.09.02).]
-\scratchcounter=\count351
-\scratchdimen=\dimen322
-\scratchbox=\box80
-\nofMPsegments=\count352
-\nofMParguments=\count353
-\everyMPshowfont=\toks45
-\MPscratchCnt=\count354
-\MPscratchDim=\dimen323
-\MPnumerator=\count355
-\makeMPintoPDFobject=\count356
-\everyMPtoPDFconversion=\toks46
+\scratchcounter=\count357
+\scratchdimen=\dimen329
+\scratchbox=\box82
+\nofMPsegments=\count358
+\nofMParguments=\count359
+\everyMPshowfont=\toks48
+\MPscratchCnt=\count360
+\MPscratchDim=\dimen330
+\MPnumerator=\count361
+\makeMPintoPDFobject=\count362
+\everyMPtoPDFconversion=\toks49
 )
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/epstopdf-pkg\epstopdf-b
 ase.sty
@@ -1286,21 +1282,33 @@ Package epstopdf-base Info: Redefining graphics rule for `.eps' on input line 4
 fg
 File: epstopdf-sys.cfg 2021/03/18 v2.0 Configuration of epstopdf for MiKTeX
 ))
+(C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/pdflscape\pdflscape.sty
+Package: pdflscape 2022-10-27 v0.13 Display of landscape pages in PDF
+
+(C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/pdflscape\pdflscape-nom
+etadata.sty
+Package: pdflscape-nometadata 2022-10-28 v0.13 Display of landscape pages in PD
+F (HO)
+(C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/graphics\lscape.sty
+Package: lscape 2020/05/28 v3.02 Landscape Pages (DPC)
+)
+Package pdflscape Info: Auto-detected driver: pdftex on input line 81.
+))
 Package caption Info: Begin \AtBeginDocument code.
 Package caption Info: hyperref package is loaded.
 Package caption Info: End \AtBeginDocument code.
 Package hyperref Info: Link coloring OFF on input line 107.
- (do_an_tot_nghiep.out) (do_an_tot_nghiep.out)
+(do_an_tot_nghiep.out) (do_an_tot_nghiep.out)
 \@outlinefile=\write4
 \openout4 = `do_an_tot_nghiep.out'.
 
- (sections/00_frontmatter.tex
-<khung.png, id=338, 1051.93pt x 1434.35875pt>
+(sections/00_frontmatter.tex
+<khung.png, id=350, 1051.93pt x 1434.35875pt>
 File: khung.png Graphic file (type png)
 <use khung.png>
 Package pdftex.def Info: khung.png  used on input line 8.
 (pdftex.def)             Requested size: 526.3971pt x 782.46513pt.
-<ptit_logo.png, id=339, 474.77374pt x 589.20125pt>
+<ptit_logo.png, id=351, 474.77374pt x 589.20125pt>
 File: ptit_logo.png Graphic file (type png)
 <use ptit_logo.png>
 Package pdftex.def Info: ptit_logo.png  used on input line 16.
@@ -1312,25 +1320,21 @@ File: ot1ztmcm.fd 2000/01/03 Fontinst v1.801 font definitions for OT1/ztmcm.
 )
 LaTeX Font Info:    Trying to load font information for OML+ztmcm on input line
  26.
-
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/psnfss\omlztmcm.fd
 File: omlztmcm.fd 2000/01/03 Fontinst v1.801 font definitions for OML/ztmcm.
 )
 LaTeX Font Info:    Trying to load font information for OMS+ztmcm on input line
  26.
-
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/psnfss\omsztmcm.fd
 File: omsztmcm.fd 2000/01/03 Fontinst v1.801 font definitions for OMS/ztmcm.
 )
 LaTeX Font Info:    Trying to load font information for OMX+ztmcm on input line
  26.
-
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/psnfss\omxztmcm.fd
 File: omxztmcm.fd 2000/01/03 Fontinst v1.801 font definitions for OMX/ztmcm.
 )
 LaTeX Font Info:    Trying to load font information for OT1+ptm on input line 2
 6.
-
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/psnfss\ot1ptm.fd
 File: ot1ptm.fd 2001/06/04 font definitions for OT1/ptm.
 )
@@ -1340,7 +1344,6 @@ LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <9> not available
 (Font)              Font shape `OT1/ptm/b/n' tried instead on input line 26.
 LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <7> not available
 (Font)              Font shape `OT1/ptm/b/n' tried instead on input line 26.
-
 [1
 
 {C:/Users/Quang/AppData/Local/MiKTeX/fonts/map/pdftex/pdftex.map}{C:/Users/Quan
@@ -1356,118 +1359,132 @@ been already used, duplicate ignored
 <to be read again> 
                    \relax 
 l.85 \end{titlepage}
-                     [1]
-LaTeX Font Info:    Trying to load font information for TS1+ptm on input line 9
-8.
+                     [1] [1
 
-(C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/psnfss\ts1ptm.fd
-File: ts1ptm.fd 2001/06/04 font definitions for TS1/ptm.
-)
-[1
-
-
-{C:/Users/Quang/AppData/Local/Programs/MiKTeX/fonts/enc/dvips/base/8r.enc}]
-[2]
-LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <10> not available
-(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 135.
-LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <7.4> not available
-(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 135.
+] [2]
+LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <10.95> not available
+(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 230.
+LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <8> not available
+(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 230.
 LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <6> not available
-(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 135.
-
-Overfull \hbox (1.8416pt too wide) in paragraph at lines 162--171
- [][] 
- []
-
+(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 230.
 [3
 
 
-] [4] [5
 
+]
+LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <10> not available
+(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 245.
+LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <7.4> not available
+(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 245.
+[4
+
+
+]
+Overfull \hbox (1.8416pt too wide) in paragraph at lines 274--283
+ [][] 
+ []
+
+[5
 
 ] [6
+
+
+] [7
+
+
+] [8
+
+
+] [9
+
+
+] [10
 
 
 ] (do_an_tot_nghiep.toc
 Package babel Info: 'vietnamese' activates 'vietnamese' shorthands.
 (babel)             Reported on input line 27.
- [7
+[11
 
 
-] [8] [9])
+] [12{C:/Users/Quang/AppData/Local/Programs/MiKTeX/fonts/enc/dvips/base/8r.enc}
+] [13])
 \tf@toc=\write5
 \openout5 = `do_an_tot_nghiep.toc'.
 
- [10]
-ignored error: Infinite glue shrinkage found in box being split [11
+[14]
+ignored error: Infinite glue shrinkage found in box being split [15
 
 
-] [12]
-(do_an_tot_nghiep.lot
-LaTeX Font Info:    Trying to load font information for T5+cmtt on input line 1
-6.
-
+] [16] (do_an_tot_nghiep.lot
+LaTeX Font Info:    Trying to load font information for T5+cmtt on input line 2
+0.
 (C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/vntex\t5cmtt.fd
 File: t5cmtt.fd 1999/05/25 v2.5h Standard LaTeX font definitions
 ))
 \tf@lot=\write6
 \openout6 = `do_an_tot_nghiep.lot'.
 
+[17
 
-[13
 
-
-] (do_an_tot_nghiep.lof [14
+] [18] (do_an_tot_nghiep.lof [19
 
 
 ])
 \tf@lof=\write7
 \openout7 = `do_an_tot_nghiep.lof'.
 
-) (sections/01_mo_dau.tex [15]
+) (sections/01_mo_dau.tex [20]
 pdfTeX warning (ext4): destination with the same identifier (name{page.1}) has 
 been already used, duplicate ignored
 <to be read again> 
                    \relax 
-l.20   \item M
-              √¥ h√¨nh h√≥a to√°n h·ªçc b√†i to√°n ra quy·∫øt ƒë·ªãnh tr√™n ...
+l.20   \item
+             M√¥ h√¨nh h√≥a to√°n h·ªçc b√†i to√°n ra quy·∫øt ƒë·ªãnh tr√™n ...
 [1
 
 
-] [2]) (sections/02_chuong1.tex [3]
+]
+LaTeX Font Info:    Trying to load font information for TS1+ptm on input line 2
+9.
+(C:\Users\Quang\AppData\Local\Programs\MiKTeX\tex/latex/psnfss\ts1ptm.fd
+File: ts1ptm.fd 2001/06/04 font definitions for TS1/ptm.
+) [2] [3]) (sections/02_chuong1.tex [4]
 CH∆Ø∆†NG 1.
-[4
+[5
 
-] [5] [6] [7] [8] [9] [10] [11]) (sections/03_chuong2_part1.tex [12]
+] [6] [7] [8] [9] [10] [11]) (sections/03_chuong2_part1.tex [12] [13]
 CH∆Ø∆†NG 2.
-[13
+[14
 
 ]
-<hinh2_1.png, id=752, 2312.64pt x 1734.48pt>
+<hinh2_1.png, id=822, 1734.48pt x 1202.99437pt>
 File: hinh2_1.png Graphic file (type png)
 <use hinh2_1.png>
 Package pdftex.def Info: hinh2_1.png  used on input line 50.
-(pdftex.def)             Requested size: 418.82375pt x 314.09848pt.
- [14]
+(pdftex.def)             Requested size: 418.82375pt x 290.48674pt.
+[15]
 Overfull \hbox (58.52563pt too wide) in paragraph at lines 74--74
 \OT1/ztmcm/m/n/10 ([]\OML/ztmcm/m/it/10 ; []; []\OT1/ztmcm/m/n/10 )$ 
  []
 
-[15 <./hinh2_1.png>] [16] [17] [18]
+[16 <./hinh2_1.png>] [17] [18] [19]
 
 Package hyperref Warning: Token not allowed in a PDF string (Unicode):
-(hyperref)                removing `math shift' on input line 142.
-
-
-Package hyperref Warning: Token not allowed in a PDF string (Unicode):
-(hyperref)                removing `subscript' on input line 142.
+(hyperref)                removing `math shift' on input line 147.
 
 
 Package hyperref Warning: Token not allowed in a PDF string (Unicode):
-(hyperref)                removing `math shift' on input line 142.
+(hyperref)                removing `subscript' on input line 147.
 
 
-Overfull \hbox (3.797pt too wide) in paragraph at lines 146--147
+Package hyperref Warning: Token not allowed in a PDF string (Unicode):
+(hyperref)                removing `math shift' on input line 147.
+
+
+Overfull \hbox (3.797pt too wide) in paragraph at lines 151--152
 \OML/ztmcm/m/it/12 k \OT1/ztmcm/m/n/12 = (\OML/ztmcm/m/it/12 B; p\OT1/ztmcm/m/n
 /12 )$\T5/ptm/m/n/12 . MÈi mˆc l˜u bÎ ba $\OT1/ztmcm/m/n/12 (\OML/ztmcm/m/it/12
  v[]; d[]; []\OT1/ztmcm/m/n/12 )$ \T5/ptm/m/n/12 vÓi $[] \OMS/ztmcm/m/n/12 2 f[
@@ -1475,254 +1492,332 @@ Overfull \hbox (3.797pt too wide) in paragraph at lines 146--147
  []
 
 LaTeX Font Info:    Font shape `T5/cmtt/bx/n' in size <12> not available
-(Font)              Font shape `T5/cmtt/m/n' tried instead on input line 147.
+(Font)              Font shape `T5/cmtt/m/n' tried instead on input line 152.
 
-Overfull \hbox (33.81784pt too wide) in paragraph at lines 147--148
+Overfull \hbox (33.81784pt too wide) in paragraph at lines 152--153
 []\T5/ptm/b/n/12 CÏ ch∏ l˜u tr˙ v† tra c˘u kinh nghiªm l‡ch s˚ theo nh‚m ^^_Ëi 
 x˘ng $\OML/ztmcm/m/it/12 D[]$ \T5/ptm/b/n/12 (\T5/cmtt/m/n/12 ExperienceMemory\
 T5/ptm/b/n/12 ):
  []
 
-[19]
-<hinh2_2.png, id=795, 1734.48pt x 2312.64pt>
+[20]
+<hinh2_2.png, id=867, 1300.86pt x 1638.12pt>
 File: hinh2_2.png Graphic file (type png)
 <use hinh2_2.png>
-Package pdftex.def Info: hinh2_2.png  used on input line 159.
-(pdftex.def)             Requested size: 418.82375pt x 558.4326pt.
-LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <10.95> not available
-(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 160.
-LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <8> not available
-(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 160.
- [20] [21 <./hinh2_2.png>]
+Package pdftex.def Info: hinh2_2.png  used on input line 164.
+(pdftex.def)             Requested size: 418.82375pt x 527.40855pt.
+[21] [22 <./hinh2_2.png>]
 LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <5> not available
-(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 185.
- [22] [23]
-<hinh2_4.png, id=823, 1734.48pt x 2312.64pt>
+(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 190.
+[23] [24]
+<hinh2_4.png, id=896, 1300.86pt x 1620.80531pt>
 File: hinh2_4.png Graphic file (type png)
 <use hinh2_4.png>
-Package pdftex.def Info: hinh2_4.png  used on input line 253.
-(pdftex.def)             Requested size: 418.82375pt x 558.4326pt.
- [24] [25 <./hinh2_4.png>]
+Package pdftex.def Info: hinh2_4.png  used on input line 258.
+(pdftex.def)             Requested size: 418.82375pt x 521.83392pt.
+[25] [26 <./hinh2_4.png>]
 
 Package hyperref Warning: Token not allowed in a PDF string (Unicode):
-(hyperref)                removing `math shift' on input line 269.
+(hyperref)                removing `math shift' on input line 274.
 
 
 Package hyperref Warning: Token not allowed in a PDF string (Unicode):
-(hyperref)                removing `math shift' on input line 269.
+(hyperref)                removing `math shift' on input line 274.
 
-[26]
-Overfull \hbox (4.8282pt too wide) in paragraph at lines 328--329
- [][] 
- []
-
-) (sections/03_chuong2_part2.tex [27]
-<hinh2_6.png, id=852, 1349.04pt x 758.835pt>
+[27] [28]) (sections/03_chuong2_part2.tex
+<hinh_linh_kien/pi3b.jpg, id=924, 448.67625pt x 448.67625pt>
+File: hinh_linh_kien/pi3b.jpg Graphic file (type jpg)
+<use hinh_linh_kien/pi3b.jpg>
+Package pdftex.def Info: hinh_linh_kien/pi3b.jpg  used on input line 19.
+(pdftex.def)             Requested size: 364.19667pt x 364.20624pt.
+[29]
+<hinh_linh_kien/esp32.jpg, id=930, 478.78876pt x 645.41125pt>
+File: hinh_linh_kien/esp32.jpg Graphic file (type jpg)
+<use hinh_linh_kien/esp32.jpg>
+Package pdftex.def Info: hinh_linh_kien/esp32.jpg  used on input line 35.
+(pdftex.def)             Requested size: 364.19667pt x 490.94113pt.
+[30 <./hinh_linh_kien/pi3b.jpg>] [31 <./hinh_linh_kien/esp32.jpg>]
+<hinh_linh_kien/drv8833.jpg, id=939, 546.54187pt x 295.85532pt>
+File: hinh_linh_kien/drv8833.jpg Graphic file (type jpg)
+<use hinh_linh_kien/drv8833.jpg>
+Package pdftex.def Info: hinh_linh_kien/drv8833.jpg  used on input line 51.
+(pdftex.def)             Requested size: 364.19667pt x 197.1476pt.
+<hinh_linh_kien/n20encoder.jpg, id=940, 1104.125pt x 1104.125pt>
+File: hinh_linh_kien/n20encoder.jpg Graphic file (type jpg)
+<use hinh_linh_kien/n20encoder.jpg>
+Package pdftex.def Info: hinh_linh_kien/n20encoder.jpg  used on input line 67.
+(pdftex.def)             Requested size: 364.19667pt x 364.19391pt.
+[32 <./hinh_linh_kien/drv8833.jpg>]
+<mpu6050.png, id=945, 501.875pt x 501.875pt>
+File: mpu6050.png Graphic file (type png)
+<use mpu6050.png>
+Package pdftex.def Info: mpu6050.png  used on input line 83.
+(pdftex.def)             Requested size: 364.19667pt x 364.2138pt.
+[33 <./hinh_linh_kien/n20encoder.jpg>]
+<hinh_linh_kien/leddoline.jpg, id=951, 602.25pt x 602.25pt>
+File: hinh_linh_kien/leddoline.jpg Graphic file (type jpg)
+<use hinh_linh_kien/leddoline.jpg>
+Package pdftex.def Info: hinh_linh_kien/leddoline.jpg  used on input line 99.
+(pdftex.def)             Requested size: 364.19667pt x 364.21074pt.
+[34 <./mpu6050.png>]
+<hinh_linh_kien/rgb.jpg, id=957, 591.20876pt x 234.8775pt>
+File: hinh_linh_kien/rgb.jpg Graphic file (type jpg)
+<use hinh_linh_kien/rgb.jpg>
+Package pdftex.def Info: hinh_linh_kien/rgb.jpg  used on input line 115.
+(pdftex.def)             Requested size: 364.19667pt x 144.69072pt.
+[35 <./hinh_linh_kien/leddoline.jpg>]
+<hinh_linh_kien/xl1509.jpg, id=962, 556.0775pt x 556.0775pt>
+File: hinh_linh_kien/xl1509.jpg Graphic file (type jpg)
+<use hinh_linh_kien/xl1509.jpg>
+Package pdftex.def Info: hinh_linh_kien/xl1509.jpg  used on input line 131.
+(pdftex.def)             Requested size: 364.19667pt x 364.20374pt.
+[36 <./hinh_linh_kien/rgb.jpg>]
+<hinh_linh_kien/ldo.jpg, id=967, 448.67625pt x 448.67625pt>
+File: hinh_linh_kien/ldo.jpg Graphic file (type jpg)
+<use hinh_linh_kien/ldo.jpg>
+Package pdftex.def Info: hinh_linh_kien/ldo.jpg  used on input line 147.
+(pdftex.def)             Requested size: 364.19667pt x 364.20624pt.
+[37 <./hinh_linh_kien/xl1509.jpg>]
+<hinh2_6.png, id=973, 1011.78pt x 517.18219pt>
 File: hinh2_6.png Graphic file (type png)
 <use hinh2_6.png>
-Package pdftex.def Info: hinh2_6.png  used on input line 11.
-(pdftex.def)             Requested size: 418.82375pt x 235.58379pt.
- [28 <./hinh2_6.png>]
-<Power.png, id=864, 882.29625pt x 158.84344pt>
+Package pdftex.def Info: hinh2_6.png  used on input line 156.
+(pdftex.def)             Requested size: 418.82375pt x 214.08998pt.
+[38 <./hinh_linh_kien/ldo.jpg>] [39 <./hinh2_6.png>]
+<Power.png, id=994, 1405.25pt x 253.94875pt>
 File: Power.png Graphic file (type png)
 <use Power.png>
-Package pdftex.def Info: Power.png  used on input line 28.
-(pdftex.def)             Requested size: 382.40338pt x 68.84425pt.
- [29]
-<MCU.png, id=873, 880.79062pt x 318.43968pt>
+Package pdftex.def Info: Power.png  used on input line 173.
+(pdftex.def)             Requested size: 382.40338pt x 69.10568pt.
+<MCU.png, id=995, 880.79062pt x 318.43968pt>
 File: MCU.png Graphic file (type png)
 <use MCU.png>
-Package pdftex.def Info: MCU.png  used on input line 35.
+Package pdftex.def Info: MCU.png  used on input line 180.
 (pdftex.def)             Requested size: 400.61703pt x 144.83682pt.
-<led.png, id=874, 881.54344pt x 158.09062pt>
+<led.png, id=996, 881.54344pt x 158.09062pt>
 File: led.png Graphic file (type png)
 <use led.png>
-Package pdftex.def Info: led.png  used on input line 42.
+Package pdftex.def Info: led.png  used on input line 187.
 (pdftex.def)             Requested size: 355.08984pt x 63.67897pt.
-<PCB.png, id=877, 444.91219pt x 380.17032pt>
+[40 <./Power.png> <./MCU.png> <./led.png>]
+<PCB.png, id=1005, 444.91219pt x 380.17032pt>
 File: PCB.png Graphic file (type png)
 <use PCB.png>
-Package pdftex.def Info: PCB.png  used on input line 53.
+Package pdftex.def Info: PCB.png  used on input line 198.
 (pdftex.def)             Requested size: 207.58878pt x 177.38066pt.
-<khung_xe.png, id=878, 371.24411pt x 270.58232pt>
+<khung_xe.png, id=1006, 371.24411pt x 270.58232pt>
 File: khung_xe.png Graphic file (type png)
 <use khung_xe.png>
-Package pdftex.def Info: khung_xe.png  used on input line 59.
+Package pdftex.def Info: khung_xe.png  used on input line 204.
 (pdftex.def)             Requested size: 207.58878pt x 151.30211pt.
- [30 <./Power.png> <./MCU.png> <./led.png>]
-Overfull \hbox (44.72572pt too wide) in paragraph at lines 92--93
+
+Overfull \hbox (44.72572pt too wide) in paragraph at lines 237--238
 []\T5/ptm/m/n/12 NhÌ l˜u b£ng °nh x§ \T5/cmtt/m/n/12 ROBOT_MACS \T5/ptm/m/n/12 
 trong bÎ nhÓ ch˜Ïng trºnh dÚng chung (\T5/cmtt/m/n/12 common/robot_macs.h\T5/pt
 m/m/n/12 ),
  []
 
-<mat_tren_cua_xe.png, id=887, 183.25607pt x 215.51947pt>
+<mat_tren_cua_xe.png, id=1008, 183.25607pt x 215.51947pt>
 File: mat_tren_cua_xe.png Graphic file (type png)
 <use mat_tren_cua_xe.png>
-Package pdftex.def Info: mat_tren_cua_xe.png  used on input line 98.
+Package pdftex.def Info: mat_tren_cua_xe.png  used on input line 243.
 (pdftex.def)             Requested size: 213.96529pt x 251.64044pt.
-<mat_duoi_cua_xe.png, id=888, 227.99464pt x 200.89339pt>
+<mat_duoi_cua_xe.png, id=1009, 227.99464pt x 200.89339pt>
 File: mat_duoi_cua_xe.png Graphic file (type png)
 <use mat_duoi_cua_xe.png>
-Package pdftex.def Info: mat_duoi_cua_xe.png  used on input line 104.
+Package pdftex.def Info: mat_duoi_cua_xe.png  used on input line 249.
 (pdftex.def)             Requested size: 213.96529pt x 188.53938pt.
-<mat_nghieng_cua_xe.png, id=889, 371.24411pt x 270.58232pt>
+<mat_nghieng_cua_xe.png, id=1010, 371.24411pt x 270.58232pt>
 File: mat_nghieng_cua_xe.png Graphic file (type png)
 <use mat_nghieng_cua_xe.png>
-Package pdftex.def Info: mat_nghieng_cua_xe.png  used on input line 110.
+Package pdftex.def Info: mat_nghieng_cua_xe.png  used on input line 255.
 (pdftex.def)             Requested size: 213.96529pt x 155.95108pt.
-<anh_sau_xe.png, id=890, 226.27393pt x 187.98804pt>
+<anh_sau_xe.png, id=1011, 226.27393pt x 187.98804pt>
 File: anh_sau_xe.png Graphic file (type png)
 <use anh_sau_xe.png>
-Package pdftex.def Info: anh_sau_xe.png  used on input line 116.
+Package pdftex.def Info: anh_sau_xe.png  used on input line 261.
 (pdftex.def)             Requested size: 213.96529pt x 177.76723pt.
-[31 <./PCB.png> <./khung_xe.png>] [32 <./mat_tren_cua_xe.png> <./mat_duoi_cua_x
+[41 <./PCB.png> <./khung_xe.png>] [42 <./mat_tren_cua_xe.png> <./mat_duoi_cua_x
 e.png> <./mat_nghieng_cua_xe.png> <./anh_sau_xe.png>]
-Overfull \hbox (38.32452pt too wide) detected at line 139
+Overfull \hbox (38.32452pt too wide) detected at line 288
 [][][]\OML/ztmcm/m/it/12 ^^R[] \OT1/ztmcm/m/n/12 = [][][]\OML/ztmcm/m/it/12 ^^R
 [] \OT1/ztmcm/m/n/12 + \OML/ztmcm/m/it/12 ^^Y \OT1/ztmcm/m/n/12 + \OML/ztmcm/m/
 it/12 ^^R[][];  \OT1/ztmcm/m/n/12 ^^A\OML/ztmcm/m/it/12 ^^R[] \OT1/ztmcm/m/n/12
  = []
  []
 
-[33]
+[43]
 LaTeX Font Info:    Font shape `T5/cmtt/bx/n' in size <8> not available
-(Font)              Font shape `T5/cmtt/m/n' tried instead on input line 166.
+(Font)              Font shape `T5/cmtt/m/n' tried instead on input line 315.
 
-Overfull \hbox (1.51181pt too wide) in paragraph at lines 192--193
+Overfull \hbox (1.51181pt too wide) in paragraph at lines 341--342
 \T5/ptm/m/n/12 (\T5/cmtt/m/n/12 xTaskCreatePinnedToCore\T5/ptm/m/n/12 ), giao t
 i∏p qua 3 h†ng ^^_Òi v† 1 nh‚m cÌ s¸ kiªn \T5/cmtt/m/n/12 xRobotAckEvent
  []
 
-[34]
-<hinh2_13.png, id=924, 2312.64pt x 1734.48pt>
+[44]
+<hinh2_13.png, id=1044, 1734.48pt x 1115.66812pt>
 File: hinh2_13.png Graphic file (type png)
 <use hinh2_13.png>
-Package pdftex.def Info: hinh2_13.png  used on input line 196.
-(pdftex.def)             Requested size: 418.82375pt x 314.09848pt.
+Package pdftex.def Info: hinh2_13.png  used on input line 345.
+(pdftex.def)             Requested size: 418.82375pt x 269.4001pt.
 
-Overfull \hbox (7.15715pt too wide) in paragraph at lines 212--212
+Overfull \hbox (7.15715pt too wide) in paragraph at lines 361--361
 []|\T5/cmtt/m/n/10 task_cmd_handler|  
  []
 
 
-Overfull \hbox (12.40587pt too wide) in paragraph at lines 213--213
+Overfull \hbox (12.40587pt too wide) in paragraph at lines 362--362
 []|\T5/cmtt/m/n/10 task_robot_status|  
  []
 
-[35 <./hinh2_13.png>] [36]
-<web.png, id=935, 2567.5925pt x 1354.05875pt>
+[45 <./hinh2_13.png>] [46]
+<web.png, id=1057, 2567.5925pt x 1354.05875pt>
 File: web.png Graphic file (type png)
 <use web.png>
-Package pdftex.def Info: web.png  used on input line 245.
+Package pdftex.def Info: web.png  used on input line 394.
 (pdftex.def)             Requested size: 220.79367pt x 116.42612pt.
-<giao_dien_trong_tran_co_camera.png, id=936, 2569.6pt x 1445.4pt>
-File: giao_dien_trong_tran_co_camera.png Graphic file (type png)
-<use giao_dien_trong_tran_co_camera.png>
-Package pdftex.def Info: giao_dien_trong_tran_co_camera.png  used on input line
- 251.
-(pdftex.def)             Requested size: 220.79367pt x 124.1917pt.
- [37 <./web.png (PNG copy)> <./giao_dien_trong_tran_co_camera.png>]
-Underfull \hbox (badness 1831) in paragraph at lines 265--266
+<ban_co_dang_choi.png, id=1058, 1433.355pt x 938.50626pt>
+File: ban_co_dang_choi.png Graphic file (type png)
+<use ban_co_dang_choi.png>
+Package pdftex.def Info: ban_co_dang_choi.png  used on input line 400.
+(pdftex.def)             Requested size: 220.79367pt x 144.56477pt.
+[47 <./web.png (PNG copy)> <./ban_co_dang_choi.png>]
+Underfull \hbox (badness 1831) in paragraph at lines 426--427
 []\T5/ptm/b/n/12 Trºnh ^^_i∑u phËi nËi ti∏p v† m°y chı Web-Socket (\T5/cmtt/m/n
 /12 serial_coordinator.py\T5/ptm/b/n/12 ,
  []
 
-<hinh2_16.png, id=942, 1027.84pt x 578.16pt>
-File: hinh2_16.png Graphic file (type png)
-<use hinh2_16.png>
-Package pdftex.def Info: hinh2_16.png  used on input line 278.
-(pdftex.def)             Requested size: 418.82375pt x 235.5915pt.
-[38]) (sections/04_chuong3.tex [39 <./hinh2_16.png>] [40]
+
+Underfull \hbox (badness 1231) in paragraph at lines 440--441
+[]|\T5/cmtt/m/n/10.95 camera_service \T5/ptm/m/n/10.95 cung cßp v‡ trΩ xe; \T5/
+cmtt/m/n/10.95 minimax \T5/ptm/m/n/10.95 chÂn n˜Óc ^^_i;
+ []
+
+
+Underfull \hbox (badness 2005) in paragraph at lines 441--442
+[]|\T5/cmtt/m/n/10.95 uart_pi \T5/ptm/m/n/10.95 gi£i m¢ d·ng JSON; \T5/cmtt/m/n
+/10.95 cmd_handler \T5/ptm/m/n/10.95 ph•n lo§i lªnh;
+ []
+
+[48] [49] [50]) (sections/04_chuong3.tex [51]
 CH∆Ø∆†NG 3.
-<banco.png, id=957, 2545.51pt x 1363.0925pt>
+<banco.png, id=1084, 2545.51pt x 1363.0925pt>
 File: banco.png Graphic file (type png)
 <use banco.png>
 Package pdftex.def Info: banco.png  used on input line 15.
 (pdftex.def)             Requested size: 220.79367pt x 118.22202pt.
-<vitrixe.png, id=958, 2543.5025pt x 1142.2675pt>
+<vitrixe.png, id=1085, 2543.5025pt x 1142.2675pt>
 File: vitrixe.png Graphic file (type png)
 <use vitrixe.png>
 Package pdftex.def Info: vitrixe.png  used on input line 21.
 (pdftex.def)             Requested size: 220.79367pt x 99.15686pt.
+<sa_ban_co_thuc_te.png, id=1087, 963.6pt x 1284.8pt>
+File: sa_ban_co_thuc_te.png Graphic file (type png)
+<use sa_ban_co_thuc_te.png>
+Package pdftex.def Info: sa_ban_co_thuc_te.png  used on input line 38.
+(pdftex.def)             Requested size: 963.59766pt x 1284.79688pt.
+[52
 
-Overfull \hbox (11.92542pt too wide) in paragraph at lines 31--32
-\T5/ptm/m/n/12 nËi qua c°p USB-UART0 ($\OT1/ztmcm/m/n/12 115200[]$\T5/ptm/m/n/1
-2 ) tÓi ESP32 Co-or-di-na-tor (\T5/cmtt/m/n/12 MAC 38:18:2B:B1:BC:E4\T5/ptm/m/n
-/12 ,
+ <./banco.png (PNG copy)> <./vitrixe.png (PNG copy)>] [53 <./sa_ban_co_thuc_te.
+png>]
+Underfull \hbox (badness 10000) in paragraph at lines 78--78
+[]|\T5/ptm/m/n/10.95 ^^^Âc ^^_Áng hÁ ^^_¶u h†m
  []
 
-[41
 
- <./banco.png (PNG copy)> <./vitrixe.png (PNG copy)>] [42] [43]
+Underfull \hbox (badness 1248) in paragraph at lines 78--79
+[]|\T5/ptm/m/n/10.95 ^^^Âc ^^_Áng hÁ ^^_∫ t§o \T5/cmtt/m/n/10.95 elapsed_ms
+ []
 
-Package hyperref Warning: Token not allowed in a PDF string (Unicode):
-(hyperref)                removing `math shift' on input line 213.
-
-
-Package hyperref Warning: Token not allowed in a PDF string (Unicode):
-(hyperref)                removing `subscript' on input line 213.
-
+[54] [55] [56]
 
 Package hyperref Warning: Token not allowed in a PDF string (Unicode):
-(hyperref)                removing `math shift' on input line 213.
+(hyperref)                removing `math shift' on input line 241.
 
-[44] [45] [46]
-Overfull \hbox (4.838pt too wide) in paragraph at lines 299--299
+
+Package hyperref Warning: Token not allowed in a PDF string (Unicode):
+(hyperref)                removing `subscript' on input line 241.
+
+
+Package hyperref Warning: Token not allowed in a PDF string (Unicode):
+(hyperref)                removing `math shift' on input line 241.
+
+[57] [58] [59]
+Overfull \hbox (4.838pt too wide) in paragraph at lines 327--327
  []|$\OT1/ztmcm/m/n/10 (+3[]3;  \OMS/ztmcm/m/n/10 ^^@\OT1/ztmcm/m/n/10 0[]4)$| 
 
  []
 
 
-Overfull \hbox (3.60774pt too wide) in paragraph at lines 301--301
+Overfull \hbox (3.60774pt too wide) in paragraph at lines 329--329
  []|$\OT1/ztmcm/m/n/10 (450[]0;  450[]0)$| 
  []
 
 
-Overfull \hbox (4.838pt too wide) in paragraph at lines 301--301
+Overfull \hbox (4.838pt too wide) in paragraph at lines 329--329
  []|$\OT1/ztmcm/m/n/10 (+7[]7;  \OMS/ztmcm/m/n/10 ^^@\OT1/ztmcm/m/n/10 5[]0)$| 
 
  []
 
-[47]
-Overfull \hbox (2.17427pt too wide) in paragraph at lines 365--366
+[60]
+Overfull \hbox (2.17427pt too wide) in paragraph at lines 393--394
  [][] 
  []
 
-[48] [49] [50] [51]) (sections/05_ket_luan_phu_luc.tex [52] [53
+[61] [62]
+File: ban_co_dang_choi.png Graphic file (type png)
+<use ban_co_dang_choi.png>
+Package pdftex.def Info: ban_co_dang_choi.png  used on input line 522.
+(pdftex.def)             Requested size: 455.24411pt x 298.0655pt.
+[63] [64] [65]) (sections/05_ket_luan_phu_luc.tex [66] [67
 
 
-] [54] [55]
-[56
+] [68] [69] [70
 
 
-] [57] [58
+
+pdfTeX warning (ext4): destination with the same identifier (name{cite.russell2
+020aima}) has been already used, duplicate ignored
+<argument> ...shipout:D \box_use:N \l_shipout_box 
+                                                  \__shipout_drop_firstpage_...
+l.90 
+     
+pdfTeX warning (ext4): destination with the same identifier (name{cite.russell2
+020aima}) has been already used, duplicate ignored
+<argument> ...shipout:D \box_use:N \l_shipout_box 
+                                                  \__shipout_drop_firstpage_...
+l.90 
+     ] [71] [72
 
 
 ]
 LaTeX Font Info:    Font shape `T5/cmtt/bx/n' in size <10> not available
-(Font)              Font shape `T5/cmtt/m/n' tried instead on input line 147.
+(Font)              Font shape `T5/cmtt/m/n' tried instead on input line 153.
 
-Overfull \hbox (6.61792pt too wide) in paragraph at lines 155--155
+Overfull \hbox (6.61792pt too wide) in paragraph at lines 161--161
 []|\T5/cmtt/m/n/10 emergency_stop|  
  []
 
-[59] [60]) [61] (do_an_tot_nghiep.aux)
+[73] [74]) [75] (do_an_tot_nghiep.aux)
  ***********
 LaTeX2e <2025-11-01>
 L3 programming layer <2025-12-24>
  ***********
+
+LaTeX Warning: There were multiply-defined labels.
+
 Package rerunfilecheck Info: File `do_an_tot_nghiep.out' has not changed.
-(rerunfilecheck)             Checksum: F2CFE868014415B0DD6B7FB51538A0C0;30550.
+(rerunfilecheck)             Checksum: 136A5BF7E061543F8977B35C97AD130F;31081.
  ) 
 Here is how much of TeX's memory you used:
- 28073 strings out of 467871
- 531501 string characters out of 5418377
- 945973 words of memory out of 5000000
- 56117 multiletter control sequences out of 15000+600000
- 779030 words of font info for 219 fonts, out of 8000000 for 9000
+ 29147 strings out of 467871
+ 550945 string characters out of 5418377
+ 965240 words of memory out of 5000000
+ 57119 multiletter control sequences out of 15000+600000
+ 781680 words of font info for 222 fonts, out of 8000000 for 9000
  1141 hyphenation exceptions out of 8191
- 84i,15n,113p,1476b,860s stack positions out of 10000i,1000n,20000p,200000b,200000s
+ 84i,15n,113p,1476b,852s stack positions out of 10000i,1000n,20000p,200000b,200000s
 <C:/Users/Quang/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/
 cmex10.pfb><C:/Users/Quang/AppData/Local/Programs/MiKTeX/fonts/type1/public/ams
 fonts/cm/cmmi10.pfb><C:/Users/Quang/AppData/Local/Programs/MiKTeX/fonts/type1/p
@@ -1743,9 +1838,9 @@ ers/Quang/AppData/Local/Programs/MiKTeX/fonts/type1/vntex/urwvn/utmri8v.pfb><C:
 /Users/Quang/AppData/Local/Programs/MiKTeX/fonts/type1/vntex/vnr/vntt10.pfb><C:
 /Users/Quang/AppData/Local/Programs/MiKTeX/fonts/type1/vntex/vnr/vntt12.pfb><C:
 /Users/Quang/AppData/Local/Programs/MiKTeX/fonts/type1/vntex/vnr/vntt8.pfb>
-Output written on do_an_tot_nghiep.pdf (78 pages, 8987625 bytes).
+Output written on do_an_tot_nghiep.pdf (97 pages, 11392600 bytes).
 PDF statistics:
- 1224 PDF objects out of 1440 (max. 8388607)
- 281 named destinations out of 1000 (max. 500000)
- 782 words of extra memory for PDF output out of 10000 (max. 10000000)
+ 1378 PDF objects out of 1440 (max. 8388607)
+ 323 named destinations out of 1000 (max. 500000)
+ 851 words of extra memory for PDF output out of 10000 (max. 10000000)
 
