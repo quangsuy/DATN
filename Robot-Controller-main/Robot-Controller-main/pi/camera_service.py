@@ -33,6 +33,7 @@ import cv2
 import numpy as np
 
 from .board_model import A1_FROM_TAG90_MM, BAY1_FROM_TAG90_MM, PHYSICAL_BAYS_MM
+from .board_model import in_map_bounds
 from .camera_geometry import BoardProjection, CameraIntrinsics
 
 log = logging.getLogger(__name__)
@@ -949,31 +950,14 @@ class CameraService:
         else:
             self._alignment_active = False
 
-        warped_ids = set()
         raw_poses = self._robot_poses(corners, ids, already_warped=False)
-        # Nếu đã có ma trận cắt phẳng H, quét bổ sung lần 2 trực tiếp trên ảnh đã cắt phẳng
-        # để bắt dính các xe ở xa bị nghiêng phối cảnh mà Pass 1 bỏ sót.
-        if (self.watch_robot_id is None and self.multi_pass and self._matrix is not None and len(raw_poses) < 6
-                and (full_scan or not set(self.robots).issubset(raw_poses))):
-            warped_gray = cv2.warpPerspective(gray, self._matrix, (WARP_WIDTH, WARP_HEIGHT))
-            w_corners, w_ids, _ = self._decode_markers(warped_gray)
-            passes += 1
-            if w_ids is not None:
-                if self._trace_enabled:
-                    warped_ids = {int(mid) for mid in w_ids.flatten()}
-                warped_poses = self._robot_poses(w_corners, w_ids, already_warped=True)
-                for rid, wpose in warped_poses.items():
-                    if rid not in raw_poses:
-                        raw_poses[rid] = wpose
-                        raw_seen.add(rid)
-
         detect_ms = (time.monotonic() - detect_started) * 1000.0
         self._last_detect_ms = detect_ms
         self._processing_latency_ms = round((time.monotonic() - captured_at) * 1000)
         self._update_tracked_state(raw_poses, raw_corners, captured_at)
         if self._trace_enabled:
             mode = "tracked_roi" if self.watch_robot_id is not None else "full"
-            self._trace_detection = (passes, sorted(raw_seen | warped_ids), mode)
+            self._trace_detection = (passes, sorted(raw_seen), mode)
         combined_seen = sorted(raw_seen | set(self.robots.keys()) | set(self.corners_info.keys()))
         self.markers_seen = combined_seen
         self.raw_ids = sorted(raw_seen)
@@ -1434,6 +1418,7 @@ class CameraService:
                 "team": 1 if int(rid) <= 3 else 2,
                 "x_mm": float(mm_x) if mm_x is not None else None,
                 "y_mm": float(mm_y) if mm_y is not None else None,
+                "in_map_bounds": in_map_bounds(mm_x, mm_y) if mm_x is not None and mm_y is not None else None,
                 "raw_x_mm": float(pose["raw_mm_x"]) if pose.get("raw_mm_x") is not None else None,
                 "raw_y_mm": float(pose["raw_mm_y"]) if pose.get("raw_mm_y") is not None else None,
                 "tag90_x_mm": float(pose["tag90_x_mm"]) if pose.get("tag90_x_mm") is not None else None,
@@ -1491,6 +1476,7 @@ class CameraService:
             "zone": str(pose.get("zone", "--")),
             "stale": False,
             "age_ms": int(pose.get("age_ms", 0)),
+            "in_map_bounds": in_map_bounds(mm_x, mm_y),
             "detection_seq": pose["detection_seq"],
             "last_seen": float(last_seen) if last_seen is not None else time.monotonic(),
         }

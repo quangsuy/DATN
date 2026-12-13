@@ -6,7 +6,7 @@
 \subsection{Giới thiệu các linh kiện phần cứng cơ bản}
 \subsubsection*{a) Raspberry Pi 3 Model B}
 
-\noindent\textbf{Giới thiệu.} Raspberry Pi 3 Model B là máy tính đơn bo có thể chạy Linux.
+\noindent\textbf{Giới thiệu.} Raspberry Pi 3 Model B là máy tính nhúng có thể chạy Linux.
 
 \noindent\textbf{Nguyên lý hoạt động.} Pi khởi động hệ điều hành từ thẻ microSD. Dịch vụ camera nhận ảnh từ thiết bị quan sát trên cao và chuyển vị trí các thẻ ArUco sang hệ tọa độ bàn cờ. Từ thế cờ hiện tại, phần mềm xác định nước đi hợp lệ, tính lộ trình và đóng gói lệnh cho bộ điều phối.
 
@@ -16,8 +16,8 @@
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.8\linewidth]{hinh_linh_kien/pi3b.jpg}
-\caption{Máy tính đơn bo Raspberry Pi 3 Model B dùng làm nền tảng xử lý trung tâm}\label{fig:lk_pi3b}
+\includegraphics[width=0.8\linewidth]{hinh_linh_kien/pi3b.png}
+\caption{Máy tính nhúng Raspberry Pi 3 Model B dùng làm nền tảng xử lý trung tâm}\label{fig:lk_pi3b}
 \end{figure}
 
 \subsubsection*{b) ESP32}
@@ -32,7 +32,7 @@
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.8\linewidth]{hinh_linh_kien/esp32.jpg}
+\includegraphics[width=0.8\linewidth]{hinh_linh_kien/esp32.png}
 \caption{Hai mặt của bo phát triển ESP32 DevKit V1}\label{fig:lk_esp32}
 \end{figure}
 
@@ -48,7 +48,7 @@
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.8\linewidth]{hinh_linh_kien/drv8833.jpg}
+\includegraphics[width=0.8\linewidth]{hinh_linh_kien/drv8833.png}
 \caption{Mô-đun DRV8833 và nguyên tắc kết nối hai động cơ DC}\label{fig:lk_drv8833}
 \end{figure}
 
@@ -64,7 +64,7 @@
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.8\linewidth]{hinh_linh_kien/n20encoder.jpg}
+\includegraphics[width=0.8\linewidth]{hinh_linh_kien/n20encoder.png}
 \caption{Động cơ N20 với hộp giảm tốc và encoder gắn phía sau}\label{fig:lk_n20encoder}
 \end{figure}
 
@@ -96,7 +96,7 @@
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.8\linewidth]{hinh_linh_kien/leddoline.jpg}
+\includegraphics[width=0.8\linewidth]{hinh_linh_kien/leddoline.png}
 \caption{Phần tử phát và thu hồng ngoại dùng trong mảng dò vạch}\label{fig:lk_leddoline}
 \end{figure}
 
@@ -112,7 +112,7 @@
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.8\linewidth]{hinh_linh_kien/rgb.jpg}
+png\includegraphics[width=0.8\linewidth]{hinh_linh_kien/rgb.png}
 \caption{LED WS2812B và các chân nguồn, dữ liệu vào và dữ liệu ra}\label{fig:lk_rgb}
 \end{figure}
 
@@ -128,7 +128,7 @@
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.8\linewidth]{hinh_linh_kien/xl1509.jpg}
+\includegraphics[width=0.8\linewidth]{hinh_linh_kien/xl1509.png}
 \caption{Mô-đun hạ áp minh họa sử dụng XL1509}\label{fig:lk_xl1509}
 \end{figure}
 
@@ -144,7 +144,7 @@
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.8\linewidth]{hinh_linh_kien/ldo.jpg}
+\includegraphics[width=0.8\linewidth]{hinh_linh_kien/ldo.png}
 \caption{Bố trí chân họ ổn áp 1117, minh họa bằng biến thể LM1117-ADJ}\label{fig:lk_ldo}
 \end{figure}
 
@@ -170,21 +170,21 @@ Sơ đồ nguyên lý hoàn chỉnh của bo mạch xe tự hành được thi�
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.84\textwidth]{Power.png}
+\includegraphics[width=1\textwidth]{Power.png}
 \caption{Sơ đồ nguyên lý khối nguồn hai tầng XL1509 ($5{,}0\text{ V}$) và AMS1117 ($3{,}3\text{ V}$)}
 \label{fig:sch_power}
 \end{figure}
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.88\textwidth]{MCU.png}
+\includegraphics[width=0.1\textwidth]{MCU.png}
 \caption{Sơ đồ nguyên lý khối ESP32-WROOM-32D, cầu H DRV8833, ngắt Encoder và MPU6050}
 \label{fig:sch_mcu}
 \end{figure}
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.78\textwidth]{led.png}
+\includegraphics[width=1\textwidth]{led.png}
 \caption{Sơ đồ nguyên lý khối dãy 5 cảm biến TCRT5000L và dải 5 LED định địa chỉ WS2812B}
 \label{fig:sch_led}
 \end{figure}
@@ -301,39 +301,7 @@ Trên mỗi \textbf{Robot tự hành}, phần mềm nhúng tách biệt hoàn to
 
 \begin{figure}[H]
 \centering
-\begin{tikzpicture}[
-  scale=0.87, transform shape,
-  node distance=0.48cm and 0.65cm,
-  blk/.style={rectangle, draw=blue!70!black, fill=blue!5, rounded corners=3pt, text width=3.8cm, align=center, inner sep=4.5pt, font=\scriptsize},
-  que/.style={rectangle, draw=orange!80!black, fill=orange!10, rounded corners=2pt, text width=2.75cm, align=center, inner sep=3.8pt, font=\scriptsize\bfseries},
-  arr/.style={->, >=Stealth, line width=0.85pt, black!80}
-]
-  \node[blk, draw=teal!75!black, fill=teal!6] (wifi_rx) {\textbf{Wi-Fi / ESP-NOW (Core 0)}\\Callback \texttt{on\_recv}\\Lọc MAC, $18\text{B}$ \& \texttt{robot\_id}};
-  \node[blk, draw=teal!75!black, fill=teal!6, below=0.85cm of wifi_rx] (wifi_tx) {\textbf{Wi-Fi / ESP-NOW (Core 0)}\\Callback \texttt{on\_sent}\\Báo trạng thái truyền MAC};
-  \node[blk, draw=purple!70!black, fill=purple!6, below=0.8cm of wifi_tx] (isr) {\textbf{Ngắt phần cứng (IRAM ISR)}\\\texttt{isr\_enc\_a()}, \texttt{isr\_enc\_b()}\\Đếm xung vuông pha A/B};
-
-  \node[que, right=0.75cm of wifi_rx] (q_rx) {\texttt{s\_rxQueue}\\($16 \times 18\text{B}$)};
-  \node[que, right=0.75cm of wifi_tx] (q_res) {\texttt{s\_sendResultQueue}\\($4 \times \text{uint8\_t}$)};
-  \node[que, below=0.4cm of q_res] (q_tx) {\texttt{s\_txQueue}\\($16 \times 28\text{B}$)};
-
-  \node[blk, right=0.75cm of q_rx, text width=4.65cm, yshift=-1.3cm, minimum height=4.15cm] (loop) {
-    \textbf{Vòng lặp điều khiển $200\text{ Hz}$ (Core 1)}\\
-    \rule{4.3cm}{0.4pt}\\[2pt]
-    1. \texttt{drive\_update()}: Đọc Encoder + MPU6050 I2C, khóa trôi tĩnh, cập nhật \texttt{g\_pose}\\
-    2. \texttt{comms\_poll()}: Rút lệnh từ \texttt{s\_rxQueue}\\
-    3. \texttt{run\_nav()}: \texttt{TURN $\to$ DRIVE $\to$ FINAL\_TURN}\\
-    4. Phát Telemetry \texttt{MOVING} mỗi $150\text{ ms}$\\
-    5. \texttt{comms\_service()}: Quản lý phát lại \texttt{s\_txQueue}
-  };
-
-  \draw[arr] (wifi_rx.east) -- (q_rx.west);
-  \draw[arr] (q_rx.east) -- (loop.west |- q_rx);
-  \draw[arr] (wifi_tx.east) -- (q_res.west);
-  \draw[arr] (q_res.east) -- (loop.west |- q_res);
-  \draw[arr] (loop.west |- q_tx) -- (q_tx.east);
-  \draw[arr] (q_tx.west) -- ++(-0.32,0) |- (wifi_tx.east);
-  \draw[arr] (isr.east) -- node[below, font=\tiny] {\texttt{volatile s\_ticksA/B}} (loop.west |- isr);
-\end{tikzpicture}
+  \includegraphics[width=\textwidth]{hinh2_21.png}
 \caption{Kiến trúc tách lớp bất đồng bộ giữa truyền thông, ngắt IRAM và điều khiển $200\text{ Hz}$ trên Robot ESP32}
 \label{fig:robot_rtos}
 \end{figure}

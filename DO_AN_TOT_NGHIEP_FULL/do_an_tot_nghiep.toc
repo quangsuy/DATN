@@ -51,40 +51,40 @@
 \contentsline {subsection}{\numberline {2.5.2}Mô hình định vị chiếu phẳng 3D bù thị sai độ cao thẻ xe}{28}{subsection.2.5.2}%
 \contentsline {section}{\numberline {2.6}Thiết kế phần cứng hệ thống}{29}{section.2.6}%
 \contentsline {subsection}{\numberline {2.6.1}Giới thiệu các linh kiện phần cứng cơ bản}{29}{subsection.2.6.1}%
-\contentsline {subsection}{\numberline {2.6.2}Sơ đồ khối phần cứng và luận cứ lựa chọn linh kiện theo yêu cầu kỹ thuật}{38}{subsection.2.6.2}%
-\contentsline {subsection}{\numberline {2.6.3}Thiết kế sơ đồ nguyên lý, mạch in PCB hai lớp và chế tạo cơ khí 6 robot}{40}{subsection.2.6.3}%
-\contentsline {section}{\numberline {2.7}Thiết kế phần mềm và hệ thống điều khiển}{43}{section.2.7}%
-\contentsline {subsection}{\numberline {2.7.1}Thiết kế bộ điều khiển chuyển động PID 200 Hz, khóa trôi tĩnh và phanh hãm chủ động}{43}{subsection.2.7.1}%
-\contentsline {subsection}{\numberline {2.7.2}Kiến trúc phần mềm nhúng đa luồng trên Robot và ESP32 Coordinator}{44}{subsection.2.7.2}%
-\contentsline {subsection}{\numberline {2.7.3}Thiết kế giao thức truyền thông hai tầng và Giao diện giám sát Web}{46}{subsection.2.7.3}%
-\contentsline {subsection}{\numberline {2.7.4}Tích hợp phần mềm trung tâm trên Raspberry Pi 3}{48}{subsection.2.7.4}%
-\contentsline {paragraph}{Tổ chức mã nguồn và tái lập một lượt thử.}{48}{paragraph*.48}%
-\contentsline {section}{\numberline {2.8}Tích hợp hệ thống}{49}{section.2.8}%
-\contentsline {subsection}{\numberline {2.8.1}Quy trình tích hợp phần cứng -- phần mềm theo từng tầng}{49}{subsection.2.8.1}%
-\contentsline {subsection}{\numberline {2.8.2}Chu trình vận hành khép kín và cơ chế xác minh -- hiệu chỉnh liên phân hệ}{50}{subsection.2.8.2}%
-\contentsline {section}{\numberline {2.9}Kết luận chương 2}{51}{section.2.9}%
-\contentsline {chapter}{\numberline {3}THỰC NGHIỆM VÀ ĐÁNH GIÁ KẾT QUẢ}{52}{chapter.3}%
-\contentsline {section}{\numberline {3.1}Xây dựng mô hình và môi trường thực nghiệm}{52}{section.3.1}%
-\contentsline {subsection}{\numberline {3.1.1}Mô hình sa bàn thực tế, đội hình 6 robot và cấu hình hệ thống}{52}{subsection.3.1.1}%
-\contentsline {subsection}{\numberline {3.1.2}Phương pháp đo đạc và bộ chỉ số đánh giá định lượng}{53}{subsection.3.1.2}%
-\contentsline {paragraph}{Ranh giới thời gian khi lặp lại phép đo.}{54}{paragraph*.54}%
-\contentsline {section}{\numberline {3.2}Thực nghiệm và đánh giá thuật toán ra quyết định Minimax}{55}{section.3.2}%
-\contentsline {subsection}{\numberline {3.2.1}Thực nghiệm phân tích tách biệt từng thành phần tối ưu ở độ sâu cố định}{55}{subsection.3.2.1}%
-\contentsline {subsection}{\numberline {3.2.2}Đánh giá ảnh hưởng của độ sâu tìm kiếm và kết quả đấu giải đối chứng}{56}{subsection.3.2.2}%
-\contentsline {subsection}{\numberline {3.2.3}Đánh giá hiệu quả cơ chế tra cứu kinh nghiệm đối xứng $D_4$}{57}{subsection.3.2.3}%
-\contentsline {section}{\numberline {3.3}Thực nghiệm và đánh giá thuật toán điều phối đa robot}{58}{section.3.3}%
-\contentsline {section}{\numberline {3.4}Thực nghiệm và đánh giá hệ thống định vị thị giác 3D}{59}{section.3.4}%
-\contentsline {subsection}{\numberline {3.4.1}Khảo sát phân bố sai số thị sai trước tái hiệu chuẩn và cơ chế khóa an toàn khi lệch hình học}{59}{subsection.3.4.1}%
-\contentsline {subsection}{\numberline {3.4.2}Đánh giá hiệu quả định vị sau hiệu chuẩn chiếu phẳng 3D chuẩn xác}{60}{subsection.3.4.2}%
-\contentsline {section}{\numberline {3.5}Thực nghiệm và đánh giá hệ thống điều khiển, truyền thông}{61}{section.3.5}%
-\contentsline {subsection}{\numberline {3.5.1}Đánh giá độ chính xác điều khiển chuyển động bám vạch và dừng nút giao}{61}{subsection.3.5.1}%
-\contentsline {subsection}{\numberline {3.5.2}Đánh giá hiệu năng truyền thông ESP-NOW và cơ chế chịu lỗi}{62}{subsection.3.5.2}%
-\contentsline {section}{\numberline {3.6}Thực nghiệm tích hợp toàn bộ hệ thống}{63}{section.3.6}%
-\contentsline {section}{\numberline {3.7}Thảo luận và đánh giá tổng hợp kết quả}{64}{section.3.7}%
-\contentsline {subsection}{\numberline {3.7.1}So sánh tổng hợp kết quả đạt được với yêu cầu thiết kế ban đầu}{64}{subsection.3.7.1}%
-\contentsline {subsection}{\numberline {3.7.2}Phân tích ưu điểm, nguyên nhân sai số và khả năng mở rộng}{65}{subsection.3.7.2}%
-\contentsline {paragraph}{Trường hợp biên và phạm vi kiểm chứng.}{66}{paragraph*.68}%
-\contentsline {section}{\numberline {3.8}Kết luận chương 3}{66}{section.3.8}%
-\contentsline {chapter}{KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN}{67}{chapter*.69}%
-\contentsline {chapter}{DANH MỤC TÀI LIỆU THAM KHẢO}{70}{chapter*.70}%
-\contentsline {chapter}{PHỤ LỤC}{72}{appendix*.71}%
+\contentsline {subsection}{\numberline {2.6.2}Sơ đồ khối phần cứng và luận cứ lựa chọn linh kiện theo yêu cầu kỹ thuật}{37}{subsection.2.6.2}%
+\contentsline {subsection}{\numberline {2.6.3}Thiết kế sơ đồ nguyên lý, mạch in PCB hai lớp và chế tạo cơ khí 6 robot}{38}{subsection.2.6.3}%
+\contentsline {section}{\numberline {2.7}Thiết kế phần mềm và hệ thống điều khiển}{42}{section.2.7}%
+\contentsline {subsection}{\numberline {2.7.1}Thiết kế bộ điều khiển chuyển động PID 200 Hz, khóa trôi tĩnh và phanh hãm chủ động}{42}{subsection.2.7.1}%
+\contentsline {subsection}{\numberline {2.7.2}Kiến trúc phần mềm nhúng đa luồng trên Robot và ESP32 Coordinator}{43}{subsection.2.7.2}%
+\contentsline {subsection}{\numberline {2.7.3}Thiết kế giao thức truyền thông hai tầng và Giao diện giám sát Web}{45}{subsection.2.7.3}%
+\contentsline {subsection}{\numberline {2.7.4}Tích hợp phần mềm trung tâm trên Raspberry Pi 3}{46}{subsection.2.7.4}%
+\contentsline {paragraph}{Tổ chức mã nguồn và tái lập một lượt thử.}{47}{paragraph*.48}%
+\contentsline {section}{\numberline {2.8}Tích hợp hệ thống}{48}{section.2.8}%
+\contentsline {subsection}{\numberline {2.8.1}Quy trình tích hợp phần cứng -- phần mềm theo từng tầng}{48}{subsection.2.8.1}%
+\contentsline {subsection}{\numberline {2.8.2}Chu trình vận hành khép kín và cơ chế xác minh -- hiệu chỉnh liên phân hệ}{48}{subsection.2.8.2}%
+\contentsline {section}{\numberline {2.9}Kết luận chương 2}{49}{section.2.9}%
+\contentsline {chapter}{\numberline {3}THỰC NGHIỆM VÀ ĐÁNH GIÁ KẾT QUẢ}{51}{chapter.3}%
+\contentsline {section}{\numberline {3.1}Xây dựng mô hình và môi trường thực nghiệm}{51}{section.3.1}%
+\contentsline {subsection}{\numberline {3.1.1}Mô hình sa bàn thực tế, đội hình 6 robot và cấu hình hệ thống}{51}{subsection.3.1.1}%
+\contentsline {subsection}{\numberline {3.1.2}Phương pháp đo đạc và bộ chỉ số đánh giá định lượng}{52}{subsection.3.1.2}%
+\contentsline {paragraph}{Ranh giới thời gian khi lặp lại phép đo.}{53}{paragraph*.54}%
+\contentsline {section}{\numberline {3.2}Thực nghiệm và đánh giá thuật toán ra quyết định Minimax}{54}{section.3.2}%
+\contentsline {subsection}{\numberline {3.2.1}Thực nghiệm phân tích tách biệt từng thành phần tối ưu ở độ sâu cố định}{54}{subsection.3.2.1}%
+\contentsline {subsection}{\numberline {3.2.2}Đánh giá ảnh hưởng của độ sâu tìm kiếm và kết quả đấu giải đối chứng}{55}{subsection.3.2.2}%
+\contentsline {subsection}{\numberline {3.2.3}Đánh giá hiệu quả cơ chế tra cứu kinh nghiệm đối xứng $D_4$}{56}{subsection.3.2.3}%
+\contentsline {section}{\numberline {3.3}Thực nghiệm và đánh giá thuật toán điều phối đa robot}{57}{section.3.3}%
+\contentsline {section}{\numberline {3.4}Thực nghiệm và đánh giá hệ thống định vị thị giác 3D}{58}{section.3.4}%
+\contentsline {subsection}{\numberline {3.4.1}Đo sai số định vị do góc nhìn camera và kiểm tra khóa điều khiển khi lệch camera}{58}{subsection.3.4.1}%
+\contentsline {subsection}{\numberline {3.4.2}Đánh giá hiệu quả định vị sau hiệu chuẩn chiếu phẳng 3D chuẩn xác}{59}{subsection.3.4.2}%
+\contentsline {section}{\numberline {3.5}Thực nghiệm và đánh giá hệ thống điều khiển, truyền thông}{60}{section.3.5}%
+\contentsline {subsection}{\numberline {3.5.1}Đánh giá độ chính xác điều khiển chuyển động bám vạch và dừng nút giao}{60}{subsection.3.5.1}%
+\contentsline {subsection}{\numberline {3.5.2}Đánh giá hiệu năng truyền thông ESP-NOW và cơ chế chịu lỗi}{61}{subsection.3.5.2}%
+\contentsline {section}{\numberline {3.6}Thực nghiệm tích hợp toàn bộ hệ thống}{62}{section.3.6}%
+\contentsline {section}{\numberline {3.7}Thảo luận và đánh giá tổng hợp kết quả}{63}{section.3.7}%
+\contentsline {subsection}{\numberline {3.7.1}So sánh tổng hợp kết quả đạt được với yêu cầu thiết kế ban đầu}{63}{subsection.3.7.1}%
+\contentsline {subsection}{\numberline {3.7.2}Phân tích ưu điểm, nguyên nhân sai số và khả năng mở rộng}{64}{subsection.3.7.2}%
+\contentsline {paragraph}{Trường hợp biên và phạm vi kiểm chứng.}{65}{paragraph*.68}%
+\contentsline {section}{\numberline {3.8}Kết luận chương 3}{65}{section.3.8}%
+\contentsline {chapter}{KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN}{66}{chapter*.69}%
+\contentsline {chapter}{DANH MỤC TÀI LIỆU THAM KHẢO}{69}{chapter*.70}%
+\contentsline {chapter}{PHỤ LỤC}{71}{appendix*.71}%

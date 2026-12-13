@@ -164,3 +164,8 @@ def board_from_mapping(mapping: Dict[int, PointMm]) -> Dict[int, PointMm]:
     if set(mapping) != set(range(BOARD_SIZE)):
         raise ValueError("physical board mapping must contain nodes 0 through 8")
     return {node: (float(point[0]), float(point[1])) for node, point in mapping.items()}
+
+
+def in_map_bounds(x_mm: float, y_mm: float) -> bool:
+    """Padded operating rectangle, in A1-relative millimetres."""
+    return -250 <= x_mm <= 1152 and -70 <= y_mm <= 992

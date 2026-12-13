@@ -277,7 +277,7 @@ Trong toàn bộ $60$ lượt chạy trên $4$ kịch bản, thời gian tính t
 
 \section{Thực nghiệm và đánh giá hệ thống định vị thị giác 3D}
 
-\subsection{Khảo sát phân bố sai số thị sai trước tái hiệu chuẩn và cơ chế khóa an toàn khi lệch hình học}
+\subsection{Đo sai số định vị do góc nhìn camera và kiểm tra khóa điều khiển khi lệch camera}
 Thực nghiệm định vị được đo đạc trực tiếp với camera treo ở $H_{\text{cam}} = 1400\text{ mm}$, hình chiếu tâm ống kính tại $(451;\ 992)\text{ mm}$, luồng IP Webcam $720 \times 480\text{ px}$ đạt tốc độ ổn định $26{,}2\text{--}28{,}7\text{ FPS}$ và thời gian xử lý mỗi khung hình trên máy chủ từ $7\text{ ms}$ đến $71\text{ ms}$ (trung bình $\approx 18{,}5\text{ ms}$). Robot \#1 (gắn thẻ ArUco \texttt{ID 1} ở độ cao $h_{\text{tag}} = 60\text{ mm}$, đầu xe đặt hướng dọc theo trục $+Y \approx 90^\circ$) được đặt lần lượt tại tâm thực tế của $7$ nút đại diện trải đều khắp bốn góc, biên và tâm bàn cờ.
 
 Ở giai đoạn khảo sát cơ sở đầu tiên (khi sử dụng hồ sơ 4 góc cũ trước khi hiệu chuẩn lại mặt phẳng chiếu 3D, tồn tại sai lệch đồng bộ mốc góc cộng hưởng với thị sai độ cao thẻ $60\text{ mm}$), kết quả đo trực tiếp từ điểm cuối \texttt{/status} được ghi nhận tại Bảng~\ref{tab:cam_precalib_dataset}.
