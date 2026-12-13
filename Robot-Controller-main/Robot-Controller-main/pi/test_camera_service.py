@@ -5,6 +5,7 @@ import tempfile
 import time
 import unittest
 import urllib.request
+from unittest.mock import patch
 
 import cv2
 import numpy as np
@@ -104,18 +105,42 @@ class CameraServiceTests(unittest.TestCase):
         rvec = cv2.Rodrigues(rotation)[0]
         translation = -rotation @ center
 
-        def pixels(board_xy, height):
+        def pixels(board_xy, height, distortion=None):
             xyz = np.column_stack((board_xy[:, 0], -board_xy[:, 1], np.full(len(board_xy), height)))
-            return cv2.projectPoints(xyz, rvec, translation, intrinsics.matrix, intrinsics.distortion)[0].reshape(-1, 2)
+            return cv2.projectPoints(xyz, rvec, translation, intrinsics.matrix, distortion)[0].reshape(-1, 2)
 
         board = np.float64([[-230, -60], [1132, -60], [1132, 962], [-230, 962]])
         anchors = pixels(board, 0)
+        raw_anchors = pixels(board, 0, intrinsics.distortion)
         with tempfile.TemporaryDirectory() as directory:
             calibration = os.path.join(directory, "board.json")
-            camera = CameraService(calib_path=calibration)
-            camera._intrinsics = intrinsics
-            camera._frame_shape = (540, 960)
-            camera._finish_calibration(anchors)
+            profile = os.path.join(directory, "intrinsics.json")
+            with open(profile, "w") as handle:
+                json.dump({
+                    "image_size": intrinsics.image_size,
+                    "camera_matrix": intrinsics.matrix.tolist(),
+                    "dist_coeffs": intrinsics.distortion.tolist(),
+                }, handle)
+            with open(calibration, "w") as handle:
+                json.dump({
+                    "matrix": np.eye(3).tolist(), "board_size": 800, "frame_shape": [540, 960],
+                    "corner_pixels": raw_anchors.tolist(),
+                }, handle)
+            with patch.dict(os.environ, {"MORRIS_CAMERA_INTRINSICS": profile}):
+                camera = CameraService(calib_path=calibration)
+                self.assertFalse(camera.calibrated)
+                self.assertFalse(camera.control_calibrated)
+                frame = synthetic_board(width=960, height=540)
+                corrected = camera._prepare_frame(frame)
+                self.assertEqual(corrected.shape, frame.shape)
+                self.assertFalse(np.array_equal(corrected, frame))
+                maps = camera._undistort_maps
+                camera._prepare_frame(frame)
+                self.assertIs(camera._undistort_maps, maps)
+                camera._frame_shape = frame.shape[:2]
+                camera._finish_calibration(anchors)
+                reloaded = CameraService(calib_path=calibration)
+                np.testing.assert_allclose(reloaded._projection.camera, center, atol=0.1)
             self.assertTrue(camera.control_calibrated)
             np.testing.assert_allclose(camera._projection.camera, center, atol=0.1)
             for x in (0.0, 450.0, 900.0):
@@ -379,7 +404,10 @@ class CameraServiceTests(unittest.TestCase):
         )
         self.assertTrue(svc.intrinsics_loaded)
         svc._frame_shape = (img_h, img_w)
-        svc._finish_calibration(custom_points=corner_px.reshape(4, 2).astype(np.float32), is_estimated=False)
+        undistorted_anchors = cv2.undistortPoints(
+            corner_px.reshape(-1, 1, 2), K_true, dist_true, P=K_true
+        ).reshape(-1, 2)
+        svc._finish_calibration(custom_points=undistorted_anchors.astype(np.float32), is_estimated=False)
         self.assertIsNotNone(svc._cam_center_3d)
         self.assertAlmostEqual(abs(float(svc._cam_center_3d[2])), 1400.0, delta=25.0)
 
@@ -387,7 +415,8 @@ class CameraServiceTests(unittest.TestCase):
         for true_x, true_y in [(900.0, 0.0), (-140.0, 8.0), (0.0, 900.0)]:
             roof_3d = np.array([[true_x, true_y, -ROBOT_MARKER_HEIGHT_MM]], dtype=np.float64)
             roof_px, _ = cv2.projectPoints(roof_3d, rvec_cam, t_cam, K_true, dist_true)
-            u, v = float(roof_px[0, 0, 0]), float(roof_px[0, 0, 1])
+            undistorted_roof_px = cv2.undistortPoints(roof_px, K_true, dist_true, P=K_true)
+            u, v = map(float, undistorted_roof_px[0, 0])
             est_xy = svc.project_pixel_to_plane_3d(u, v, ROBOT_MARKER_HEIGHT_MM)
             self.assertIsNotNone(est_xy)
             assert est_xy is not None
