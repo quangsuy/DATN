@@ -346,12 +346,17 @@ class CameraService:
         self._matrix: Optional[np.ndarray] = None
         self._intrinsics: Optional[CameraIntrinsics] = None
         self._projection: Optional[BoardProjection] = None
+        self._undistort_shape = None
+        self._undistort_maps = None
+        self._intrinsics_fingerprint = None
         self._allow_measured_planar = (all(math.isfinite(v) for v in
             (CAMERA_HEIGHT_MM, CAMERA_NADIR_X_MM, CAMERA_NADIR_Y_MM))
             and CAMERA_HEIGHT_MM > ROBOT_TAG_HEIGHT_MM)
         profile = os.environ.get("MORRIS_CAMERA_INTRINSICS", DEFAULT_INTRINSICS_PATH)
         try:
             self._intrinsics = CameraIntrinsics.load(profile)
+            self._intrinsics_fingerprint = self._intrinsics.fingerprint()
+            log.info("Đã nạp hồ sơ nội tại camera: %s (%s)", profile, self._intrinsics.image_size)
         except FileNotFoundError:
             log.info("Chưa có hồ sơ nội tại camera: %s", profile)
         except (OSError, ValueError, TypeError, KeyError) as error:
@@ -414,7 +419,9 @@ class CameraService:
         right, bottom = left + ARENA_LENGTH_MM, top + ARENA_WIDTH_MM
         board = np.float64([(left, top), (right, top), (right, bottom), (left, bottom)])
         try:
-            self._projection = self._intrinsics.fit_board(corner_pixels, board, self._calibration_shape)
+            self._projection = self._intrinsics.fit_board(
+                corner_pixels, board, self._calibration_shape, undistorted=True
+            )
             if self._projection is not None and self._projection.camera[2] <= ROBOT_TAG_HEIGHT_MM:
                 self._projection = None
         except cv2.error as error:
@@ -431,14 +438,25 @@ class CameraService:
             matrix = np.array(data["matrix"], dtype=np.float64)
             if (matrix.shape == (3, 3) and np.isfinite(matrix).all()
                     and data.get("board_size") == BOARD_SIZE):
+                shape = data.get("frame_shape")
+                points = data.get("corner_pixels")
+                saved_profile = data.get("intrinsics_fingerprint")
+                if saved_profile != self._intrinsics_fingerprint:
+                    log.info("Map cũ không cùng hồ sơ ống kính. Sẽ thu lại bốn mốc trên luồng hiện tại.")
+                    return False
+                if self._intrinsics is not None:
+                    if not shape or points is None:
+                        return False
+                    image_matrix = self._intrinsics.matrix_for_frame(tuple(shape))
+                    points = np.asarray(points, dtype=np.float64)
+                    if image_matrix is None or points.shape != (4, 2) or not np.isfinite(points).all():
+                        return False
                 self._matrix = matrix
                 self._using_three_corner_est = bool(data.get("estimated_fourth_corner", False))
-                shape = data.get("frame_shape")
                 self._calibration_shape = tuple(shape) if shape else None
-                points = data.get("corner_pixels")
                 self._fit_projection(np.asarray(points, dtype=np.float64) if points is not None else None)
                 return True
-        except (OSError, ValueError, KeyError):
+        except (OSError, ValueError, TypeError, KeyError, cv2.error):
             pass
         return False
 
@@ -480,6 +498,9 @@ class CameraService:
                         "board_size": BOARD_SIZE,
                         "frame_shape": self._calibration_shape,
                         "corner_pixels": points.tolist(),
+                        "intrinsics_fingerprint": (
+                            self._intrinsics_fingerprint if self._undistort_maps is not None else None
+                        ),
                         "corner_pad": CORNER_PAD,
                         "corner_ids": list(CORNER_IDS),
                         "estimated_fourth_corner": is_estimated,
@@ -721,6 +742,33 @@ class CameraService:
         else:
             self.robots = {rid: {**p, "last_seen": now, "stale": False, "age_ms": 0} for rid, p in raw_poses.items()}
 
+    def set_motion_roi_robot(self, robot_id: Optional[int]) -> None:
+        self._motion_roi_robot = robot_id
+
+    def _detect_motion_roi(
+        self, gray: np.ndarray, robot_id: int, captured_at: float
+    ) -> Tuple[list, Optional[np.ndarray], bool]:
+        observed = self._robot_image_quads.get(robot_id)
+        if observed is None or not 0 <= captured_at - observed[1] <= 0.35:
+            return [], None, False
+        quad = observed[0].reshape(4, 2)
+        cx, cy = quad.mean(axis=0)
+        # 170 mm of search coverage around a nominal 40 mm tag.
+        tag_side = np.linalg.norm(quad - np.roll(quad, 1, axis=0), axis=1).max()
+        half = max(96, math.ceil(4.25 * tag_side / 2))
+        height, width = gray.shape
+        left, top = max(0, math.floor(cx - half)), max(0, math.floor(cy - half))
+        right, bottom = min(width, math.ceil(cx + half)), min(height, math.ceil(cy + half))
+        if right <= left or bottom <= top or (right - left) * (bottom - top) >= width * height:
+            return [], None, False
+        corners, ids, _ = self._detector.detectMarkers(gray[top:bottom, left:right])
+        if ids is not None:
+            for candidate, marker_id in zip(corners, ids.flatten()):
+                if int(marker_id) == robot_id:
+                    offset = np.array([left, top], dtype=candidate.dtype)
+                    return [candidate + offset], np.array([[robot_id]], dtype=np.int32), True
+        return [], None, True
+
     def _detect(self, frame: np.ndarray, captured_at: Optional[float] = None) -> Tuple[list, Optional[np.ndarray]]:
         if captured_at is None:
             captured_at = time.monotonic()
@@ -728,11 +776,24 @@ class CameraService:
         if ((self._calibration_shape is not None and self._calibration_shape != shape)
                 or (self._frame_shape is not None and self._frame_shape != shape)):
             self.start_calibration()
+            self._robot_image_quads.clear()
         self._frame_shape = shape
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
         self._detection_seq += 1
         full_scan = self._matrix is None or self._calibrating or self._detection_seq % 4 == 0
-        corners, ids, passes = self._detect_markers_multi_pass(gray, full_scan=full_scan)
+        roi_robot = self._motion_roi_robot
+        roi_used = roi_attempted = False
+        if roi_robot is not None and not full_scan and self.control_calibrated:
+            corners, ids, roi_attempted = self._detect_motion_roi(gray, roi_robot, captured_at)
+            roi_used = ids is not None
+        if roi_used:
+            passes = 1
+        else:
+            corners, ids, passes = self._detect_markers_multi_pass(gray, full_scan=full_scan)
+        if ids is not None:
+            for quad, marker_id in zip(corners, ids.flatten()):
+                if int(marker_id) in ROBOT_IDS:
+                    self._robot_image_quads[int(marker_id)] = (quad, captured_at)
 
         raw_seen = set(int(i) for i in ids.flatten()) if ids is not None else set()
         raw_corners: Dict[int, Dict[str, float]] = {}
@@ -762,6 +823,7 @@ class CameraService:
                 self._finish_calibration(is_estimated=False)
             elif (
                 self.allow_three_corner_fallback
+                and self._intrinsics is None
                 and self._matrix is None
                 and self._calib_attempts >= 20
                 and sum(1 for cid in CORNER_IDS if len(self._corner_samples.get(cid, [])) >= 3) == 3
@@ -799,7 +861,7 @@ class CameraService:
         raw_poses = self._robot_poses(corners, ids, already_warped=False)
         # Nếu đã có ma trận cắt phẳng H, quét bổ sung lần 2 trực tiếp trên ảnh đã cắt phẳng
         # để bắt dính các xe ở xa bị nghiêng phối cảnh mà Pass 1 bỏ sót.
-        if (self._matrix is not None and len(raw_poses) < 6
+        if (not roi_used and self._matrix is not None and len(raw_poses) < 6
                 and (full_scan or not set(self.robots).issubset(raw_poses))):
             passes += 1
             warped_gray = cv2.warpPerspective(gray, self._matrix, (BOARD_SIZE, BOARD_SIZE))
@@ -816,7 +878,8 @@ class CameraService:
         self._processing_latency_ms = round((time.monotonic() - captured_at) * 1000)
         self._update_tracked_state(raw_poses, raw_corners, captured_at)
         if self._trace_enabled:
-            self._trace_detection = passes, sorted(raw_seen | warped_ids)
+            mode = "roi" if roi_used else "roi_miss_full" if roi_attempted else "full"
+            self._trace_detection = passes + int(roi_attempted and not roi_used), sorted(raw_seen | warped_ids), mode
         combined_seen = sorted(raw_seen | set(self.robots.keys()) | set(self.corners_info.keys()))
         self.markers_seen = combined_seen
         return corners, ids
@@ -1075,6 +1138,25 @@ class CameraService:
                 self._cap.release()
             self.online = False
 
+    def _prepare_frame(self, frame: np.ndarray) -> np.ndarray:
+        if self._intrinsics is None:
+            return frame
+        shape = frame.shape[:2]
+        if shape != self._undistort_shape:
+            self._undistort_shape = shape
+            self._undistort_maps = None
+            matrix = self._intrinsics.matrix_for_frame(shape)
+            if matrix is not None:
+                self._undistort_maps = cv2.initUndistortRectifyMap(
+                    matrix, self._intrinsics.distortion, None, matrix, shape[::-1], cv2.CV_16SC2,
+                )
+            else:
+                log.warning("Khung camera %s không khớp tỷ lệ hồ sơ nội tại %s",
+                            shape[::-1], self._intrinsics.image_size)
+        if self._undistort_maps is None:
+            return frame
+        return cv2.remap(frame, *self._undistort_maps, cv2.INTER_LINEAR)
+
     def _run(self) -> None:
         count, last_publish, fps_mark, fps_count = 0, 0.0, time.monotonic(), 0
         corners, ids, processed_seq = [], None, 0
@@ -1087,6 +1169,7 @@ class CameraService:
                     continue
                 frame, captured_at, capture_gap_ms = self._latest_frame
                 processed_seq = self._capture_seq
+            frame = self._prepare_frame(frame)
             count += 1
             fps_count += 1
             detect_ms = encode_ms = None
@@ -1112,16 +1195,17 @@ class CameraService:
                     self._frame_seq += 1
                     self._lock.notify_all()
             if detect_ms is not None:
-                passes, raw_ids = self._trace_detection
+                passes, raw_ids, mode = self._trace_detection
                 log.info(
                     "[CAM_TRACE] capture_seq=%d | dt_capture_ms=%s | dt_detect_ms=%.1f (pass=%d)"
-                    " | dt_encode_ms=%s | raw_ids=%s",
+                    " | dt_encode_ms=%s | raw_ids=%s | mode=%s",
                     processed_seq,
                     "n/a" if capture_gap_ms is None else f"{capture_gap_ms:.1f}",
                     detect_ms,
                     passes,
                     "n/a" if encode_ms is None else f"{encode_ms:.1f}",
                     raw_ids,
+                    mode,
                 )
 
     # ---- API -------------------------------------------------------
@@ -1251,6 +1335,7 @@ class CameraService:
             "processing_latency_ms": self._processing_latency_ms,
             "resolution": (list(reversed(self._frame_shape)) if self._frame_shape
                            else [self.width, self.height]),
+            "undistortion_active": self._undistort_maps is not None,
             "intrinsics_resolution": (list(self._intrinsics.image_size) if self._intrinsics else None),
             "calibrated": self.calibrated,
             "control_calibrated": self.control_calibrated,
