@@ -350,7 +350,12 @@ static void handle_waypoint(const RobotCmdPacket *p) {
 static int32_t s_srvStartTickA = 0, s_srvStartTickB = 0;
 static float   s_srvStartHeading = 0.0f;
 
+static uint32_t speedSampleAt;
+static float speedSampleDistance, speedReductionPwm;
+
 static void server_drive_mark_start(void) {
+    speedSampleAt = millis();
+    speedSampleDistance = speedReductionPwm = 0;
     drive_encoder_get_ticks(&s_srvStartTickA, &s_srvStartTickB);
     s_srvStartHeading = get_robot_heading_rad();
 }
@@ -359,7 +364,8 @@ static float server_drive_traveled_mm(void) {
     int32_t ta = 0, tb = 0;
     drive_encoder_get_ticks(&ta, &tb);
     const float mmPerTick = (2.0f * (float)M_PI * WHEEL_RADIUS_MM) / ENC_TICKS_PER_REV;
-    return 0.5f * (fabsf((float)(ta - s_srvStartTickA)) + fabsf((float)(tb - s_srvStartTickB))) * mmPerTick;
+    // Forward centre displacement: a pivot does not advance the waypoint.
+    return 0.5f * ((float)(ta - s_srvStartTickA) + (float)(tb - s_srvStartTickB)) * mmPerTick;
 }
 
 static void run_server_drive() {
@@ -369,10 +375,17 @@ static void run_server_drive() {
         float remaining = s_targetDistance - traveled;
         float left = 0, right = 0;
         uint8_t error = 0;
-        if (millis() - s_driveReceivedAt >= s_driveLeaseMs || !nav_wheels_moving() || !drive_gyro_ok()) error = 5;
+        const char *fault = nullptr;
+        if (millis() - s_driveReceivedAt >= s_driveLeaseMs) fault = "lease_expired";
+        else if (!nav_wheels_moving()) fault = "encoder_stall";
+        else if (!drive_gyro_ok()) fault = "gyro_unavailable";
+        if (fault) {
+            error = 5;
+            Serial.printf("[drive] segment=%d fault=%s remaining=%.1f mm\n", s_segmentId, fault, remaining);
+        }
         else if (remaining > 0) {
             float steer;
-            if (traveled < 55) {
+            if (!s_serverLine || traveled < LINE_NODE_EXIT_GUARD_MM) {
                 steer = clampf(KP_STEER * wrap_angle_rad(s_srvStartHeading - get_robot_heading_rad()), -STEER_LIMIT_PWM, STEER_LIMIT_PWM);
             } else {
                 if (!pid_server_line_step(left, right)) error = 2;
@@ -380,9 +393,34 @@ static void run_server_drive() {
             }
             if (!error) {
                 float ramp = clampf((millis() - s_segmentStart) / 300.f, 0, 1);
-                float approach = clampf(remaining / 120.f, 0, 1);
-                float base = 66 + 20 * fminf(ramp, approach);
-                nav_drive_set(base + steer, base - steer);
+                float approach = clampf(remaining / 170.f, 0, 1);
+                float base = MIN_DRIVE_PWM + (MAX_DRIVE_PWM - MIN_DRIVE_PWM) * fminf(ramp, approach);
+                if (g_robotId == 1) {
+                    const uint32_t elapsed = millis() - speedSampleAt;
+                    if (elapsed >= 150) {
+                        const float speed = 1000.f * (traveled - speedSampleDistance) / elapsed;
+                        const float targetSpeed = 70.f + 100.f * approach;
+                        speedReductionPwm = clampf(speedReductionPwm + 0.08f * (speed - targetSpeed), 0, base);
+                        speedSampleAt = millis();
+                        speedSampleDistance = traveled;
+                    }
+                    base = fmaxf(0.f, base - speedReductionPwm);
+                    steer = clampf(steer, -base, base);
+                }
+                // Use the same clockwise wheel polarity as the verified relative turn.
+                const float wheelSteer = turn_pwm_sign() * steer;
+                constexpr float segmentPwmScale = 0.70f;
+                left = segmentPwmScale * (base + wheelSteer);
+                right = segmentPwmScale * (base - wheelSteer);
+                // Restore breakaway torque only on a commanded wheel lacking feedback.
+                const uint32_t now = millis();
+                const bool slowA = s_expectTickA && now - s_lastProgressA >= 180;
+                const bool slowB = s_expectTickB && now - s_lastProgressB >= 180;
+                if (left > 0.5f && (MOTOR_A_IS_LEFT ? slowA : slowB))
+                    left = fmaxf(left, MIN_DRIVE_PWM);
+                if (right > 0.5f && (MOTOR_A_IS_LEFT ? slowB : slowA))
+                    right = fmaxf(right, MIN_DRIVE_PWM);
+                nav_drive_set(left, right);
                 return;
             }
         }
@@ -533,7 +571,10 @@ static void run_relative_turn() {
     }
     const float magnitude = clampf(base + s_relativeRateIntegral, 0.0f, REL_TURN_MAX_PWM);
     const float pwm = turn_pwm_sign() * magnitude;
-    nav_drive_set(pwm, -pwm);
+    const float trim = g_robotId == 1 && magnitude > 0 ? ROBOT_1_TURN_REVERSE_TRIM_PWM : 0;
+    const float left = pwm < 0 ? fmaxf(-REL_TURN_MAX_PWM, pwm - trim) : pwm;
+    const float right = -pwm < 0 ? fmaxf(-REL_TURN_MAX_PWM, -pwm - trim) : -pwm;
+    nav_drive_set(left, right);
 }
 
 static void handle_frame(const RxFrame *f) {
@@ -598,6 +639,7 @@ static void handle_frame(const RxFrame *f) {
                 server_drive_mark_start();
                 s_segmentId = id;
                 s_targetDistance = p.x_mm;
+                s_serverLine = (p.y_mm == 1);
                 s_segmentResult = ROBOT_STATUS_IDLE;
                 s_moveId = p.move_id;
                 s_wpIndex = p.wp_index;

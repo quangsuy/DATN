@@ -36,7 +36,7 @@ export type WSServerEvent =
       camera_board?: (number | null)[];
       robot_poses?: Record<string, CameraRobotPose>;
       present_robot_ids?: number[];
-      robots?: Record<string, {
+      robots?: Array<{
         robot_id: number;
         team: 1 | 2;
         status: RobotStatusType;
@@ -65,7 +65,7 @@ export type WSServerEvent =
       camera_board?: (number | null)[];
       robot_poses?: Record<string, CameraRobotPose>;
       present_robot_ids?: number[];
-      robots?: Record<string, {
+      robots?: Array<{
         robot_id: number;
         team: 1 | 2;
         status: RobotStatusType;

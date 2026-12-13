@@ -17,7 +17,7 @@
 
 \section*{2. Những hạn chế còn tồn tại}
 Bên cạnh các kết quả đạt được, trong phạm vi thời gian và điều kiện phần cứng của đồ án, hệ thống vẫn còn một số hạn chế như sau:
-\begin{itemize}[label=\textbullet]
+\begin{itemize}
   \item Raspberry Pi và Coordinator đều là điểm lỗi đơn. Khi một trong hai ngừng hoạt động, hệ thống mất khả năng điều phối lượt đi mới. Firmware Coordinator và xe còn phụ thuộc vào cùng một định dạng gói nhị phân. Hướng phát triển là quy định phiên bản gói, xác định cách xử lý phiên bản chưa hỗ trợ và kiểm thử với hai đầu khác phiên bản cũng như với gói sai định dạng.
 
   \item \textbf{Thực thi điều phối nhường đường còn mang tính tuần tự:} Để ưu tiên độ an toàn tránh va chạm và hạn chế nhiễu dòng tiêu thụ đồng thời trên sa bàn hẹp, tại mỗi thời điểm bộ điều phối chỉ phát lệnh di chuyển cho một robot duy nhất; do đó trong các tình huống nghẽn phức tạp phải trượt nhường đường nhiều xe và hoàn trả LIFO, tổng thời gian thực thi vật lý của một lượt đi còn kéo dài ($15\text{--}26\text{ s}$).

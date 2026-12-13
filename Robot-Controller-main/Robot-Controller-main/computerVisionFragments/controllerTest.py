@@ -17,7 +17,7 @@ target_theta = None
 last_position_time = time.time()
 wheel_base = 100 # mm # wheelbase is actually 100mm
 half_wheel_base = 50 # mm # wheelbase is actually 100mm
-wheel_radius = 30 # mm
+wheel_radius = 16 # mm
 feed_forward_velocity = 50 # mm/as
 feed_forward_omega = 0 # radians
 

@@ -32,16 +32,17 @@ static const uint8_t COORDINATOR_MAC[6] = {0x38, 0x18, 0x2B, 0xB1, 0xBC, 0xE4};
 #define NEO_COUNT 5
 
 // ----- Hinh hoc / encoder (HIEU CHINH THUC TE) ------------------
-#define WHEEL_RADIUS_MM 30.0f // constants.py cua du an
+#define WHEEL_RADIUS_MM 16.0f // Measured wheel radius (32 mm diameter)
 #define WHEEL_BASE_MM 100.0f
-#define ENC_TICKS_PER_REV                                                      \
-  1000.0f // <<< so xung (x2 tren kenh A) / 1 vong banh: DO VA SUA
+// Robot 1 provisional scale from the logged straight run: 154.5 ticks / 568 mm.
+// Verify against a measured rollout before using for precision positioning.
+#define ENC_TICKS_PER_REV ((g_robotId == 1) ? 27.3f : 1000.0f)
 // Quy uoc: A = banh TRAI, B = banh PHAI (doi neu lap nguoc)
 #define MOTOR_A_IS_LEFT 1
 // Doi dau neu banh quay "lui" khi lenh tien (motor) / encoder dem am khi tien
 #define MOTOR_A_INVERT 0
 #define MOTOR_B_INVERT 0
-#define ENC_A_INVERT 0
+#define ENC_A_INVERT (g_robotId == 1)
 #define ENC_B_INVERT 0
 
 // ----- Huong ban dau khi bat nguon -------------------------------
@@ -165,6 +166,7 @@ static const uint8_t COORDINATOR_MAC[6] = {0x38, 0x18, 0x2B, 0xB1, 0xBC, 0xE4};
 #define MOTOR_TURN_SIGN 1.0f // dau PWM mac dinh khi quay cung chieu kim dong ho (CW)
 #endif
 #define TURN_DIR_SIGN MOTOR_TURN_SIGN
+#define ROBOT_1_TURN_REVERSE_TRIM_PWM 10.0f
 #define ROBOT_1_TURN_DIR_SIGN (-1.0f)
 #define ROBOT_2_TURN_DIR_SIGN MOTOR_TURN_SIGN
 #define ROBOT_3_TURN_DIR_SIGN MOTOR_TURN_SIGN

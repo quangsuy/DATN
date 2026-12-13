@@ -2,6 +2,7 @@ import json
 import math
 import os
 import tempfile
+import threading
 import time
 import unittest
 import urllib.request
@@ -183,6 +184,37 @@ class CameraServiceTests(unittest.TestCase):
             self.assertEqual(len(json.load(handle)["matrix"]), 3)
         reloaded = CameraService(source=lambda: self.frame, calib_path=self.calib)
         self.assertTrue(reloaded.calibrated)
+
+    def test_calibrated_is_not_published_before_file_is_written(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "calib.json")
+            service = CameraService(calib_path=path)
+            service._frame_shape = (480, 640)
+            points = np.float32([[0, 0], [639, 0], [639, 479], [0, 479]])
+            writing = threading.Event()
+            finish_write = threading.Event()
+            original_dump = json.dump
+
+            def blocked_dump(data, handle):
+                writing.set()
+                if not finish_write.wait(2):
+                    raise TimeoutError("test did not release calibration writer")
+                original_dump(data, handle)
+
+            worker = threading.Thread(target=service._finish_calibration, args=(points,))
+            with patch("pi.camera_service.json.dump", side_effect=blocked_dump):
+                worker.start()
+                try:
+                    self.assertTrue(writing.wait(2))
+                    self.assertFalse(service.calibrated)
+                finally:
+                    finish_write.set()
+                    worker.join(2)
+
+            self.assertFalse(worker.is_alive())
+            with open(path, encoding="utf-8") as handle:
+                self.assertEqual(len(json.load(handle)["matrix"]), 3)
+            self.assertTrue(service.calibrated)
 
     def test_missing_marker_keeps_uncalibrated(self) -> None:
         self.frame[:120, :200] = 255  # che marker góc trên-trái
@@ -432,7 +464,7 @@ class CameraServiceTests(unittest.TestCase):
         alive.start()
         try:
             svc._thread = alive  # bật bộ giữ chống chớp UI
-            svc._tracked_robots[3] = {"last_seen": time.monotonic()}
+            svc._tracked_robots[3] = {"last_seen": time.monotonic(), "detection_seq": svc._detection_seq}
             svc._frame_shape = self.frame.shape[:2]
             svc._detect(self.frame.copy())
             self.assertEqual(svc.raw_ids, list(CORNER_IDS))
@@ -443,6 +475,9 @@ class CameraServiceTests(unittest.TestCase):
             self.assertEqual(status["raw_ids"], list(CORNER_IDS))
             self.assertIn(3, status["held_ids"])
             self.assertIsNone(svc.get_fresh_robot_pose(3))
+            svc._detection_seq += 3
+            svc._update_tracked_state({}, {}, time.monotonic())
+            self.assertNotIn(3, svc.robots)
         finally:
             svc._thread = None
             stop.set()
@@ -481,7 +516,10 @@ class CameraServiceTests(unittest.TestCase):
         self.assertEqual(ring[-1]["raw_ids"], list(CORNER_IDS))
 
         svc.watch_robot(1)
-        svc._prev_raw_robot_ids = {1}  # xe #1 vừa hợp lệ ở khung trước, khung này không còn
+        svc._last_diag_detection[1] = svc._detection_seq
+        with self.assertNoLogs("pi.camera_service", level="WARNING"):
+            for _ in range(3):
+                svc._detect(self.frame.copy(), time.monotonic(), 38.0)
         with self.assertLogs("pi.camera_service", level="WARNING") as captured:
             svc._detect(self.frame.copy(), time.monotonic(), 38.0)
         text = "\n".join(captured.output)

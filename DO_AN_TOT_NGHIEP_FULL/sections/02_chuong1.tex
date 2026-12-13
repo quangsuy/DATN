@@ -104,7 +104,7 @@ Khi không gian di chuyển của robot được cấu trúc hóa thành mạng 
 \begin{itemize}
   \item \textbf{Tìm kiếm theo chiều rộng (BFS):} Duyệt đồ thị theo từng lớp khoảng cách tính từ đỉnh xuất phát với độ phức tạp $O(|V| + |E|)$. BFS đảm bảo tìm được đường đi có \textit{số bước chuyển nút (số cạnh) ít nhất} trên đồ thị không trọng số.
   \item \textbf{Thuật toán Dijkstra:} Mở rộng cho đồ thị có trọng số cạnh không âm $w(u,v) \ge 0$ (ví dụ chiều dài hình học milimét khác nhau giữa cạnh thẳng và cạnh chéo), tìm đường có tổng chi phí nhỏ nhất với độ phức tạp $O((|V| + |E|)\log |V|)$.
-  \item \textbf{Thuật toán A* (\textit{A-Star}) \cite{hart1968astar}:} Kết hợp chi phí thực tế từ gốc $g(n)$ với hàm ước lượng khoảng cách tới đích $h(n)$ thông qua hàm đánh giá $f(n) = g(n) + h(n)$. Khi hàm $h(n)$ thỏa mãn tính chấp nhận được (\textit{admissible}, ví dụ khoảng cách Euclid không vượt quá quãng đường thực), A* đảm bảo tìm được đường đi ngắn nhất về mặt hình học với số đỉnh mở rộng ít hơn hoặc bằng Dijkstra.
+  \item \textbf{Thuật toán A* (\textit{A Sao}) \cite{hart1968astar}:} Kết hợp chi phí thực tế từ gốc $g(n)$ với hàm ước lượng khoảng cách tới đích $h(n)$ thông qua hàm đánh giá $f(n) = g(n) + h(n)$. Khi hàm $h(n)$ thỏa mãn tính chấp nhận được (\textit{admissible}, ví dụ khoảng cách Euclid không vượt quá quãng đường thực), A* đảm bảo tìm được đường đi ngắn nhất về mặt hình học với số đỉnh mở rộng ít hơn hoặc bằng Dijkstra.
 \end{itemize}
 
 \subsection{Tránh va chạm và giải quyết xung đột trong hệ thống đa robot}
@@ -123,7 +123,7 @@ Trong bài toán tìm đường đa tác tử trên đồ thị (MAPF) \cite{ste
 \section{Phát biểu bài toán nghiên cứu}
 
 \subsection{Mô hình bài toán Cờ ba quân trên không gian vật lý 6 robot}
-Trên cơ sở tổng quan lý thuyết, đề tài xét bài toán điều khiển tự động một đội hình gồm $6$ robot tự hành vi sai chia thành hai phe đối kháng: Đội 1 gồm $\{R_1, R_2, R_3\}$ và Đội 2 gồm $\{R_4, R_5, R_6\}$, thi đấu trò chơi chiến thuật Cờ ba quân (\textit{Three Men's Morris}) ở hai chế độ: Người đấu với Máy (\textit{Player vs AI}) hoặc Máy đấu với Máy (\textit{AI vs AI}), ngoài ra hỗ trợ chế độ kiểm tra phần cứng từng xe độc lập.
+Trên cơ sở tổng quan lý thuyết, đề tài xét bài toán điều khiển tự động một đội hình gồm $6$ robot tự hành vi sai chia thành hai phe đối kháng: Đội 1 gồm $\{R_1, R_2, R_3\}$ và Đội 2 gồm $\{R_4, R_5, R_6\}$, thi đấu trò chơi chiến thuật Cờ ba quân (\textit{Three Men's Morris}) ở hai chế độ: Người đấu với Máy (\textit{Player vs AI}) hoặc Người đấu với Người, ngoài ra hỗ trợ chế độ kiểm tra phần cứng từng xe độc lập.
 
 Không gian hoạt động vật lý là một sa bàn phẳng hình chữ nhật kích thước $1362 \times 1022\text{ mm}$, bao gồm:
 \begin{itemize}

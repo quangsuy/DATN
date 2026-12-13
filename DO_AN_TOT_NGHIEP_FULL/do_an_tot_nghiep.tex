@@ -30,6 +30,7 @@
 \usepackage{multirow}
 \usepackage{enumitem}
 \usepackage{titlesec}
+\usepackage{indentfirst}
 \usepackage{tikz}
 \usetikzlibrary{positioning,fit,calc,arrows.meta,shapes.geometric,backgrounds,decorations.pathreplacing}
 \usepackage{xcolor}
@@ -56,19 +57,19 @@
   {\chaptertitlename\ \thechapter.}
   {0.45em}
   {\MakeUppercase}
-\titlespacing*{\chapter}{0pt}{-8pt}{16pt}
+\titlespacing{\chapter}{0pt}{-8pt}{16pt}
 
 \titleformat{\section}
   {\normalfont\large\bfseries}{\thesection.}{0.5em}{}
-\titlespacing*{\section}{0pt}{10pt}{5pt}
+\titlespacing{\section}{0pt}{10pt}{5pt}
 
 \titleformat{\subsection}
   {\normalfont\normalsize\bfseries}{\thesubsection.}{0.5em}{}
-\titlespacing*{\subsection}{0pt}{8pt}{4pt}
+\titlespacing{\subsection}{0pt}{8pt}{4pt}
 
 \titleformat{\subsubsection}
   {\normalfont\normalsize\bfseries\itshape}{\thesubsubsection.}{0.5em}{}
-\titlespacing*{\subsubsection}{0pt}{6pt}{3pt}
+\titlespacing{\subsubsection}{0pt}{6pt}{3pt}
 
 \pagestyle{fancy}
 \fancyhf{}
@@ -101,7 +102,7 @@
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
 \newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
 \newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
-\setlist[itemize]{itemsep=2pt,topsep=3pt,leftmargin=1.1cm}
+\setlist[itemize]{label={-},itemsep=2pt,topsep=3pt,leftmargin=1.1cm}
 \setlist[enumerate]{itemsep=2pt,topsep=3pt,leftmargin=1.1cm}
 
 \begin{document}

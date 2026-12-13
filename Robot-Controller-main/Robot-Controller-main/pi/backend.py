@@ -167,8 +167,15 @@ class MorrisBackend:
             transport_obj.on_waypoint_ack = self._verify_waypoint_closed_loop
         if hasattr(transport_obj, "camera_pose_provider"):
             transport_obj.camera_pose_provider = self._fresh_camera_pose_for_robot
+        if hasattr(transport_obj, "segment_pose_provider"):
+            transport_obj.segment_pose_provider = self._segment_camera_pose
         if hasattr(transport_obj, "camera_diagnostics"):
             transport_obj.camera_diagnostics = self._camera_diagnostics_proxy()
+
+    def _segment_camera_pose(self, robot_id):
+        if hasattr(self.camera, "get_segment_pose"):
+            return self.camera.get_segment_pose(robot_id)
+        return self._fresh_camera_pose_for_robot(robot_id)
 
     def _camera_diagnostics_proxy(self) -> Any:
         """Cầu nối động tới CameraService hiện tại (watch_robot + dump_diagnostics 500 ms)."""

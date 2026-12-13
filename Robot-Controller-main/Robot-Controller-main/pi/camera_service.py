@@ -23,6 +23,7 @@ import json
 import logging
 import math
 import os
+import tempfile
 import threading
 import time
 from collections import deque
@@ -303,6 +304,18 @@ def find_capture_device(
             path = "/dev/video%d" % index
             cap = cv2.VideoCapture(path, cv2.CAP_V4L2) if os.name != "nt" else cv2.VideoCapture(index)
         if cap.isOpened():
+            # V4L2 exposure units and supported ranges depend on the camera.
+            exposure = os.getenv("ROBOT_V4L2_EXPOSURE")
+            if exposure and cap.getBackendName() == "V4L2":
+                try:
+                    value = float(exposure)
+                    if not (math.isfinite(value) and value > 0):
+                        raise ValueError
+                    if not (cap.set(cv2.CAP_PROP_AUTO_EXPOSURE, 1)
+                            and cap.set(cv2.CAP_PROP_EXPOSURE, value)):
+                        log.warning("Camera rejected manual exposure %s", exposure)
+                except ValueError:
+                    log.warning("Invalid ROBOT_V4L2_EXPOSURE=%r", exposure)
             ok, frame = cap.read()
             if ok and frame is not None:
                 return cap, path
@@ -361,6 +374,11 @@ class CameraService:
         self._trace_enabled = os.environ.get("MORRIS_CAMERA_TRACE") == "1"
         self._trace_detection = (0, [], "full")
         self._capture_seq = 0
+        self._tag_forward_mm = {
+            rid: float(os.environ.get(f"ROBOT_{rid}_TAG_FORWARD_MM", "0")) for rid in ROBOT_IDS
+        }
+        if not all(math.isfinite(d) for d in self._tag_forward_mm.values()):
+            raise ValueError("Tag offsets must be finite millimetres")
         self._detection_seq = 0
         self._processing_latency_ms = 0
         self._roi_tracks = {}
@@ -381,7 +399,7 @@ class CameraService:
         self._last_detect_ms = 0.0
         self._last_jpeg_ms = 0.0
         self._last_capture_dt_ms = 0.0
-        self._prev_raw_robot_ids: set = set()
+        self._last_diag_detection: Dict[int, int] = {}
         self._render_job = None
         self._render_seq = 0
         self._render_thread: Optional[threading.Thread] = None
@@ -560,16 +578,21 @@ class CameraService:
         else:
             pts_list = [np.median(np.stack(self._corner_samples[cid]), axis=0) for cid in CORNER_IDS]
             points = np.float32(pts_list)
-        self._matrix = cv2.getPerspectiveTransform(points, self._dst)
+        matrix = cv2.getPerspectiveTransform(points, self._dst)
         self._calibration_shape = self._frame_shape
         self._using_three_corner_est = is_estimated
         self._fit_projection(points.astype(np.float64))
-        if not is_estimated:
-            self._calibrating = False
-            self._samples = []
-            self._corner_samples = {cid: [] for cid in CORNER_IDS}
+        temp_path = None
         try:
-            with open(self.calib_path, "w", encoding="utf-8") as handle:
+            with tempfile.NamedTemporaryFile(
+                mode="w",
+                encoding="utf-8",
+                dir=os.path.dirname(os.path.abspath(self.calib_path)),
+                prefix=".camera-calibration-",
+                suffix=".tmp",
+                delete=False,
+            ) as handle:
+                temp_path = handle.name
                 json.dump(
                     {
                         "board_size": BOARD_SIZE,
@@ -584,12 +607,25 @@ class CameraService:
                         "corner_pad": CORNER_PAD,
                         "corner_ids": list(CORNER_IDS),
                         "estimated_fourth_corner": is_estimated,
-                        "matrix": self._matrix.tolist(),
+                        "matrix": matrix.tolist(),
                     },
                     handle,
                 )
+            os.replace(temp_path, self.calib_path)
+            temp_path = None
         except OSError as error:
             log.warning("Không lưu được hiệu chỉnh: %s", error)
+        finally:
+            if temp_path is not None:
+                try:
+                    os.unlink(temp_path)
+                except OSError as error:
+                    log.warning("Không xóa được file hiệu chỉnh tạm %s: %s", temp_path, error)
+        self._matrix = matrix
+        if not is_estimated:
+            self._calibrating = False
+            self._samples = []
+            self._corner_samples = {cid: [] for cid in CORNER_IDS}
         log.info("Hiệu chỉnh xong (estimated=%s)", is_estimated)
 
     @staticmethod
@@ -708,6 +744,11 @@ class CameraService:
                         pose["planar_alignment"] = True
                 b_heading = self._heading_deg(metric_dx, metric_dy)
                 b_heading_rad = self._board_heading_rad(metric_dx, metric_dy)
+                offset = self._tag_forward_mm.get(marker_id, 0)
+                if offset:
+                    px, py = board_mm_to_warped_px(mm_x - offset * math.cos(b_heading_rad),
+                                                  mm_y - offset * math.sin(b_heading_rad))
+                    zone, mm_x, mm_y, node_idx, node_name = _classify_board_zone(px, py, False)
                 true_bx, true_by = board_mm_to_warped_px(mm_x, mm_y)
                 tag90_x, tag90_y = board_mm_to_tag90_mm(mm_x, mm_y)
                 pose["raw_board_x"] = raw_bx
@@ -808,10 +849,13 @@ class CameraService:
         """Bộ lọc giữ dấu Anti-Flicker (TTL 1.5s) và làm mượt EMA cho 6 xe & 4 góc."""
         now = time.monotonic()
         use_hold = self._thread is not None and self._thread.is_alive()
-        self._control_poses = {
+        held = {rid: {**pose, "stale": True} for rid, pose in self._control_poses.items()
+                if rid not in raw_poses and self._detection_seq - pose["detection_seq"] <= 3
+                and 0 <= captured_at - pose["last_seen"] <= 0.12}
+        self._control_poses = {**held, **{
             rid: {**pose, "detection_seq": self._detection_seq, "last_seen": captured_at, "stale": False}
             for rid, pose in raw_poses.items()
-        }
+        }}
 
         for cid, cinfo in raw_corners.items():
             self._tracked_corners[cid] = {**cinfo, "last_seen": now}
@@ -830,6 +874,7 @@ class CameraService:
                 pose["py"] = EMA_ALPHA * float(pose["py"]) + (1.0 - EMA_ALPHA) * float(prev["py"])
                 pose["image_heading_deg"] = self._smooth_angle(float(prev["image_heading_deg"]), float(pose["image_heading_deg"]))
                 if (pose.get("pose_source") != "3d" and not pose.get("planar_alignment")
+                        and not self._tag_forward_mm.get(rid, 0)
                         and "board_x" in pose and "board_x" in prev):
                     raw_bx = EMA_ALPHA * float(pose.get("raw_board_x", pose["board_x"])) + (1.0 - EMA_ALPHA) * float(prev.get("raw_board_x", prev["board_x"]))
                     raw_by = EMA_ALPHA * float(pose.get("raw_board_y", pose["board_y"])) + (1.0 - EMA_ALPHA) * float(prev.get("raw_board_y", prev["board_y"]))
@@ -856,13 +901,13 @@ class CameraService:
                     pose["tag90_y_mm"] = tag90_y
                     pose["node_index"] = node_idx
                     pose["node_name"] = node_name
-            self._tracked_robots[rid] = {**pose, "last_seen": now, "stale": False, "age_ms": 0}
+            self._tracked_robots[rid] = {**pose, "detection_seq": self._detection_seq, "last_seen": captured_at, "stale": False, "age_ms": 0}
 
         if use_hold:
             active_robots: Dict[int, Dict[str, object]] = {}
             for rid, info in list(self._tracked_robots.items()):
                 age = now - float(info.get("last_seen", 0.0))
-                if age <= HOLD_TTL_S:
+                if rid in raw_poses or (age <= 0.1 and self._detection_seq - info["detection_seq"] <= 3):
                     entry = dict(info)
                     entry["stale"] = rid not in raw_poses
                     entry["age_ms"] = int(age * 1000)
@@ -963,10 +1008,12 @@ class CameraService:
         self.raw_ids = sorted(raw_seen)
         self.held_ids = sorted(set(combined_seen) - raw_seen)
         self._record_diagnostics(capture_dt_ms, detect_ms, raw_poses)
-        lost = self._prev_raw_robot_ids - set(raw_poses)
-        self._prev_raw_robot_ids = set(raw_poses)
+        for rid in raw_poses:
+            self._last_diag_detection[rid] = self._detection_seq
         watch = self.watch_robot_id
-        if watch is not None and watch in lost:
+        last = self._last_diag_detection.get(watch)
+        if last is not None and self._detection_seq - last >= 4:
+            del self._last_diag_detection[watch]
             self.dump_diagnostics(f"pose robot #{watch} chuyen tu hop le sang MISSING", watch)
         return corners, ids
 
@@ -1439,7 +1486,10 @@ class CameraService:
             "robot_poses": robot_poses,
         }
 
-    def get_fresh_robot_pose(self, robot_id: int, max_age_s: float = 0.5) -> Optional[Dict[str, object]]:
+    def get_segment_pose(self, robot_id: int):
+        return self.get_fresh_robot_pose(robot_id, allow_held=True)
+
+    def get_fresh_robot_pose(self, robot_id: int, max_age_s: float = 0.5, *, allow_held: bool = False) -> Optional[Dict[str, object]]:
         """Trả về pose Camera ArUco thật mới nhất (đã bù chiều cao 60mm) của robot_id.
 
         Bắt buộc kiểm tra `stale == False` và `now - last_seen <= max_age_s` để tuyệt đối
@@ -1453,12 +1503,13 @@ class CameraService:
         expected_source = "3d" if self._projection is not None else "measured_planar"
         if pose.get("pose_source") != expected_source:
             return None
-        if bool(pose.get("stale", False)):
+        held = bool(pose.get("stale", False))
+        if held and not allow_held:
             return None
         last_seen = pose.get("last_seen")
         if last_seen is not None:
             age = time.monotonic() - float(last_seen)
-            if age > max_age_s:
+            if age > (min(max_age_s, 0.12) if held else max_age_s):
                 return None
         mm_x = pose.get("mm_x")
         mm_y = pose.get("mm_y")
@@ -1474,8 +1525,8 @@ class CameraService:
             "heading_rad": float(heading_rad) if heading_rad is not None else None,
             "heading_mrad": int(round(float(heading_rad) * 1000.0)) if heading_rad is not None else None,
             "zone": str(pose.get("zone", "--")),
-            "stale": False,
-            "age_ms": int(pose.get("age_ms", 0)),
+            "stale": held,
+            "age_ms": round(age * 1000) if last_seen is not None else 0,
             "in_map_bounds": in_map_bounds(mm_x, mm_y),
             "detection_seq": pose["detection_seq"],
             "last_seen": float(last_seen) if last_seen is not None else time.monotonic(),

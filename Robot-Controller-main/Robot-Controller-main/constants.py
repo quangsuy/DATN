@@ -93,7 +93,7 @@ Controls Constants
 '''
 wheel_base = 100 # mm # wheelbase is actually 100mm
 half_wheel_base = 50 # mm # wheelbase is actually 100mm
-wheel_radius = 30 # mm
+wheel_radius = 16 # mm
 tangent_curviness = 1.25 # multiplier for curviness of the spline interpolation
 maxRobotSpeed = 100 #mm/s
 CONTROLS_DEBUG = False

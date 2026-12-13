@@ -194,13 +194,12 @@ void drive_update(void) {
     float dt = lastUs ? (now - lastUs) * 1e-6f : 0.0f;
     lastUs = now;
 
-    noInterrupts();
-    int32_t ta = s_ticksA, tb = s_ticksB;
-    interrupts();
+    int32_t ta, tb;
+    drive_encoder_get_ticks(&ta, &tb);
     const bool ticksMoved = (ta != lastA) || (tb != lastB);
     const float mm_per_tick = (2.0f * (float)M_PI * WHEEL_RADIUS_MM) / ENC_TICKS_PER_REV;
-    float dA = (ta - lastA) * mm_per_tick * (ENC_A_INVERT ? -1.0f : 1.0f);
-    float dB = (tb - lastB) * mm_per_tick * (ENC_B_INVERT ? -1.0f : 1.0f);
+    float dA = (ta - lastA) * mm_per_tick;
+    float dB = (tb - lastB) * mm_per_tick;
     lastA = ta; lastB = tb;
     float dL = MOTOR_A_IS_LEFT ? dA : dB;
     float dR = MOTOR_A_IS_LEFT ? dB : dA;
@@ -259,8 +258,8 @@ void drive_update(void) {
 
 void drive_encoder_get_ticks(int32_t *ticksA, int32_t *ticksB) {
     noInterrupts();
-    if (ticksA) *ticksA = s_ticksA;
-    if (ticksB) *ticksB = s_ticksB;
+    if (ticksA) *ticksA = ENC_A_INVERT ? -s_ticksA : s_ticksA;
+    if (ticksB) *ticksB = ENC_B_INVERT ? -s_ticksB : s_ticksB;
     interrupts();
 }
 

@@ -101,6 +101,7 @@ bool uart_pi_parse(const char *buf, uint16_t len, PiCommand *out_cmd) {
             out_cmd->waypoint.robot_id = id;
             out_cmd->waypoint.wp_count = 2;
             out_cmd->waypoint.x_mm = distance;
+            out_cmd->waypoint.y_mm = (payload["line"] | false) ? 1 : 0;
             out_cmd->waypoint.heading_mrad = lease;
             return true;
         }
