@@ -11,6 +11,7 @@ from unittest.mock import patch
 import cv2
 import numpy as np
 
+from . import camera_config
 from .camera_geometry import CameraIntrinsics
 
 from .camera_service import ARENA_LENGTH_MM, ARENA_WIDTH_MM, CORNER_IDS, CameraService, serve
@@ -55,10 +56,10 @@ class CameraServiceTests(unittest.TestCase):
                 pose = camera.get_fresh_robot_pose(1)
                 if step == 2:
                     self.assertIsNone(pose)
-                    self.assertNotIn(1, camera._roi_tracks)
+                    self.assertEqual(camera._roi_tracks[1][1], now + 0.02)
                 else:
                     self.assertIsNotNone(pose)
-                    center, _, stamp = camera._roi_tracks[1]
+                    center, stamp = camera._roi_tracks[1]
                     self.assertAlmostEqual(center[0], x + 13.5, delta=1)
                     self.assertEqual(stamp, now + step * 0.02)
 
@@ -163,7 +164,7 @@ class CameraServiceTests(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = tempfile.mkdtemp()
         self.calib = os.path.join(self.tmp, "calib.json")
-        self.frame = synthetic_board()
+        self.frame = synthetic_board(*camera_config.CV_CAMERA_CALIBRATION_SIZE)
         self.service = CameraService(source=lambda: self.frame.copy(), calib_path=self.calib, detect_every=1, stream_fps=30)
 
     def tearDown(self) -> None:
@@ -309,7 +310,7 @@ class CameraServiceTests(unittest.TestCase):
 
         self.assertEqual(CAM_HEIGHT_MM, 1400.0)
         self.assertTrue(math.isnan(CAMERA_HEIGHT_MM) or CAMERA_HEIGHT_MM == 1400.0)
-        self.assertEqual((WARP_WIDTH, WARP_HEIGHT), (1040, 800))
+        self.assertEqual((WARP_WIDTH, WARP_HEIGHT), (1160, 920))
 
         # Ô vuông A1(0,0) -> B2(450,450) phải có cạnh pixel ngang bằng đúng cạnh pixel dọc (không dãn dọc)
         ax, ay = board_mm_to_warped_px(0.0, 0.0)

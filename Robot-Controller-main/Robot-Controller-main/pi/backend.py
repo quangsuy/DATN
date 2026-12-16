@@ -881,7 +881,7 @@ class MorrisBackend:
             "robot_poses": dict(self.camera_robot_poses),
         }
 
-    def _camera_locations(self) -> Dict[int, Tuple[GraphNode, Dict[str, Any]]]:
+    def _camera_locations(self, *, stationary_sync: bool = False) -> Dict[int, Tuple[GraphNode, Dict[str, Any]]]:
         if self.camera is None:
             raise IllegalMove("Chưa kết nối camera ArUco.")
         status = self.camera.status()
@@ -890,9 +890,11 @@ class MorrisBackend:
         if not status.get("control_calibrated", True):
             raise IllegalMove("Cần hồ sơ nội tại camera và hiệu chuẩn đủ bốn mốc để điều khiển xe.")
         points = {**self.board_nodes_mm, **{bay_node_name(i): v for i, v in self.bays_mm.items()}}
+        samples = (self.camera.get_stationary_sync_poses() if stationary_sync and
+                   hasattr(self.camera, "get_stationary_sync_poses") else None)
         locations = {}
         for rid in self.robots:
-            pose = self._fresh_camera_pose_for_robot(rid)
+            pose = samples.get(rid) if samples is not None else self._fresh_camera_pose_for_robot(rid)
             if pose is None:
                 continue
             x, y = pose["x_mm"], pose["y_mm"]
@@ -918,7 +920,7 @@ class MorrisBackend:
         synced_robots: List[Dict[str, Any]] = []
 
         if cam is not None and hasattr(cam, "get_fresh_robot_pose"):
-            locations = self._camera_locations()
+            locations = self._camera_locations(stationary_sync=True)
             for rid, robot in self.robots.items():
                 robot.current_node = None
                 robot.status = "offline"

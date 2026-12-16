@@ -1,0 +1,83 @@
+{
+  "image_size": [
+    720,
+    480
+  ],
+  "pattern_size": [
+    9,
+    6
+  ],
+  "square_size_mm": 25.0,
+  "num_images_total": 20,
+  "num_images_used": 20,
+  "used_images": [
+    "calibration_001.png",
+    "calibration_002.png",
+    "calibration_003.png",
+    "calibration_004.png",
+    "calibration_005.png",
+    "calibration_006.png",
+    "calibration_007.png",
+    "calibration_008.png",
+    "calibration_009.png",
+    "calibration_010.png",
+    "calibration_011.png",
+    "calibration_012.png",
+    "calibration_013.png",
+    "calibration_014.png",
+    "calibration_015.png",
+    "calibration_016.png",
+    "calibration_017.png",
+    "calibration_018.png",
+    "calibration_019.png",
+    "calibration_020.png"
+  ],
+  "rms_error": 0.84435,
+  "mean_reprojection_error_px": 0.49095,
+  "per_view_errors_px": [
+    0.138,
+    1.8328,
+    0.2154,
+    0.1295,
+    0.1613,
+    0.2474,
+    0.3568,
+    0.484,
+    0.1566,
+    2.3621,
+    0.262,
+    0.1024,
+    0.2024,
+    0.2822,
+    0.1397,
+    2.1016,
+    0.2614,
+    0.0649,
+    0.2098,
+    0.1088
+  ],
+  "camera_matrix": [
+    [
+      519.378281496157,
+      0.0,
+      350.7356119259879
+    ],
+    [
+      0.0,
+      514.9699072626435,
+      168.35560384578258
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "dist_coeffs": [
+    -0.15020007951902514,
+    0.7024182650655841,
+    -0.02914050056987603,
+    -0.008146699793299923,
+    -0.9924863229309974
+  ]
+}
