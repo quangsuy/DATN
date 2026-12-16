@@ -34,9 +34,9 @@ static const uint8_t COORDINATOR_MAC[6] = {0x38, 0x18, 0x2B, 0xB1, 0xBC, 0xE4};
 // ----- Hinh hoc / encoder (HIEU CHINH THUC TE) ------------------
 #define WHEEL_RADIUS_MM 16.0f // Measured wheel radius (32 mm diameter)
 #define WHEEL_BASE_MM 100.0f
-// Robot 1 provisional scale from the logged straight run: 154.5 ticks / 568 mm.
+// Robot 1 provisional scale from the logged straight run: seq 662, 432 mm odometry / 316 mm camera displacement.
 // Verify against a measured rollout before using for precision positioning.
-#define ENC_TICKS_PER_REV ((g_robotId == 1) ? 27.3f : 1000.0f)
+#define ENC_TICKS_PER_REV ((g_robotId == 1) ? 37.3f : 1000.0f)
 // Quy uoc: A = banh TRAI, B = banh PHAI (doi neu lap nguoc)
 #define MOTOR_A_IS_LEFT 1
 // Doi dau neu banh quay "lui" khi lenh tien (motor) / encoder dem am khi tien

@@ -93,9 +93,11 @@ class SerialCoordinatorTests(unittest.TestCase):
 
     def test_single_robot_settle_actions(self):
         for start_x, target, yaw, expected, outcome in (
-                (125, 100, 0, (-84, -84), "completed"),
-                (75, 100, 0, (84, 84), "completed"),
-                (125, 100, math.pi/2, (-82, 82), "completed"),
+                (125, 100, 0, None, "completed"),
+                (130, 100, 0, (-84, -84), "completed"),
+                (70, 100, 0, (84, 84), "completed"),
+                (100, 230, 0, (100, 100), "completed"),
+                (130, 100, math.pi/2, (-100, 100), "completed"),
                 (1160, 1040, 0, (-100, -100), "completed"),
                 (1160, 1040, math.pi/2, None, "settle_recovery_unaligned")):
             with self.subTest(x=start_x, yaw=yaw):

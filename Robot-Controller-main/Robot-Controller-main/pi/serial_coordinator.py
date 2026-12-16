@@ -648,7 +648,7 @@ class SerialCoordinatorTransport:
                     if not pose or not last_frame < stamp <= now or now - stamp > 0.35:
                         if not pose or stamp != last_frame:
                             previous_stop_sample = None
-                        limit = 0.8 if stopped_at is not None else 0.5
+                        limit = 1.2 if stopped_at is not None else 0.5
                         if now - (stopped_at if stopped_at is not None else last_seen_at) >= limit:
                             return {"status": "camera_tracking_lost", "wp_index": index}
                         time.sleep(0.015)
@@ -664,7 +664,7 @@ class SerialCoordinatorTransport:
                     distance = math.hypot(bx - x, by - y)
                     if stopped_at is not None:
                         # Verify from an image captured after the previous motor lease has expired.
-                        if now - stopped_at > 0.8:
+                        if now - stopped_at > 1.2:
                             return {"status": "camera_tracking_lost"}
                         if stamp < stopped_at + 0.18:
                             time.sleep(0.008)
@@ -683,7 +683,7 @@ class SerialCoordinatorTransport:
                                 or self.motion_cancel.is_set()):
                             return {"status": "emergency_stop" if self.motion_cancel.is_set() else "robot_fault"}
                         inside = in_map_bounds(x, y)
-                        if distance > 20 or not inside:
+                        if distance > 28 or not inside:
                             if previous_translation_distance is not None and distance > previous_translation_distance + 5:
                                 return {"status": "settle_diverging", "wp_index": index}
                             if previous_translation_distance is not None:
@@ -694,15 +694,19 @@ class SerialCoordinatorTransport:
                             pulse_pwm = 100 if distance > 45 else 84
                             forward = math.remainder(math.atan2(by-y, bx-x) - heading, math.tau)
                             reverse = math.remainder(forward + math.pi, math.tau)
-                            if not inside or distance > 75:
+                            beyond = (x-bx)*along_x + (y-by)*along_y
+                            lateral = abs((x-bx)*along_y - (y-by)*along_x)
+                            if inside and distance > 75 and beyond <= 0:
+                                if lateral > 55 or (x-ax)*along_x + (y-ay)*along_y < 0:
+                                    return {"status": "settle_recovery_unaligned", "wp_index": index}
+                                pulling_back = False
+                            elif not inside or distance > 75:
                                 pulling_back = True
                             if inside and distance <= 60:
                                 pulling_back = False
                             previous_translation_distance = None
                             if pulling_back:
                                 # Only retrace an overshoot along the assigned segment.
-                                beyond = (x-bx)*along_x + (y-by)*along_y
-                                lateral = abs((x-bx)*along_y - (y-by)*along_x)
                                 if beyond <= 0 or lateral > 55 or abs(reverse) > math.radians(45):
                                     return {"status": "settle_recovery_unaligned", "wp_index": index}
                                 left = right = -pulse_pwm
@@ -713,13 +717,13 @@ class SerialCoordinatorTransport:
                                     return {"status": "settle_turn_diverging", "wp_index": index}
                                 previous_turn_error = None
                                 if abs(turn_error) > math.radians(22):
-                                    left = 82 if turn_error > 0 else -82
+                                    left = 100 if turn_error > 0 else -100
                                     # Direct PWM bypasses the relative-turn firmware sign.
                                     if robot_id == 1:  # ROBOT_1_TURN_DIR_SIGN in code_xe/config.h
                                         left = -left
                                     previous_turn_error = abs(turn_error)
                                     right = -left
-                                    duration = 0.045
+                                    duration = 0.035
                                 else:
                                     left = right = pulse_pwm if abs(forward) <= abs(reverse) else -pulse_pwm
                                     duration = 0.055
