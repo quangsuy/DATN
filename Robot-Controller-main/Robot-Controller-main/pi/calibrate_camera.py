@@ -90,7 +90,8 @@ def _detect_chessboard_corners(
 
     if not found or corners is None:
         return None
-    return corners.astype(np.float32)
+    return cv2.cornerSubPix(gray, corners.astype(np.float32), (5, 5), (-1, -1),
+                            (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 40, 0.001))
 
 
 def calibrate_from_frames(
@@ -119,7 +120,7 @@ def calibrate_from_frames(
         if target_size is None:
             target_size = (w, h)
         elif (w, h) != target_size:
-            gray = cv2.resize(gray, target_size, interpolation=cv2.INTER_AREA)
+            raise ValueError(f"{name}: ảnh {w}x{h}, bộ ảnh yêu cầu {target_size[0]}x{target_size[1]}")
         gray_frames.append((name, gray))
 
     if not gray_frames or target_size is None:
@@ -311,8 +312,8 @@ def main() -> None:
     )
     parser.add_argument(
         "--output",
-        default=DEFAULT_INTRINSICS_PATH,
-        help="Đường dẫn file JSON lưu K và dist_coeffs (mặc định: pi/camera_intrinsics.json)",
+        default=None,
+        help="Lưu thêm bản JSON vào đường dẫn này nếu cần.",
     )
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -332,6 +333,10 @@ def main() -> None:
         output_path=args.output,
     )
     print(json.dumps(result, indent=2, ensure_ascii=False))
+    print("\nDán các giá trị sau vào pi/camera_config.py")
+    print("CV_CAMERA_CALIBRATION_SIZE =", tuple(result["image_size"]))
+    print("CAMERA_MATRIX =", result["camera_matrix"])
+    print("DISTORTION_COEFFICIENTS =", result["dist_coeffs"])
 
 
 if __name__ == "__main__":

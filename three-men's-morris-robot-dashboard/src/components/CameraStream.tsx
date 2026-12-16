@@ -128,7 +128,7 @@ export const CameraStream: React.FC = () => {
                 aspectRatio:
                   Array.isArray(status.warp_size) && status.warp_size.length === 2
                     ? `${status.warp_size[0]} / ${status.warp_size[1]}`
-                    : '1040 / 800',
+                    : '1160 / 920',
               }
             : undefined
         }
