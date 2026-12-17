@@ -134,6 +134,9 @@ class MorrisWebSocketServer:
         if action_type == "sync_board_from_camera":
             self.backend.sync_board_from_camera(self.camera)
             return
+        if action_type == "debug_ai_move":
+            self.backend.debug_ai_move()
+            return
         if action_type == "debug_move_robot":
             self.backend.debug_move_robot(int(action["robot_id"]), int(action["to_node"]))
             return
@@ -255,7 +258,7 @@ class MorrisWebSocketServer:
                                 self._handle_action(action)
                             else:
                                 raise IllegalMove("Máy chủ đang điều khiển xe.")
-                        elif cancel is not None and kind in ("join_game", "select_move", "move_request", "debug_move_robot"):
+                        elif cancel is not None and kind in ("join_game", "select_move", "move_request", "debug_move_robot", "debug_ai_move"):
                             cancel.clear()
                             self._motion_task = asyncio.create_task(self._run_motion(action, queue))
                         else:

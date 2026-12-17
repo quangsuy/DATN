@@ -99,7 +99,7 @@ static void gyro_init(void) {
 
 float wrap_angle_rad(float angle) {
     while (angle > (float)M_PI)  angle -= 2.0f * (float)M_PI;
-    while (angle < -(float)M_PI) angle += 2.0f * (float)M_PI;
+    while (angle <= -(float)M_PI) angle += 2.0f * (float)M_PI;
     return angle;
 }
 
@@ -142,10 +142,10 @@ static void motor_write(int pin1, int ch1, int pin2, int ch2, float cmd, bool in
 static uint32_t s_fwdRampStartMs = 0;
 static bool     s_fwdRampActive  = false;
 
-void drive_set(float left, float right) {
+void drive_set(float left, float right, bool segmentRampApplied) {
     // Soft-start ramp (400 ms) khi bat dau chay tien 2 banh de chong boc dau lam nhac thanh TCRT5000L khoi mat bat.
     // Giu nguyen phan chenh lech lai (steer = (left - right)/2) va phanh dung tuc thoi khi left <= 0 hoac right <= 0.
-    if (left > 0.5f && right > 0.5f) {
+    if (!segmentRampApplied && left > 0.5f && right > 0.5f) {
         const uint32_t nowMs = millis();
         if (!s_fwdRampActive) {
             s_fwdRampActive = true;
@@ -165,6 +165,10 @@ void drive_set(float left, float right) {
         s_fwdRampActive = false;
     }
 
+    if (segmentRampApplied) {
+        left = constrain(left, 0.f, (float)MAX_DRIVE_PWM);
+        right = constrain(right, 0.f, (float)MAX_DRIVE_PWM);
+    }
     s_cmdL = left; s_cmdR = right;
     float a = MOTOR_A_IS_LEFT ? left : right;
     float b = MOTOR_A_IS_LEFT ? right : left;

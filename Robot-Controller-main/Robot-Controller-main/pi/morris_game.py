@@ -39,6 +39,7 @@ class GameState:
     is_draw: bool = False
     draw_reason: Optional[str] = None
     move_count: int = 0
+    debug_limits: Optional[Tuple[int, int]] = None
     history: Tuple[Tuple[Board, Player], ...] = ()
 
 
@@ -114,6 +115,11 @@ def apply_move(state: GameState, move: Move) -> GameState:
     next_phase = "move" if count_pieces(next_board, 1) == 3 and count_pieces(next_board, 2) == 3 else "drop"
     next_player = 2 if move.player == 1 else 1
 
+    if state.debug_limits is not None:
+        if state.debug_limits[next_player - 1] == 0:
+            next_player = move.player
+        next_phase = "drop" if next_board.count(next_player) < state.debug_limits[next_player - 1] else "move"
+
     # Track board+turn repetition once all 6 pieces are on the board (move phase)
     if next_phase == "move":
         state_key = (next_board, next_player)
@@ -157,4 +163,5 @@ def apply_move(state: GameState, move: Move) -> GameState:
         draw_reason=None,
         move_count=next_move_count,
         history=next_history,
+        debug_limits=state.debug_limits,
     )

@@ -6,7 +6,8 @@
 #include <esp_now.h>
 #include "espnow_protocol.h"
 
-#define MAX_ROBOTS 6
+#include "../common/robot_macs.h"
+#define MAX_ROBOTS ROBOT_MAC_COUNT
 
 // EventGroup bit masks tren xRobotAckEvent:
 //   Bits 0..5  : Tin hieu ACK thanh cong (REACHED / ARRIVED / PONG) cho xe 1..6
@@ -24,16 +25,6 @@
 // MAC cua Coordinator (ESP32-CAM) - cac xe dang ky lam peer duy nhat
 // static const uint8_t COORDINATOR_MAC[6] = {0xD4, 0xE9, 0xF4, 0xE9, 0x41, 0x9C};
 static const uint8_t COORDINATOR_MAC[6] = {0x38, 0x18, 0x2B, 0xB1, 0xBC, 0xE4};
-
-// MAC thuc te 6 xe. Xe N <-> marker ArUco ID N (xe 1 = QR id 1, ...).
-static const uint8_t ROBOT_MACS[MAX_ROBOTS][6] = {
-    {0x70, 0x4B, 0xCA, 0x6D, 0x8F, 0xAC},  // Xe 1 (Team 1) 70:4B:CA:6D:8F:AC
-    {0xA8, 0x42, 0xE3, 0x4A, 0x29, 0xAC},  // Xe 2 (Team 1) A8:42:E3:4A:29:AC
-    {0xCC, 0xDB, 0xA7, 0x2D, 0xD6, 0x4C},  // Xe 3 (Team 1) CC:DB:A7:2D:D6:4C
-    {0xF0, 0x08, 0xD1, 0x7C, 0x13, 0xD8},  // Xe 4 (Team 2) F0:08:D1:7C:13:D8
-    {0x04, 0x83, 0x08, 0x59, 0x43, 0x6C},  // Xe 5 (Team 2) 04:83:08:59:43:6C
-    {0xB0, 0x3F, 0xD3, 0x5B, 0x44, 0x60},  // Xe 6 (Team 2) B0:3F:D3:5B:44:60
-};
 
 typedef enum : uint8_t {
     RSTATE_IDLE    = 0,

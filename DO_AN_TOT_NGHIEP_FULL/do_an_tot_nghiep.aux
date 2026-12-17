@@ -19,6 +19,7 @@
     {1}{336.76123pt}}
 \@writefile{toc}{\contentsline {chapter}{DANH MỤC CÁC KÝ HIỆU VÀ CHỮ VIẾT TẮT}{xv}{chapter*.12}\protected@file@percent }
 \@writefile{toc}{\contentsline {chapter}{DANH MỤC CÁC BẢNG}{xviii}{chapter*.13}\protected@file@percent }
+\citation{raspberrypi5}
 \@writefile{toc}{\contentsline {chapter}{DANH MỤC CÁC HÌNH VẼ}{xx}{chapter*.14}\protected@file@percent }
 \@writefile{toc}{\contentsline {chapter}{MỞ ĐẦU}{1}{chapter*.15}\protected@file@percent }
 \citation{yan2013survey}
@@ -132,8 +133,9 @@
 \@writefile{toc}{\contentsline {subsection}{\numberline {2.4.3}Ví dụ minh họa điều phối nhường đường dây chuyền}{26}{subsection.2.4.3}\protected@file@percent }
 \citation{garrido2014aruco}
 \@writefile{toc}{\contentsline {section}{\numberline {2.5}Thiết kế hệ thống nhận thức và định vị robot}{27}{section.2.5}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsection}{\numberline {2.5.1}Bố trí camera độ cao $1400\text  { mm}$, nhận diện thẻ ArUco và nắn phẳng đẳng hướng}{27}{subsection.2.5.1}\protected@file@percent }
-\newlabel{eq:isotropic_warp}{{2.8}{27}{Bố trí camera độ cao $1400\text { mm}$, nhận diện thẻ ArUco và nắn phẳng đẳng hướng}{equation.2.8}{}}
+\newlabel{sec:vision_system}{{2.5}{27}{Thiết kế hệ thống nhận thức và định vị robot}{section.2.5}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.5.1}Bố trí camera, nhận diện thẻ ArUco và nắn phẳng ảnh sa bàn}{27}{subsection.2.5.1}\protected@file@percent }
+\newlabel{eq:isotropic_warp}{{2.8}{27}{Bố trí camera, nhận diện thẻ ArUco và nắn phẳng ảnh sa bàn}{equation.2.8}{}}
 \@writefile{lot}{\contentsline {table}{\numberline {2.3}{\ignorespaces Quy ước tọa độ và chiều dương của góc quay}}{28}{table.caption.24}\protected@file@percent }
 \newlabel{tab:he_quy_chieu}{{2.3}{28}{Quy ước tọa độ và chiều dương của góc quay}{table.caption.24}{}}
 \@writefile{toc}{\contentsline {subsection}{\numberline {2.5.2}Mô hình định vị chiếu phẳng 3D bù thị sai độ cao thẻ xe}{28}{subsection.2.5.2}\protected@file@percent }
@@ -142,10 +144,13 @@
 \newlabel{eq:3d_planar_projection}{{2.9}{29}{Mô hình định vị chiếu phẳng 3D bù thị sai độ cao thẻ xe}{equation.2.9}{}}
 \@writefile{toc}{\contentsline {section}{\numberline {2.6}Thiết kế phần cứng hệ thống}{29}{section.2.6}\protected@file@percent }
 \@writefile{toc}{\contentsline {subsection}{\numberline {2.6.1}Giới thiệu các linh kiện phần cứng cơ bản}{29}{subsection.2.6.1}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {2.6}{\ignorespaces Máy tính nhúng Raspberry Pi 3 Model B dùng làm nền tảng xử lý trung tâm}}{30}{figure.caption.26}\protected@file@percent }
-\newlabel{fig:lk_pi3b}{{2.6}{30}{Máy tính nhúng Raspberry Pi 3 Model B dùng làm nền tảng xử lý trung tâm}{figure.caption.26}{}}
-\@writefile{lof}{\contentsline {figure}{\numberline {2.7}{\ignorespaces Hai mặt của bo phát triển ESP32 DevKit V1}}{31}{figure.caption.27}\protected@file@percent }
-\newlabel{fig:lk_esp32}{{2.7}{31}{Hai mặt của bo phát triển ESP32 DevKit V1}{figure.caption.27}{}}
+\citation{raspberrypi5}
+\citation{raspberrypi5}
+\citation{raspberrypi5}
+\@writefile{lof}{\contentsline {figure}{\numberline {2.6}{\ignorespaces Máy tính nhúng Raspberry Pi 5 dùng làm nền tảng xử lý trung tâm \cite  {raspberrypi5}}}{30}{figure.caption.26}\protected@file@percent }
+\newlabel{fig:lk_pi5}{{2.6}{30}{Máy tính nhúng Raspberry Pi 5 dùng làm nền tảng xử lý trung tâm \cite {raspberrypi5}}{figure.caption.26}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {2.7}{\ignorespaces Module ESP32 DevKit V1}}{31}{figure.caption.27}\protected@file@percent }
+\newlabel{fig:lk_esp32}{{2.7}{31}{Module ESP32 DevKit V1}{figure.caption.27}{}}
 \@writefile{lof}{\contentsline {figure}{\numberline {2.8}{\ignorespaces Mô-đun DRV8833 và nguyên tắc kết nối hai động cơ DC}}{32}{figure.caption.28}\protected@file@percent }
 \newlabel{fig:lk_drv8833}{{2.8}{32}{Mô-đun DRV8833 và nguyên tắc kết nối hai động cơ DC}{figure.caption.28}{}}
 \@writefile{lof}{\contentsline {figure}{\numberline {2.9}{\ignorespaces Động cơ N20 với hộp giảm tốc và encoder gắn phía sau}}{32}{figure.caption.29}\protected@file@percent }
@@ -189,25 +194,25 @@
 \newlabel{fig:robot_rtos}{{2.21}{43}{Kiến trúc tách lớp bất đồng bộ giữa truyền thông, ngắt IRAM và điều khiển $200\text { Hz}$ trên Robot ESP32}{figure.caption.42}{}}
 \@writefile{lof}{\contentsline {figure}{\numberline {2.22}{\ignorespaces Kiến trúc đa nhiệm 5 tác vụ FreeRTOS trên 2 nhân của bộ điều phối ESP32 Coordinator}}{44}{figure.caption.43}\protected@file@percent }
 \newlabel{fig:coord_rtos}{{2.22}{44}{Kiến trúc đa nhiệm 5 tác vụ FreeRTOS trên 2 nhân của bộ điều phối ESP32 Coordinator}{figure.caption.43}{}}
-\@writefile{lot}{\contentsline {table}{\numberline {2.5}{\ignorespaces Cấu hình phân bổ nhân, mức ưu tiên, ngăn xếp và vai trò của 5 tác vụ FreeRTOS trên Coordinator}}{44}{table.caption.44}\protected@file@percent }
-\newlabel{tab:coord_rtos_table}{{2.5}{44}{Cấu hình phân bổ nhân, mức ưu tiên, ngăn xếp và vai trò của 5 tác vụ FreeRTOS trên Coordinator}{table.caption.44}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {2.5}{\ignorespaces Cấu hình phân bổ nhân, mức ưu tiên, ngăn xếp và vai trò của 5 tác vụ FreeRTOS trên Coordinator}}{45}{table.caption.44}\protected@file@percent }
+\newlabel{tab:coord_rtos_table}{{2.5}{45}{Cấu hình phân bổ nhân, mức ưu tiên, ngăn xếp và vai trò của 5 tác vụ FreeRTOS trên Coordinator}{table.caption.44}{}}
 \@writefile{toc}{\contentsline {subsection}{\numberline {2.7.3}Thiết kế giao thức truyền thông hai tầng và Giao diện giám sát Web}{45}{subsection.2.7.3}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {2.23}{\ignorespaces Cấu trúc trường byte của giao thức nhị phân ESP-NOW hai chiều giữa Coordinator và 6 Robot}}{45}{figure.caption.45}\protected@file@percent }
-\newlabel{fig:espnow_frames}{{2.23}{45}{Cấu trúc trường byte của giao thức nhị phân ESP-NOW hai chiều giữa Coordinator và 6 Robot}{figure.caption.45}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {2.23}{\ignorespaces Cấu trúc trường byte của giao thức nhị phân ESP-NOW hai chiều giữa Coordinator và 6 Robot}}{46}{figure.caption.45}\protected@file@percent }
+\newlabel{fig:espnow_frames}{{2.23}{46}{Cấu trúc trường byte của giao thức nhị phân ESP-NOW hai chiều giữa Coordinator và 6 Robot}{figure.caption.45}{}}
 \@writefile{lof}{\contentsline {figure}{\numberline {2.24}{\ignorespaces Giao diện giám sát và điều khiển hệ thống đa robot qua trình duyệt Web}}{46}{figure.caption.46}\protected@file@percent }
 \newlabel{fig:web_ui_combined}{{2.24}{46}{Giao diện giám sát và điều khiển hệ thống đa robot qua trình duyệt Web}{figure.caption.46}{}}
-\@writefile{lot}{\contentsline {table}{\numberline {2.6}{\ignorespaces Các giao diện kết nối của ESP32 Coordinator}}{46}{table.caption.47}\protected@file@percent }
-\newlabel{tab:ket_noi_coordinator}{{2.6}{46}{Các giao diện kết nối của ESP32 Coordinator}{table.caption.47}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {2.7.4}Tích hợp phần mềm trung tâm trên Raspberry Pi 3}{46}{subsection.2.7.4}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {2.6}{\ignorespaces Các giao diện kết nối của ESP32 Coordinator}}{47}{table.caption.47}\protected@file@percent }
+\newlabel{tab:ket_noi_coordinator}{{2.6}{47}{Các giao diện kết nối của ESP32 Coordinator}{table.caption.47}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.7.4}Tích hợp phần mềm trung tâm trên Raspberry Pi 5}{47}{subsection.2.7.4}\protected@file@percent }
 \@writefile{toc}{\contentsline {paragraph}{Tổ chức mã nguồn và tái lập một lượt thử.}{47}{paragraph*.48}\protected@file@percent }
-\@writefile{lot}{\contentsline {table}{\numberline {2.7}{\ignorespaces Đường đi của dữ liệu qua các mô-đun phần mềm}}{47}{table.caption.49}\protected@file@percent }
-\newlabel{tab:duong_du_lieu}{{2.7}{47}{Đường đi của dữ liệu qua các mô-đun phần mềm}{table.caption.49}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {2.7}{\ignorespaces Đường đi của dữ liệu qua các mô-đun phần mềm}}{48}{table.caption.49}\protected@file@percent }
+\newlabel{tab:duong_du_lieu}{{2.7}{48}{Đường đi của dữ liệu qua các mô-đun phần mềm}{table.caption.49}{}}
 \@writefile{toc}{\contentsline {section}{\numberline {2.8}Tích hợp hệ thống}{48}{section.2.8}\protected@file@percent }
 \@writefile{toc}{\contentsline {subsection}{\numberline {2.8.1}Quy trình tích hợp phần cứng -- phần mềm theo từng tầng}{48}{subsection.2.8.1}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsection}{\numberline {2.8.2}Chu trình vận hành khép kín và cơ chế xác minh -- hiệu chỉnh liên phân hệ}{48}{subsection.2.8.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.8.2}Chu trình vận hành khép kín và cơ chế xác minh -- hiệu chỉnh liên phân hệ}{49}{subsection.2.8.2}\protected@file@percent }
 \@writefile{lof}{\contentsline {figure}{\numberline {2.25}{\ignorespaces Biểu đồ trình tự tích hợp khép kín một chu kỳ nước đi và cơ chế giám sát -- xác minh hai tầng}}{49}{figure.caption.50}\protected@file@percent }
 \newlabel{fig:closed_loop_sequence}{{2.25}{49}{Biểu đồ trình tự tích hợp khép kín một chu kỳ nước đi và cơ chế giám sát -- xác minh hai tầng}{figure.caption.50}{}}
-\@writefile{toc}{\contentsline {section}{\numberline {2.9}Kết luận chương 2}{49}{section.2.9}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {2.9}Kết luận chương 2}{50}{section.2.9}\protected@file@percent }
 \@writefile{toc}{\contentsline {chapter}{\numberline {3}THỰC NGHIỆM VÀ ĐÁNH GIÁ KẾT QUẢ}{51}{chapter.3}\protected@file@percent }
 \@writefile{lof}{\addvspace {10\p@ }}
 \@writefile{lot}{\addvspace {10\p@ }}
@@ -232,7 +237,7 @@
 \newlabel{tab:minimax_depth_scaling}{{3.4}{56}{Ảnh hưởng của độ sâu tìm kiếm $d$ đến chi phí tính toán và tỷ lệ chọn đúng nước đi tối ưu lý thuyết}{table.caption.57}{}}
 \@writefile{lof}{\contentsline {figure}{\numberline {3.3}{\ignorespaces Biểu đồ thực nghiệm tách biệt thành phần tối ưu tại $d = 6$ và quan hệ độ chính xác -- thời gian theo độ sâu $d$}}{56}{figure.caption.58}\protected@file@percent }
 \newlabel{fig:chart_minimax}{{3.3}{56}{Biểu đồ thực nghiệm tách biệt thành phần tối ưu tại $d = 6$ và quan hệ độ chính xác -- thời gian theo độ sâu $d$}{figure.caption.58}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {3.2.3}Đánh giá hiệu quả cơ chế tra cứu kinh nghiệm đối xứng $D_4$}{56}{subsection.3.2.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.2.3}Đánh giá hiệu quả cơ chế tra cứu kinh nghiệm đối xứng $D_4$}{57}{subsection.3.2.3}\protected@file@percent }
 \@writefile{toc}{\contentsline {section}{\numberline {3.3}Thực nghiệm và đánh giá thuật toán điều phối đa robot}{57}{section.3.3}\protected@file@percent }
 \@writefile{lot}{\contentsline {table}{\numberline {3.5}{\ignorespaces Kết quả thực nghiệm 4 kịch bản quy hoạch đường đi và điều phối nhường đường đa robot ($N = 15$ lượt/kịch bản)}}{58}{table.caption.59}\protected@file@percent }
 \newlabel{tab:exp_coordination}{{3.5}{58}{Kết quả thực nghiệm 4 kịch bản quy hoạch đường đi và điều phối nhường đường đa robot ($N = 15$ lượt/kịch bản)}{table.caption.59}{}}
@@ -285,5 +290,7 @@
 \bibcite{espressif2024esp32}{17}
 \bibcite{ti2015drv8833}{18}
 \bibcite{invensense2013mpu6050}{19}
+\bibcite{raspberrypi5}{20}
+\citation{raspberrypi5}
 \@writefile{toc}{\contentsline {chapter}{PHỤ LỤC}{71}{appendix*.71}\protected@file@percent }
 \gdef \@abspage@last{96}

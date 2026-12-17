@@ -7,6 +7,20 @@ from .morris_game import IllegalMove, Move
 
 
 class BackendTests(unittest.TestCase):
+    def test_debug_minimax_with_two_online_robots_yields_and_restores_gateway(self):
+        from unittest.mock import Mock, patch
+        backend = MorrisBackend()
+        backend.transport = Mock(camera_control=True)
+        backend.transport.ping_roster.return_value = {"online_ids": [1, 4]}
+        locations = {1: ("bay_1", {"heading_rad": 0}), 4: (0, {"heading_rad": 0})}
+        with patch.object(backend, "_camera_locations", return_value=locations), patch.object(
+                backend, "_execute_motion") as motion:
+            backend.debug_ai_move()
+        self.assertEqual([call.args[0].robot_id for call in motion.call_args_list], [4, 1, 4])
+        self.assertEqual(motion.call_args_list[-1].args[2], 0)
+        self.assertEqual(backend.state.board.count(1), 1)
+        self.assertEqual(backend.state.board[0], 2)
+
     def test_pva_honors_human_team_and_first_player(self):
         backend = MorrisBackend()
         backend.join_game("pva", player_team=2, first_player=2)

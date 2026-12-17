@@ -10,16 +10,16 @@ Toàn bộ các thực nghiệm trong chương này được tiến hành trên 
 
 \begin{figure}[H]
 \centering
-\begin{minipage}{0.485\textwidth}
+\begin{minipage}[b]{0.485\textwidth}
   \centering
   \includegraphics[width=\textwidth]{banco.png}
-  \par\vspace{2pt}{\footnotesize a) Sa bàn số hóa $1362 \times 1022\text{ mm}$ ($9$ nút lưới $450\text{ mm}$ và $6$ ô chờ)}
+  \par\vspace{4pt}{\footnotesize a) Sa bàn và chín nút trên lưới cờ}
 \end{minipage}
 \hfill
-\begin{minipage}{0.485\textwidth}
+\begin{minipage}[b]{0.485\textwidth}
   \centering
   \includegraphics[width=\textwidth]{vitrixe.png}
-  \par\vspace{2pt}{\footnotesize b) Bố trí 6 thẻ robot và 4 mốc góc ArUco ($G_{90}\dots G_{93}$)}
+  \par\vspace{4pt}{\footnotesize b) Sáu thẻ xe và bốn mốc góc}
 \end{minipage}
 \caption{Mô hình không gian sa bàn thực nghiệm, hệ trục tọa độ chuẩn và bố trí thẻ định vị ArUco}
 \label{fig:exp_arena_setup}
@@ -27,11 +27,11 @@ Toàn bộ các thực nghiệm trong chương này được tiến hành trên 
 
 Cấu hình chi tiết của môi trường đo kiểm gồm:
 \begin{itemize}
-  \item \textbf{Hệ thống thị giác trên cao:} Camera IP Webcam thu luồng MJPEG độ phân giải $720 \times 480\text{ px}$, treo cố định ở độ cao thực tế $H_{\text{cam}} = 1400\text{ mm}$ so với mặt sàn ($Z = 0$), tọa độ hình chiếu thẳng đứng của tâm ống kính trong hệ quy chiếu gốc $A1(0;0)$ được đo xác lập tại $(X_{\text{nadir}}, Y_{\text{nadir}}) = (451;\ 992)\text{ mm}$, chiều cao thẻ ArUco \texttt{DICT\_5X5\_100} trên nóc mỗi robot là $h_{\text{tag}} = 60\text{ mm}$.
-  \item \textbf{Tầng xử lý trung tâm và truyền thông:} Máy chủ điều hành chạy dịch vụ Python (\texttt{camera\_service}, \texttt{backend}, \texttt{minimax}, \texttt{board\_planner}, \texttt{serial\_coordinator}) kết nối qua cáp USB--UART (cổng UART số 0) ($115200\text{ bps}$) tới ESP32 Coordinator (\texttt{MAC 38:18:2B:B1:BC:E4}, FreeRTOS 5 tác vụ) và giao tiếp không dây ESP-NOW kênh 1 ($2{,}4\text{ GHz}$) với 6 xe tự hành ESP32-WROOM-32D.
+  \item \textbf{Bố trí hệ thống thị giác trên cao.} Điện thoại đặt trên giá cố định ở độ cao danh định $1400$ mm so với mặt sa bàn. Ứng dụng IP Webcam truyền luồng MJPEG $720\times480$ px. Bốn mốc ArUco 90--93 nằm trên mặt bạt, còn thẻ 1--6 đặt trên nóc xe ở độ cao $60$ mm. Theo quy ước tại Mục~\ref{sec:vision_system}, cấu hình phẳng sử dụng hình chiếu tâm ống kính $\mathbf n=(451,992)$ mm tính từ A1. Với cấu hình 3D, chương trình ước lượng tư thế camera từ bốn mốc và bộ nội tham số đã hiệu chuẩn.
+  \item \textbf{Tầng xử lý trung tâm và truyền thông:} Máy chủ điều hành chạy dịch vụ Python kết nối qua cáp USB--UART (cổng UART0) ($115200\text{ bps}$) tới ESP32 Coordinator (\texttt{MAC 38:18:2B:B1:BC:E4}, FreeRTOS 5 tác vụ) và giao tiếp không dây ESP-NOW kênh 1 ($2{,}4\text{ GHz}$) với 6 xe tự hành ESP32-WROOM-32D.
 \end{itemize}
 
-Hình~\ref{fig:sa_ban_thuc_te} minh họa cách bố trí thiết bị thu ảnh trong quá trình thực nghiệm. Điện thoại được cố định trên giá đỡ phía trên sa bàn và chạy ứng dụng IP Webcam. Các mốc ArUco ở bốn góc xác lập hệ tọa độ bàn cờ, còn thẻ gắn trên mỗi robot cho phép hệ thống nhận diện xe và ước lượng vị trí, góc hướng của xe trên mặt bàn.
+Hình~\ref{fig:sa_ban_thuc_te} cho thấy vị trí giá đỡ và vùng quan sát trên màn hình điện thoại. Trước mỗi đợt đo, cần kiểm tra cả bốn mốc góc trong ảnh nguồn và xác nhận trạng thái hiệu chuẩn trên giao diện giám sát.
 
 \begin{figure}[H]
 \centering
@@ -40,7 +40,7 @@ Hình~\ref{fig:sa_ban_thuc_te} minh họa cách bố trí thiết bị thu ảnh
 \label{fig:sa_ban_thuc_te}
 \end{figure}
 
-Raspberry Pi 3 Model B là thiết bị trung tâm theo thiết kế. Các bảng hiệu năng dưới đây ghi kết quả của phiên thử; hồ sơ hiện có chưa xác định đủ cấu hình máy của từng phép đo. Vì vậy chưa thể quy trực tiếp tốc độ khung hình và thời gian Minimax cho Pi 3 khi hai tác vụ chạy đồng thời.
+Thiết kế cập nhật sử dụng Raspberry Pi 5 làm máy tính trung tâm. Hồ sơ của các phiên đo trước chưa ghi đầy đủ cấu hình máy chạy từng phép thử. Vì vậy, các bảng dưới đây mô tả kết quả của từng phiên đo và chưa đủ cơ sở để kết luận về tốc độ xử lý trên Raspberry Pi 5 khi chạy đồng thời dịch vụ thị giác và Minimax.
 
 \subsection{Phương pháp đo đạc và bộ chỉ số đánh giá định lượng}
 Để đảm bảo tính khách quan và khả năng tái lập khoa học, mọi kịch bản thực nghiệm đều tuân thủ nguyên tắc \textbf{cô lập từng biến số độc lập} (\textit{controlled experimentation}): khi đánh giá tác động của một kỹ thuật tối ưu hoặc một chế độ hiệu chuẩn, toàn bộ tập dữ liệu đầu vào và các tham số còn lại được giữ cố định. Các đại lượng đo lặp lại nhiều lần được báo cáo đầy đủ cỡ mẫu $N$, giá trị trung bình $\mu$, độ lệch chuẩn $\sigma$ và giá trị cực đại. Bảng~\ref{tab:eval_metrics_spec} tổng hợp hệ thống chỉ số đánh giá cho từng phân hệ.
@@ -188,7 +188,7 @@ $\mathbf{d = 8}$ & $\mathbf{2149{,}8 \pm 631{,}1}$ & $\mathbf{3666}$ & $\mathbf{
 
   % --- Panel (b): Accuracy & Time across depths ---
   \begin{scope}[xshift=7.35cm]
-    \node[font=\footnotesize\bfseries] at (3.25, 4.75) {(b) Độ chính xác tối ưu ($N_{\text{tac}}=250$) \& Thời gian};
+    \node[font=\footnotesize\bfseries] at (3.25,4.75) {(b) Tỷ lệ chọn nước tối ưu và thời gian tính};
  
     \draw[->, >=Stealth, line width=0.75pt, green!50!black] (0.6,0.5) -- (0.6,4.1) node[above, font=\tiny] {Tối ưu (\%)};
     \draw[->, >=Stealth, line width=0.75pt, orange!80!black] (5.9,0.5) -- (5.9,4.1) node[above, font=\tiny] {ms};
@@ -227,7 +227,7 @@ $\mathbf{d = 8}$ & $\mathbf{2149{,}8 \pm 631{,}1}$ & $\mathbf{3666}$ & $\mathbf{
     }
   \end{scope}
 \end{tikzpicture}
-\caption[Biểu đồ thực nghiệm tách biệt thành phần tối ưu tại $d = 6$ và quan hệ độ chính xác -- thời gian theo độ sâu $d$]{Biểu đồ thực nghiệm tách biệt thành phần tối ưu tại $d = 6$ và quan hệ độ chính xác -- thời gian theo độ sâu $d$. So sánh số nút duyệt với thời gian tính ở cùng độ sâu trước khi xét ảnh hưởng của độ sâu.}
+\caption[Biểu đồ thực nghiệm tách biệt thành phần tối ưu tại $d = 6$ và quan hệ độ chính xác -- thời gian theo độ sâu $d$]{Biểu đồ thực nghiệm tách biệt thành phần tối ưu tại $d = 6$ và quan hệ độ chính xác -- thời gian theo độ sâu $d$. Phần (a) so sánh số nút đã duyệt trên 50 thế cờ. Phần (b) thể hiện tỷ lệ chọn nước đi tối ưu trên 250 thế cờ và thời gian tính theo độ sâu.}
 \label{fig:chart_minimax}
 \end{figure}
 
@@ -320,7 +320,8 @@ Sau khi thực hiện hiệu chuẩn 4 mốc góc chuẩn xác trên khung ảnh
 \caption{Đối chứng độ chính xác định vị trước và sau hiệu chuẩn chiếu phẳng 3D (\texttt{measured\_planar}, $H_{\text{cam}} = 1400\text{ mm}$)}
 \label{tab:cam_3d_postcalib}
 \footnotesize
-\begin{tabular}{|C{0.95cm}|C{1.95cm}|C{2.05cm}|C{2.35cm}|C{1.75cm}|C{1.65cm}|C{1.95cm}|}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{|C{0.95cm}|C{2.13cm}|C{2.05cm}|C{2.35cm}|C{1.98cm}|C{1.65cm}|C{1.95cm}|}
 \hline
 \textbf{Nút đo} & \textbf{Tọa độ chuẩn (mm)} & \textbf{Sai số trước hiệu chuẩn} & \textbf{Tọa độ chiếu 3D đo được (mm)} & \textbf{$(\Delta X;\ \Delta Y)$ sau 3D (mm)} & \textbf{Sai số sau 3D $\lVert\mathbf{e}\rVert_2$} & \textbf{Mức giảm sai số / Góc hướng} \\
 \hline
@@ -336,7 +337,7 @@ $B2$ & $(450{,}0;\ 450{,}0)$ & $25{,}8\text{ mm}$ & $(457{,}7;\ 445{,}0)$ & $(+7
 \begin{tikzpicture}[font=\scriptsize]
   % Panel (a): 7-node error distribution before 3D recalibration
   \begin{scope}[xshift=0cm]
-    \node[font=\footnotesize\bfseries] at (2.9, 4.8) {(a) Phân bố sai số tại 7 nút khi chưa hiệu chuẩn 3D};
+    \node[font=\footnotesize\bfseries] at (2.9,4.8) {(a) Sai số tại bảy nút trước hiệu chuẩn};
     \draw[->, >=Stealth, line width=0.75pt] (0.55,0.5) -- (0.55,4.0) node[above, font=\tiny] {mm};
     \draw[->, >=Stealth, line width=0.75pt] (0.55,0.5) -- (6.15,0.5);
     % Scale: 100 mm = 3.2 cm => 1 mm = 0.032 cm
@@ -357,7 +358,7 @@ $B2$ & $(450{,}0;\ 450{,}0)$ & $25{,}8\text{ mm}$ & $(457{,}7;\ 445{,}0)$ & $(+7
 
   % Panel (b): Before vs Preview-shift vs Calibrated 3D Planar Projection
   \begin{scope}[xshift=7.45cm]
-    \node[font=\footnotesize\bfseries] at (3.4, 4.8) {(b) Đối chứng trước \& sau chiếu phẳng 3D ($1400\text{ mm}$)};
+    \node[font=\footnotesize\bfseries] at (3.4,4.8) {(b) Sai số trước và sau hiệu chuẩn};
     \draw[->, >=Stealth, line width=0.75pt] (0.55,0.5) -- (0.55,4.0) node[above, font=\tiny] {mm};
     \draw[->, >=Stealth, line width=0.75pt] (0.55,0.5) -- (5.95,0.5);
     \foreach \mm/\yv in {20/1.14, 40/1.78, 60/2.42, 80/3.06} {
@@ -429,7 +430,7 @@ Việc nâng ngưỡng bù vùng chết quay tại chỗ lên \texttt{MIN\_TURN\
 \begin{tikzpicture}[scale=0.95, transform shape, font=\scriptsize]
   % Panel (a): Stacked path distance across KB1..KB4
   \begin{scope}[xshift=0cm]
-    \node[font=\footnotesize\bfseries] at (3.1, 4.7) {(a) Phân rã quãng đường điều phối 4 kịch bản};
+    \node[font=\footnotesize\bfseries] at (3.1,4.7) {(a) Quãng đường theo từng kịch bản};
     \draw[->, >=Stealth, line width=0.75pt] (0.65,0.5) -- (0.65,3.95) node[above, font=\tiny] {mm};
     \draw[->, >=Stealth, line width=0.75pt] (0.65,0.5) -- (5.85,0.5);
     % Scale: 3000 mm = 3.0 cm => 1000 mm = 1.0 cm
@@ -464,7 +465,7 @@ Việc nâng ngưỡng bù vùng chết quay tại chỗ lên \texttt{MIN\_TURN\
 
   % Panel (b): Open-loop vs Closed-loop stopping error
   \begin{scope}[xshift=7.3cm]
-    \node[font=\footnotesize\bfseries] at (3.1, 4.7) {(b) Sai số dừng đích vòng hở vs khép kín ($N=30$)};
+    \node[font=\footnotesize\bfseries] at (3.1,4.7) {(b) Sai số dừng của hai chế độ điều khiển};
     \draw[->, >=Stealth, line width=0.75pt] (0.65,0.5) -- (0.65,3.95) node[above, font=\tiny] {mm};
     \draw[->, >=Stealth, line width=0.75pt] (0.65,0.5) -- (5.85,0.5);
     % Scale: 45 mm = 3.15 cm => 1 mm = 0.07 cm
@@ -500,7 +501,7 @@ Việc nâng ngưỡng bù vùng chết quay tại chỗ lên \texttt{MIN\_TURN\
     \node[right, font=\tiny\bfseries] at (2.65,3.70) {Lai khép kín};
   \end{scope}
 \end{tikzpicture}
-\caption[Biểu đồ phân rã quãng đường điều phối 4 kịch bản đa robot và đối chứng sai số dừng tâm nút]{Biểu đồ phân rã quãng đường điều phối 4 kịch bản đa robot và đối chứng sai số dừng tâm nút. Tổng quãng đường gồm cả chuyển động nhường và hoàn trả của các xe phụ.}
+\caption[Biểu đồ phân rã quãng đường điều phối 4 kịch bản đa robot và đối chứng sai số dừng tâm nút]{Biểu đồ phân rã quãng đường điều phối 4 kịch bản đa robot và đối chứng sai số dừng tâm nút. Phần (a) tính cả quãng đường nhường và hoàn trả của xe phụ. Phần (b) so sánh sai số dừng của hai chế độ điều khiển với 30 lượt đo mỗi chặng.}
 \label{fig:chart_coord_motion}
 \end{figure}
 

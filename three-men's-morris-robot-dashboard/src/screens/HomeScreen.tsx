@@ -29,7 +29,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <span className="text-[11px] font-mono tracking-wider text-cyan-400 font-bold block">
               ĐỒ ÁN TỐT NGHIỆP • D22 KỸ THUẬT ĐIỆN TỬ - PTIT
             </span>
-            <span className="text-xs text-slate-400">SV: Dương Sơn Quang • MSV: B22DCDT238</span>
+            <div className="text-xs leading-5 text-slate-400">
+              <p>Dương Sơn Quang - B22DCDT238</p>
+              <p>Trương Hoàng Phúc - B22DCDT234</p>
+            </div>
           </div>
         </div>
 
@@ -73,7 +76,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </div>
           {/* Sparkles pill */}
           <div className="absolute -bottom-2 -right-2 bg-emerald-500 text-slate-950 px-2.5 py-0.5 rounded-full text-[10px] font-black tracking-wider uppercase flex items-center gap-1 shadow-md">
-            <Sparkles className="w-3 h-3" /> Pi 3 & ESP32
+            <Sparkles className="w-3 h-3" /> Pi 5 & ESP32
           </div>
         </div>
 
@@ -137,7 +140,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       <footer className="w-full max-w-5xl flex flex-col sm:flex-row items-center justify-between text-[11px] text-slate-500 border-t border-slate-900 pt-4 z-10 gap-2">
         <div className="flex items-center gap-2">
           <ShieldCheck className="w-4 h-4 text-emerald-500" />
-          <span>Raspberry Pi 3 (Bộ não) & ESP32 (Coordinator) • Star Topology ESP-NOW</span>
+          <span>Raspberry Pi 5 (Bộ não) & ESP32 (Coordinator) • Star Topology ESP-NOW</span>
         </div>
         <div className="font-mono">Phiên bản Web Interface v2.4 (Embedded Flash Ready)</div>
       </footer>

@@ -6,8 +6,8 @@
 \contentsline {figure}{\numberline {2.3}{\ignorespaces Mô hình đồ thị mạng vạch vật lý $15$ đỉnh ($9$ nút bàn cờ và $6$ ô chờ) trong hệ tọa độ điều khiển gốc $A1(0;0)$}}{24}{figure.caption.22}%
 \contentsline {figure}{\numberline {2.4}{\ignorespaces Lưu đồ quy hoạch và nhường đường BFS--LIFO}}{26}{figure.caption.23}%
 \contentsline {figure}{\numberline {2.5}{\ignorespaces Mô hình hình học tia chiếu 3D và sai số thị sai hướng tâm $\Delta r$ do độ cao thẻ ArUco trên nóc robot}}{28}{figure.caption.25}%
-\contentsline {figure}{\numberline {2.6}{\ignorespaces Máy tính nhúng Raspberry Pi 3 Model B dùng làm nền tảng xử lý trung tâm}}{30}{figure.caption.26}%
-\contentsline {figure}{\numberline {2.7}{\ignorespaces Hai mặt của bo phát triển ESP32 DevKit V1}}{31}{figure.caption.27}%
+\contentsline {figure}{\numberline {2.6}{\ignorespaces Máy tính nhúng Raspberry Pi 5 dùng làm nền tảng xử lý trung tâm \cite {raspberrypi5}}}{30}{figure.caption.26}%
+\contentsline {figure}{\numberline {2.7}{\ignorespaces Module ESP32 DevKit V1}}{31}{figure.caption.27}%
 \contentsline {figure}{\numberline {2.8}{\ignorespaces Mô-đun DRV8833 và nguyên tắc kết nối hai động cơ DC}}{32}{figure.caption.28}%
 \contentsline {figure}{\numberline {2.9}{\ignorespaces Động cơ N20 với hộp giảm tốc và encoder gắn phía sau}}{32}{figure.caption.29}%
 \contentsline {figure}{\numberline {2.10}{\ignorespaces Mô-đun MPU6050 và các trục đo gắn với cảm biến}}{33}{figure.caption.30}%
@@ -23,7 +23,7 @@
 \contentsline {figure}{\numberline {2.20}{\ignorespaces Sản phẩm phần cứng thực tế của cụm 6 robot tự hành sau khi chế tạo hoàn chỉnh}}{41}{figure.caption.41}%
 \contentsline {figure}{\numberline {2.21}{\ignorespaces Kiến trúc tách lớp bất đồng bộ giữa truyền thông, ngắt IRAM và điều khiển $200\text { Hz}$ trên Robot ESP32}}{43}{figure.caption.42}%
 \contentsline {figure}{\numberline {2.22}{\ignorespaces Kiến trúc đa nhiệm 5 tác vụ FreeRTOS trên 2 nhân của bộ điều phối ESP32 Coordinator}}{44}{figure.caption.43}%
-\contentsline {figure}{\numberline {2.23}{\ignorespaces Cấu trúc trường byte của giao thức nhị phân ESP-NOW hai chiều giữa Coordinator và 6 Robot}}{45}{figure.caption.45}%
+\contentsline {figure}{\numberline {2.23}{\ignorespaces Cấu trúc trường byte của giao thức nhị phân ESP-NOW hai chiều giữa Coordinator và 6 Robot}}{46}{figure.caption.45}%
 \contentsline {figure}{\numberline {2.24}{\ignorespaces Giao diện giám sát và điều khiển hệ thống đa robot qua trình duyệt Web}}{46}{figure.caption.46}%
 \contentsline {figure}{\numberline {2.25}{\ignorespaces Biểu đồ trình tự tích hợp khép kín một chu kỳ nước đi và cơ chế giám sát -- xác minh hai tầng}}{49}{figure.caption.50}%
 \addvspace {10\p@ }

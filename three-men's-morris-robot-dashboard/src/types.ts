@@ -1,5 +1,5 @@
 // TypeScript Definitions for Three Men's Morris Autonomous Robot System
-// Đề tài tốt nghiệp: Hệ thống cờ người tự hành Raspberry Pi 3 & ESP32
+// Đề tài tốt nghiệp: Hệ thống cờ người tự hành Raspberry Pi 5 & ESP32
 
 export type ScreenType = 'home' | 'game_mode' | 'game' | 'dashboard' | 'settings';
 

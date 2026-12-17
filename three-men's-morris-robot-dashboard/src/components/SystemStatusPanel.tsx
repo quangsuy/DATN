@@ -19,7 +19,7 @@ export const SystemStatusPanel: React.FC<SystemStatusPanelProps> = ({
             <Cpu className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="font-bold text-white text-base">Bộ Điều Khiển Raspberry Pi 3 & ESP32 Coordinator</h3>
+            <h3 className="font-bold text-white text-base">Bộ Điều Khiển Raspberry Pi 5 & ESP32 Coordinator</h3>
             <p className="text-xs text-slate-400 font-mono">Đồ án tốt nghiệp: Học viện CN Bưu chính Viễn thông</p>
           </div>
         </div>
@@ -46,14 +46,14 @@ export const SystemStatusPanel: React.FC<SystemStatusPanelProps> = ({
         {/* Hardware Architecture */}
         <div className="bg-slate-950/60 p-3 rounded-2xl border border-slate-800/80">
           <div className="flex items-center justify-between text-xs text-slate-400 mb-1">
-            <span>Raspberry Pi 3</span>
+            <span>Raspberry Pi 5</span>
             <Zap className="w-3.5 h-3.5 text-amber-400" />
           </div>
           <p className="text-xs font-mono font-bold text-emerald-400 flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
             {telemetry.simulationMode ? 'SIMULATED' : 'ONLINE'}
           </p>
-          <span className="text-[10px] text-slate-500 font-mono">Pi 3 & ESP32 Coord</span>
+          <span className="text-[10px] text-slate-500 font-mono">Pi 5 & ESP32 Coord</span>
         </div>
 
         {/* Wi-Fi */}

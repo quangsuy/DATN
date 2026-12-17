@@ -11,7 +11,7 @@
 \begin{enumerate}
   \item \textbf{Về thuật toán ra quyết định đối kháng Minimax:} Đã mô hình hóa chặt chẽ không gian $5.390$ trạng thái hợp lệ của trò chơi Cờ ba quân, xây dựng hàm lượng giá đa tiêu chí phân tầng trọng số có cơ sở hình học rõ ràng, tích hợp đồng bộ cắt tỉa Alpha-Beta, sắp xếp nước đi ưu tiên 1 bước, bảng băm chuyển vị ba nhãn cận và cơ chế bảng tra cứu kinh nghiệm lịch sử theo nhóm đối xứng $D_4$. Thực nghiệm đối chứng cho thấy bộ giải giảm $83{,}3\%$ số nút duyệt ở cùng độ sâu $d = 6$, đạt tỷ lệ bảo toàn nước đi tối ưu $100\%$ trên tập $250$ thế cờ chiến thuật ở độ sâu $d = 8$ với thời gian phản hồi trung bình $51{,}04\text{ ms}$.
   \item \textbf{Về quy hoạch đường đi và điều phối đa robot:} Đã đề xuất và hiện thực hóa giải thuật điều phối nhường đường hợp tác đa bước kết hợp tìm đường BFS/A*, chọn hành lang ít vật cản nhất bằng Dijkstra phạt và khôi phục trạng thái theo ngăn xếp LIFO trên đồ thị mạng vạch $15$ đỉnh, đạt tỷ lệ hoàn thành $100\%$ với $0$ va chạm vật lý qua $60$ lượt thực nghiệm trên $4$ kịch bản cản trở phức tạp.
-  \item \textbf{Về hệ thống nhận thức và định vị thị giác 3D:} Đã khắc phục triệt để hiện tượng biến dạng tỷ lệ sa bàn chữ nhật bằng khung nắn phẳng đẳng hướng $1040 \times 800\text{ px}$ và xây dựng mô hình chiếu phẳng 3D bù thị sai độ cao thẻ xe ($h_{\text{tag}} = 60\text{ mm}$) tại độ cao camera $H_{\text{cam}} = 1400\text{ mm}$ kèm cơ chế khóa an toàn tự động \texttt{control\_calibrated}, giúp hạ sai số định vị tại nút biên xa $A3$ từ $79{,}4\text{ mm}$ xuống còn $3{,}3\text{ mm}$ và tại tâm $B2$ xuống $9{,}2\text{ mm}$.
+  \item \textbf{Về hệ thống nhận thức và định vị thị giác 3D:} Đã khắc phục triệt để hiện tượng biến dạng tỷ lệ sa bàn chữ nhật bằng khung nắn phẳng đẳng hướng $1160 \times 920\text{ px}$ và xây dựng mô hình chiếu phẳng 3D bù thị sai độ cao thẻ xe ($h_{\text{tag}} = 60\text{ mm}$) tại độ cao camera $H_{\text{cam}} = 1400\text{ mm}$ kèm cơ chế khóa an toàn tự động \texttt{control\_calibrated}, giúp hạ sai số định vị tại nút biên xa $A3$ từ $79{,}4\text{ mm}$ xuống còn $3{,}3\text{ mm}$ và tại tâm $B2$ xuống $9{,}2\text{ mm}$.
   \item \textbf{Về thiết kế phần cứng, điều khiển nhúng và tích hợp hệ thống:} Đã thiết kế sơ đồ nguyên lý, chế tạo mạch in PCB hai lớp cách ly nguồn hai tầng và lắp ráp hoàn chỉnh đội hình $6$ robot tự hành vi sai dùng ESP32-WROOM-32D cùng bộ điều phối ESP32 Coordinator chạy FreeRTOS 5 tác vụ trên 2 nhân. Vòng điều khiển cục bộ $200\text{ Hz}$ tích hợp khóa trôi tĩnh con quay, xung phanh điện từ $20\text{ ms}$ và xác minh khép kín đạt sai số dừng tâm nút trung bình $9{,}2\text{--}11{,}4\text{ mm}$, đi kèm giao diện giám sát Web trực quan và vượt qua $69/69$ bài kiểm thử phần mềm tự động.
 \end{enumerate}
 
@@ -100,6 +100,7 @@ Texas Instruments, \textit{DRV8833 Dual H-Bridge Motor Driver Datasheet (SLVSAR1
 \bibitem{invensense2013mpu6050}
 InvenSense Inc., \textit{MPU-6000 and MPU-6050 Product Specification and Register Map}, Rev. 3.4, San Jose, CA, USA, 2013.
 
+\bibitem{raspberrypi5} Raspberry Pi Ltd., \textit{Raspberry Pi 5, Technical specifications}. \url{https://www.raspberrypi.com/products/raspberry-pi-5/}.
 \end{thebibliography}
 
 % =============================================================================
@@ -122,7 +123,7 @@ Các thông số điện -- cơ học danh định của các khối vi mạch v
 \hline
 \textbf{Phần tử / Linh kiện} & \textbf{Mã hiệu / Kiểu đóng gói} & \textbf{Các thông số kỹ thuật chính trong thiết kế} \\
 \hline
-Máy tính trung tâm & Raspberry Pi 3 Model B & SoC Broadcom BCM2837, 4 nhân ARM Cortex-A53 64-bit @ $1{,}2\text{ GHz}$, RAM $1\text{ GB}$ LPDDR2, Wi-Fi 802.11n, 4 cổng USB 2.0, nguồn $5\text{ V} / 2{,}5\text{ A}$. \\
+Máy tính trung tâm & Raspberry Pi 5 & BCM2712, 4 nhân Cortex-A76 64 bit, $2{,}4$ GHz, RAM LPDDR4X, Wi-Fi hai băng tần, 2 cổng USB 3.0 và 2 cổng USB 2.0. Nguồn khuyến nghị qua USB-C là 5 V, 5 A \cite{raspberrypi5}. \\
 \hline
 Vi điều khiển trên Robot \& Coordinator & ESP32-WROOM-32D (SMD) \& DevKit 38 chân & Vi xử lý 2 nhân Xtensa 32-bit LX6 @ $240\text{ MHz}$, $520\text{ KB}$ SRAM, $4\text{ MB}$ Flash, thu phát $2{,}4\text{ GHz}$ hỗ trợ ESP-NOW (tải trọng tới $250\text{ B}$/khung), 12-bit SAR ADC1, bộ tạo PWM phần cứng LEDC, điện áp $3{,}0\text{--}3{,}6\text{ V}$. \\
 \hline
@@ -148,7 +149,7 @@ Bảng~B.1 tóm tắt định dạng các bản tin chuẩn trao đổi giữa R
 \centering
 \caption*{Bảng B.1: Đặc tả các loại bản tin giao thức JSON-Lines giữa Raspberry Pi và ESP32 Coordinator}
 \footnotesize
-\begin{tabular}{|L{2.35cm}|C{1.8cm}|L{9.4cm}|}
+\begin{tabular}{|L{2.7cm}|C{1.8cm}|L{9.05cm}|}
 \hline
 \textbf{Trường \texttt{type}} & \textbf{Chiều truyền} & \textbf{Cấu trúc trường \texttt{payload} và chức năng điều khiển} \\
 \hline
@@ -176,7 +177,7 @@ Bảng~B.1 tóm tắt định dạng các bản tin chuẩn trao đổi giữa R
 \section*{Phụ lục C. Cấu trúc tổ chức kho mã nguồn của hệ thống}
 Toàn bộ phần mềm của đồ án được tổ chức mô-đun hóa thành ba phân khu độc lập tương ứng với ba tầng kiến trúc:
 \begin{itemize}
-  \item \textbf{Phân hệ xử lý trung tâm (\texttt{pi/}):} Gồm \texttt{board\_model.py} (mô hình hình học $1362 \times 1022\text{ mm}$ và đồ thị mạng vạch $15$ đỉnh), \texttt{morris\_game.py} (máy trạng thái luật Cờ ba quân), \texttt{minimax.py} (thuật toán Minimax $d = 8$, cắt tỉa Alpha-Beta, bảng băm chuyển vị, tra cứu đối xứng $D_4$), \texttt{board\_planner.py} (quy hoạch đường đi và điều phối nhường đường BFS -- LIFO Stack), \texttt{calibrate\_camera.py} \& \texttt{camera\_service.py} (hiệu chuẩn nội tham số 8 ảnh, nắn phẳng đẳng hướng $1040 \times 800\text{ px}$ và định vị chiếu phẳng 3D ở $H_{\text{cam}} = 1400\text{ mm}$), \texttt{serial\_coordinator.py} (giao tiếp UART0 và giám sát hành trình), \texttt{backend.py} \& \texttt{websocket\_server.py} (điều phối vòng kín và phục vụ giao diện Web), cùng bộ $69$ bài kiểm thử tự động (\texttt{test\_*.py}).
+  \item \textbf{Phân hệ xử lý trung tâm (\texttt{pi/}):} Gồm \texttt{board\_model.py} (mô hình hình học $1362 \times 1022\text{ mm}$ và đồ thị mạng vạch $15$ đỉnh), \texttt{morris\_game.py} (máy trạng thái luật Cờ ba quân), \texttt{minimax.py} (thuật toán Minimax $d = 8$, cắt tỉa Alpha-Beta, bảng băm chuyển vị, tra cứu đối xứng $D_4$), \texttt{board\_planner.py} (quy hoạch đường đi và điều phối nhường đường BFS -- LIFO Stack), \texttt{calibrate\_camera.py} \& \texttt{camera\_service.py} (hiệu chuẩn nội tham số 17 ảnh, nắn phẳng đẳng hướng $1160 \times 920\text{ px}$ và định vị chiếu phẳng 3D ở $H_{\text{cam}} = 1400\text{ mm}$), \texttt{serial\_coordinator.py} (giao tiếp UART0 và giám sát hành trình), \texttt{backend.py} \& \texttt{websocket\_server.py} (điều phối vòng kín và phục vụ giao diện Web), cùng bộ $69$ bài kiểm thử tự động (\texttt{test\_*.py}).
   \item \textbf{Phân hệ điều phối truyền thông (\texttt{coordinator\_esp32/} \& \texttt{common/}):} Triển khai 5 tác vụ FreeRTOS trên 2 nhân ESP32, bảng ánh xạ 6 địa chỉ MAC cố định (\texttt{robot\_macs.h}) và giao thức nhị phân đóng gói chặt $18\text{B} / 28\text{B}$ (\texttt{espnow\_protocol.h}).
   \item \textbf{Phân hệ điều khiển nhúng trên 6 Robot (\texttt{code\_xe/}) và Giao diện Web (\texttt{src/}):} Gồm \texttt{code\_xe.ino}, \texttt{drive.cpp} (tích phân Encoder + MPU6050 khóa trôi tĩnh), \texttt{PID.cpp} (học vạch NVS, PID bám vạch TCRT5000L và PD góc quay có phanh điện từ), \texttt{comms.cpp} (hàng đợi thu phát ESP-NOW) và ứng dụng Web Dashboard viết bằng React/TypeScript.
 \end{itemize}

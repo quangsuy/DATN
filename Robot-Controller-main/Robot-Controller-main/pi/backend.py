@@ -1012,45 +1012,77 @@ class MorrisBackend:
         )
         return snap
 
-    def debug_move_robot(self, robot_id: int, target_node: int, speed: int = 100) -> Event:
+    def debug_ai_move(self) -> Event:
+        return self.debug_move_robot(None, None)
+
+    def debug_move_robot(self, robot_id: Optional[int], target_node: Optional[int], speed: int = 100) -> Event:
         if not getattr(self.transport, "camera_control", False):
-            raise IllegalMove("Chưa có kết nối điều khiển phần cứng qua coordinator.")
+            raise IllegalMove("Cần kết nối phần cứng để chạy Debug.")
         if self.moving_robot_id is not None or not self.physical_position_valid:
             raise IllegalMove("Đợi xe dừng và đồng bộ bàn bằng camera.")
-        if robot_id not in self.robots or target_node not in self.board_nodes_mm:
-            raise IllegalMove("ID xe hoặc ô đích không hợp lệ.")
+        online = set(self.transport.ping_roster(timeout_s=0.8).get("online_ids", []))
         locations = self._camera_locations()
-        if robot_id not in locations:
-            raise IllegalMove(f"Camera không thấy xe #{robot_id}.")
-        start, pose = locations[robot_id]
-        if pose.get("heading_rad") is None or start == target_node:
-            raise IllegalMove("Thiếu góc ArUco hoặc xe đã ở ô đích.")
-        occupied = {node for rid, (node, _) in locations.items() if rid != robot_id}
-        for rid, other in self.robots.items():
-            if rid != robot_id and other.current_node is not None and rid not in locations:
-                occupied.add(other.current_node)
-        bay = parse_bay_id(start)
-        entry = BAY_ENTRY_NODES[bay] if bay is not None else start
-        if entry in occupied or target_node in occupied:
-            raise IllegalMove("Ô đích hoặc cửa vào đang có xe.")
-        route = plan_node_route(entry, target_node, occupied, board_nodes_mm=self.board_nodes_mm)
-        graph_route = (start, *route) if bay is not None else route
-        path = graph_route_to_trajectory(
-            graph_route,
-            self.board_nodes_mm,
-            self.bays_mm,
-            (pose["x_mm"], pose["y_mm"], pose["heading_rad"]),
-            speed_mm_s=MOTION_SPEED_MM_S,
-        )
-        robot = self.robots[robot_id]
-        self._execute_motion(robot, path, target_node)
+        positions = {rid: node for rid, (node, _) in locations.items()}
+        for rid, robot in self.robots.items():
+            if robot.current_node is not None and rid not in positions:
+                raise IllegalMove(f"Camera mất dấu xe #{rid} trên bàn.")
+        available = sorted(online.intersection(positions))
         board = [None] * 9
-        for rid, (node, _) in locations.items():
-            if rid != robot_id and isinstance(node, int):
+        for rid, node in positions.items():
+            if isinstance(node, int):
                 board[node] = self.robots[rid].team
+        player = self.state.current_player
+        next_ai_state = None
+        if robot_id is None:
+            if available and not any(self.robots[rid].team == player for rid in available):
+                player = 3 - player
+            team = [rid for rid in available if self.robots[rid].team == player]
+            if not team:
+                raise IllegalMove("Đội đến lượt chưa có xe online được camera xác nhận.")
+            if any(isinstance(node, int) and rid not in online for rid, node in positions.items()):
+                raise IllegalMove("Có quân trên bàn đang offline. Hãy kiểm tra kết nối.")
+            reserves = [rid for rid in team if isinstance(positions[rid], str)]
+            limits = tuple(sum(self.robots[rid].team == t for rid in available) for t in (1, 2))
+            state = GameState(board=tuple(board), phase="drop" if reserves else "move",
+                              current_player=player, debug_limits=limits)
+            if state.board == self.state.board and self.state.winner is not None:
+                raise IllegalMove("Ván cờ đã kết thúc.")
+            decision = choose_move(state, ai_player=player, max_depth=4)
+            move = decision.move
+            if move is None:
+                raise IllegalMove("Đội đến lượt hết nước đi.")
+            robot_id = reserves[0] if move.source_node is None else next(
+                rid for rid in team if positions[rid] == move.source_node)
+            target_node = move.target_node
+            next_ai_state = apply_move(state, move)
+            self._emit("ai_decision", robot_id=robot_id, **{"from": move.source_node}, to=target_node,
+                       depth=decision.depth, eval_score=decision.score, nodes_searched=decision.nodes_searched,
+                       calc_ms=decision.elapsed_ms)
+        if robot_id not in available or target_node not in self.board_nodes_mm:
+            raise IllegalMove("Xe phải online và có vị trí ArUco hợp lệ.")
+        robot = self.robots[robot_id]
+        start = positions[robot_id]
+        if start == target_node or board[target_node] is not None:
+            raise IllegalMove("Ô đích đã có xe.")
+        try:
+            plan = plan_cooperative_line_move(robot_id=robot_id, start_node=start, target_node=target_node,
+                robot_positions=positions, robot_headings={rid: pose["heading_rad"] for rid, (_, pose) in locations.items()},
+                board_nodes_mm=self.board_nodes_mm, bays_mm=self.bays_mm, speed_mm_s=MOTION_SPEED_MM_S)
+        except ValueError as err:
+            raise IllegalMove(str(err)) from err
+        if any(step.robot_id not in online for step in (*plan.pre_yield_steps, *plan.post_restore_steps)):
+            raise IllegalMove("Xe cần nhường đường đang offline.")
+        self._execute_cooperative_plan(robot, target_node, plan)
+        if isinstance(start, int):
+            board[start] = None
         board[target_node] = robot.team
-        self.state = GameState(board=tuple(board), phase="drop", current_player=self.state.current_player)
-        return self._emit("move_complete", robot_id=robot_id, goal=target_node, board=board)
+        following = 3 - robot.team
+        if not any(self.robots[rid].team == following for rid in available):
+            following = robot.team
+        drop = any(isinstance(positions[rid], str) and rid != robot_id and self.robots[rid].team == following
+                   for rid in available)
+        self.state = next_ai_state or GameState(board=tuple(board), phase="drop" if drop else "move", current_player=following)
+        return self.complete_move(robot_id, target_node)
 
     def robot_for_move(self, move: Move) -> RobotRuntime:
         if not self.physical_position_valid:
@@ -1214,8 +1246,9 @@ class MorrisBackend:
         if result.get("status") != "completed":
             if not isinstance(self.transport, SimulationTransport):
                 self.physical_position_valid = False
-            self.fail_move(robot.robot_id, str(result.get("status", "transport_error")))
-            raise RuntimeError(str(result.get("status", "robot transport did not complete the move")))
+            reason = str(result.get("message") or result.get("status", "transport_error"))
+            self.fail_move(robot.robot_id, reason)
+            raise RuntimeError(reason)
 
         # Update robot's authoritative pose and final heading (NEVER reset heading to 0)
         if path.waypoints:
@@ -1311,6 +1344,12 @@ class MorrisBackend:
         except ValueError as err:
             raise IllegalMove(str(err)) from err
 
+        self._execute_cooperative_plan(robot, move.target_node, plan)
+        self.match_history.append((self.state.board, move.player, move.source_node, move.target_node))
+        self.state = next_state
+        return self.complete_move(robot.robot_id, move.target_node)
+
+    def _execute_cooperative_plan(self, robot, target_node, plan):
         executed_yields = False
         try:
             # 1. Execute multi-step cooperative yielding BEFORE primary robot moves
@@ -1328,10 +1367,7 @@ class MorrisBackend:
                     )
 
             # 2. Execute primary robot motion along the cleared physical line corridor
-            self._execute_motion(robot, plan.primary_path, move.target_node)
-            self.match_history.append((self.state.board, move.player, move.source_node, move.target_node))
-            self.state = next_state
-
+            self._execute_motion(robot, plan.primary_path, target_node)
             # 3. Restore all yielding in-game robots back to their original board nodes (LIFO)
             for rstep in plan.post_restore_steps:
                 displaced_robot = self.robots[rstep.robot_id]
@@ -1348,8 +1384,6 @@ class MorrisBackend:
             if executed_yields and not isinstance(self.transport, SimulationTransport):
                 self.physical_position_valid = False
             raise
-
-        return self.complete_move(robot.robot_id, move.target_node)
 
     def complete_move(self, robot_id: int, target_node: int) -> Event:
         robot = self.robots[robot_id]

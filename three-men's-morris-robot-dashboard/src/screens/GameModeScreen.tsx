@@ -44,11 +44,11 @@ const COLOR_PRESETS = [
 
 const REAL_ROBOT_MACS: Record<number, string> = {
   1: '70:4B:CA:6D:8F:AC',
-  2: 'A8:42:E3:4A:29:AC',
-  3: 'CC:DB:A7:2D:D6:4C',
-  4: 'F0:08:D1:7C:13:D8',
-  5: '04:83:08:59:43:6C',
-  6: 'B0:3F:D3:5B:44:60',
+  2: '94:E6:86:0A:3B:98',
+  3: '94:E6:86:0A:7A:EC',
+  4: '8C:AA:B5:31:41:04',
+  5: '8C:AA:B5:30:D4:38',
+  6: '8C:AA:B5:30:DC:94',
 };
 
 interface RobotDiagnostic {
@@ -129,7 +129,7 @@ export const GameModeScreen: React.FC<GameModeScreenProps> = ({ onStartGame, onB
     })),
   });
 
-  // Lắng nghe kết quả hardware_check_result từ Pi 3
+  // Lắng nghe kết quả hardware_check_result từ Pi 5
   useEffect(() => {
     const unsubscribe = wsService.subscribe((event) => {
       if (event.type === 'hardware_check_result') {
@@ -200,7 +200,7 @@ export const GameModeScreen: React.FC<GameModeScreenProps> = ({ onStartGame, onB
       })),
     }));
 
-    // 2. Gửi lệnh hardware_check qua WebSocket tới Pi 3 để Pi kiểm tra Serial Coordinator & Ping 6 xe ESP-NOW
+    // 2. Gửi lệnh hardware_check qua WebSocket tới Pi 5 để Pi kiểm tra Serial Coordinator & Ping 6 xe ESP-NOW
     setTimeout(() => {
       if (wsService.isConnected) {
         wsService.send({ type: 'hardware_check' });
@@ -210,12 +210,12 @@ export const GameModeScreen: React.FC<GameModeScreenProps> = ({ onStartGame, onB
           checking: false,
           wsConnected: false,
           coordinatorConnected: false,
-          coordinatorError: `Chưa kết nối được WebSocket Pi 3 (${wsService.url})`,
+          coordinatorError: `Chưa kết nối được WebSocket Pi 5 (${wsService.url})`,
         }));
       }
     }, 350);
 
-    // Timeout an toàn nếu Pi 3 không phản hồi sau 4.5s
+    // Timeout an toàn nếu Pi 5 không phản hồi sau 4.5s
     setTimeout(() => {
       setPreFlight((prev) => (prev.checking ? { ...prev, checking: false, wsConnected: wsService.isConnected } : prev));
     }, 4500);
@@ -642,12 +642,12 @@ export const GameModeScreen: React.FC<GameModeScreenProps> = ({ onStartGame, onB
 
             {/* 3 Core Subsystems Checklist */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-              {/* 1. Pi 3 WebSocket */}
+              {/* 1. Pi 5 WebSocket */}
               <div className="rounded-2xl border border-slate-800 bg-slate-950/70 p-3.5 space-y-1.5">
                 <div className="flex items-center justify-between text-slate-400 font-semibold">
                   <span className="flex items-center gap-1.5">
                     <Wifi className="w-3.5 h-3.5 text-cyan-400" />
-                    1. Pi 3 Backend
+                    1. Pi 5 Backend
                   </span>
                   {preFlight.checking ? (
                     <Loader2 className="w-4 h-4 text-amber-400 animate-spin" />
@@ -983,7 +983,7 @@ export const GameModeScreen: React.FC<GameModeScreenProps> = ({ onStartGame, onB
       )}
 
       <footer className="w-full max-w-4xl text-center text-xs text-slate-500 pt-4 z-10 font-mono">
-        Thuật toán Minimax được xử lý trên Raspberry Pi 3 và điều phối qua ESP32 Coordinator
+        Thuật toán Minimax được xử lý trên Raspberry Pi 5 và điều phối qua ESP32 Coordinator
       </footer>
     </div>
   );

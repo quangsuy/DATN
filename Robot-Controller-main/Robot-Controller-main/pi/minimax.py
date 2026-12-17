@@ -380,7 +380,7 @@ def choose_move(
         if maximizing:
             value = -10**9
             for _, _move, next_state in ordered:
-                score = search(next_state, depth - 1, False, alpha, beta)
+                score = search(next_state, depth - 1, next_state.current_player == ai_player, alpha, beta)
                 if score > value:
                     value = score
                 if value > alpha:
@@ -390,7 +390,7 @@ def choose_move(
         else:
             value = 10**9
             for _, _move, next_state in ordered:
-                score = search(next_state, depth - 1, True, alpha, beta)
+                score = search(next_state, depth - 1, next_state.current_player == ai_player, alpha, beta)
                 if score < value:
                     value = score
                 if value < beta:
@@ -412,7 +412,7 @@ def choose_move(
     best_move = root_ordered[0][1]
     best_score = -10**9
     for _, move, next_state in root_ordered:
-        base_score = search(next_state, effective_depth - 1, False, -10**9, 10**9)
+        base_score = search(next_state, effective_depth - 1, next_state.current_player == ai_player, -10**9, 10**9)
         exp_bias = (
             experience.get_move_bias(state.board, ai_player, move.source_node, move.target_node)
             if experience is not None

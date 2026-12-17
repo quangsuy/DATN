@@ -112,7 +112,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
     badgeBg = 'bg-amber-500/20 border-amber-400';
   } else if (isAiWin) {
     title = 'AI CHIẾN THẮNG!';
-    subtitle = 'Thuật toán Minimax (Bộ điều phối Pi 3) đã thắng ván này!';
+    subtitle = 'Thuật toán Minimax (Bộ điều phối Pi 5) đã thắng ván này!';
     titleColor = 'text-orange-400';
     badgeBg = 'bg-orange-500/20 border-orange-400';
   } else if (isPlayer1Win) {

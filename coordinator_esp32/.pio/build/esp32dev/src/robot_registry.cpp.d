@@ -7,7 +7,7 @@
  C:/Users/Quang/.platformio/packages/framework-arduinoespressif32/tools/sdk/esp32/include/esp_wifi/include/esp_private/esp_wifi_types_private.h \
  C:/Users/Quang/.platformio/packages/framework-arduinoespressif32/tools/sdk/esp32/include/esp_hw_support/include/esp_interface.h \
  C:/Users/Quang/.platformio/packages/framework-arduinoespressif32/tools/sdk/esp32/include/esp_event/include/esp_event_base.h \
- espnow_protocol.h \
+ espnow_protocol.h ../common/robot_macs.h \
  C:/Users/Quang/.platformio/packages/framework-arduinoespressif32/cores/esp32/Arduino.h \
  C:/Users/Quang/.platformio/packages/framework-arduinoespressif32/cores/esp32/esp_arduino_version.h \
  C:/Users/Quang/.platformio/packages/framework-arduinoespressif32/tools/sdk/esp32/include/freertos/include/freertos/FreeRTOS.h \

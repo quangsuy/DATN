@@ -731,7 +731,7 @@ class WebSocketService {
   public telemetry: SystemTelemetry = {
     esp32Status: 'simulated',
     wifiStatus: 'connected',
-    wifiSsid: 'PI3_ROBOT_ARENA',
+    wifiSsid: 'PI5_ROBOT_ARENA',
     ipAddress: window.location.hostname || '192.168.66.107',
     rssi: -42,
     webSocketStatus: 'disconnected',
@@ -781,7 +781,7 @@ class WebSocketService {
         socket.send(JSON.stringify({type:'plan_demo',request,robot,goal,positions}));
       });
     });
-    this.addLog('info', "Khởi tạo hệ thống điều khiển Three Men's Morris (Raspberry Pi 3 & ESP32 Coordinator)");
+    this.addLog('info', "Khởi tạo hệ thống điều khiển Three Men's Morris (Raspberry Pi 5 & ESP32 Coordinator)");
     this.startTelemetryHeartbeat();
   }
 
@@ -966,6 +966,8 @@ class WebSocketService {
               `[GIÁM SÁT DI CHUYỂN] Xe #${data.robot_id}: ${data.message}`,
               data as unknown as EventPayload,
             );
+          } else if (data.type === 'fault') {
+            this.addLog('warn', data.message, data as unknown as EventPayload);
           } else if (data.type === 'robot_status' && data.status === 'moving' && typeof data.x_mm === 'number') {
             const yawStr = typeof data.yaw_rad === 'number' ? `, yaw=${data.yaw_rad.toFixed(2)}rad` : '';
             this.addLog(
@@ -986,7 +988,7 @@ class WebSocketService {
         if (this.isSimulated) {
           this.addLog('info', 'Pi WebSocket chưa bật — sử dụng Engine Mô phỏng Demo trực tiếp trên trình duyệt.');
         } else {
-          this.addLog('warn', `Lỗi kết nối WebSocket tới ${this.url}. Kiểm tra backend Pi 3.`);
+          this.addLog('warn', `Lỗi kết nối WebSocket tới ${this.url}. Kiểm tra backend Pi 5.`);
         }
       };
 
@@ -1014,7 +1016,7 @@ class WebSocketService {
     this.isSimulated = enabled;
     this.telemetry.simulationMode = enabled;
     this.telemetry.esp32Status = enabled ? 'simulated' : (this.isConnected ? 'online' : 'offline');
-    this.addLog('info', `Chế độ hoạt động: ${enabled ? 'MÔ PHỎNG DEMO (Web & AI Minimax)' : 'PHẦN CỨNG THỰC TẾ (Pi 3 + Coordinator + 6 Xe)'}`);
+    this.addLog('info', `Chế độ hoạt động: ${enabled ? 'MÔ PHỎNG DEMO (Web & AI Minimax)' : 'PHẦN CỨNG THỰC TẾ (Pi 5 + Coordinator + 6 Xe)'}`);
     if (this.socket && this.socket.readyState === WebSocket.OPEN) {
       this.socket.send(JSON.stringify({ type: 'set_simulation_mode', enabled }));
     }
@@ -1068,7 +1070,7 @@ class WebSocketService {
   public send(action: WSClientAction) {
     this.addLog('info', `WS SEND: [${action.type}]`, action as unknown as EventPayload);
 
-    // Luôn cập nhật màu LED đội tức thì và bắn lệnh xuống Pi 3 (nếu có kết nối hoặc mở kết nối)
+    // Luôn cập nhật màu LED đội tức thì và bắn lệnh xuống Pi 5 (nếu có kết nối hoặc mở kết nối)
     // để đổi màu LED thật trên 3 xe của đội ngay khi người dùng bấm chọn màu trên Web!
     if (action.type === 'set_team_color' || action.type === 'set_team_colors' || action.type === 'set_led') {
       if (action.type === 'set_team_color') {
@@ -1094,7 +1096,7 @@ class WebSocketService {
       return;
     }
 
-    // Các lệnh đồng bộ Camera / kiểm tra phần cứng luôn ưu tiên đẩy xuống Pi 3
+    // Các lệnh đồng bộ Camera / kiểm tra phần cứng luôn ưu tiên đẩy xuống Pi 5
     if (
       action.type === 'hardware_check' ||
       action.type === 'get_camera_roi' ||
@@ -1108,7 +1110,7 @@ class WebSocketService {
       } else if (this.socket && this.socket.readyState === WebSocket.CONNECTING) {
         this.pendingActions.push(action);
       } else {
-        this.addLog('warn', `Không thể gửi [${action.type}]: WebSocket chưa kết nối tới Raspberry Pi 3.`);
+        this.addLog('warn', `Không thể gửi [${action.type}]: WebSocket chưa kết nối tới Raspberry Pi 5.`);
       }
       return;
     }
@@ -1127,7 +1129,7 @@ class WebSocketService {
     } else if (this.socket && this.socket.readyState === WebSocket.CONNECTING) {
       this.pendingActions.push(action);
     } else {
-      this.addLog('warn', `Không thể gửi [${action.type}]: WebSocket chưa kết nối tới Raspberry Pi 3.`);
+      this.addLog('warn', `Không thể gửi [${action.type}]: WebSocket chưa kết nối tới Raspberry Pi 5.`);
     }
   }
 

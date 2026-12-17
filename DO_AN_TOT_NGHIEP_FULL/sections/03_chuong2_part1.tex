@@ -71,7 +71,7 @@ Nhằm làm rõ sự phối hợp chặt chẽ, không chồng lấn giữa các
 \hline
 \textbf{2. Thuật toán Minimax} (Ra quyết định chiến thuật) & Trạng thái trò chơi $s = (B, p, \text{pha})$ và bảng tra cứu kinh nghiệm $D_4$. & Quyết định logic một nước đi tối ưu duy nhất: $a^* = (\text{phe } p, u_{\text{nguồn}} \to v_{\text{đích}})$. & \textbf{Chỉ quyết định ``đi nước cờ nào''} để tối ưu mục tiêu thắng/hòa chiến thuật; không can thiệp vào đường đi vật lý hay điều khiển động cơ. \\
 \hline
-\textbf{3. Bộ điều phối BFS / A* / LIFO} (Quy hoạch đa robot) & Nước đi chiến thuật $a^*$, ánh xạ vị trí hiện tại của cả 6 xe trên $15$ đỉnh đồ thị. & Kế hoạch điều phối hợp tác $\mathcal{P} = (\text{PreYield}, \text{PrimaryPath}, \text{PostRestore})$ gồm chuỗi waypoint $(x, y, \theta)$. & \textbf{Chuyển hóa quyết định chiến thuật thành nhiệm vụ robot}: chọn cá thể xe cụ thể, tìm hành lang vạch đen ít cản trở nhất, điều động xe chắn nhường đường và hoàn trả LIFO. \\
+\textbf{3. Bộ điều phối BFS / A* / LIFO} (Quy hoạch đa robot) & Nước đi chiến thuật $a^*$, ánh xạ vị trí hiện tại của cả 6 xe trên $15$ đỉnh đồ thị. & Kế hoạch $\mathcal P$ gồm ba bước: nhường đường, di chuyển xe chính và hoàn trả xe đã nhường. & \textbf{Chuyển hóa quyết định chiến thuật thành nhiệm vụ robot}: chọn cá thể xe cụ thể, tìm hành lang vạch đen ít cản trở nhất, điều động xe chắn nhường đường và hoàn trả LIFO. \\
 \hline
 \textbf{4. UART0 \& ESP-NOW / FreeRTOS} (Truyền thông) & Bản tin JSON-Lines từ Pi và gói trạng thái từ 6 xe. & Khung nhị phân $18\text{ byte}$ tới từng MAC robot; bản tin ACK/Telemetry lên Pi. & Cầu nối truyền thông thời gian thực đa nhiệm không chặn, điểm danh đồng loạt và phát hiện mất kết nối. \\
 \hline
@@ -148,8 +148,8 @@ Tổng biên độ dao động của hàm lượng giá tĩnh $E(s)$ luôn nằm
 Để giảm thiểu số nút duyệt trên Raspberry Pi, bốn kỹ thuật bổ trợ được kết hợp đồng bộ vào bộ giải:
 \begin{enumerate}
   \item \textbf{Cắt tỉa Alpha-Beta kết hợp sắp xếp nước đi một bước (\textit{1-Ply Move Ordering}):} Tại mỗi nút trong cây, danh sách nước đi hợp lệ $A(s)$ được tiền đánh giá bằng cách áp dụng thử một bước $\mathcal{T}(s, a)$ và xếp ưu tiên theo thứ tự: (i) nước thắng trực tiếp ($\text{ưu tiên} = -20000$); (ii) các nước trung gian sắp xếp giảm dần theo giá trị $E(\mathcal{T}(s,a)) + B_{\text{exp}}(s,a)$; (iii) nước dẫn tới đối phương thắng ngay đặt cuối cùng. Nhờ xét nhánh mạnh nhất trước, cửa sổ $[\alpha, \beta]$ thu hẹp rất nhanh ngay từ nhánh con đầu tiên.
-  \item \textbf{Bảng băm chuyển vị (\textit{Transposition Table} -- TT) ba nhãn cận:} Khóa băm là cặp bất biến $k = (B, p)$. Mỗi mục lưu bộ ba $(v_{\text{cache}}, d_{\text{cache}}, \text{flag})$ với $\text{flag} \in \{\text{EXACT}, \text{LOWER}, \text{UPPER}\}$. Khi gặp lại khóa $k$ ở độ sâu yêu cầu $d \le d_{\text{cache}}$: nếu $\text{flag} = \text{EXACT}$ thì trả về ngay $v_{\text{cache}}$; nếu $\text{flag} = \text{LOWER}$ thì cập nhật $\alpha \leftarrow \max(\alpha, v_{\text{cache}})$; nếu $\text{flag} = \text{UPPER}$ thì cập nhật $\beta \leftarrow \min(\beta, v_{\text{cache}})$ và cắt nhánh ngay nếu $\alpha \ge \beta$.
-  \item \textbf{Cơ chế lưu trữ và tra cứu kinh nghiệm lịch sử theo nhóm đối xứng $D_4$ (\texttt{ExperienceMemory}):} Cần nhấn mạnh rõ về mặt bản chất học thuật: đây \textbf{không phải là thuật toán học tăng cường} (\textit{Reinforcement Learning}) huấn luyện mạng nơ-ron hay hàm giá trị Markov, mà là \textbf{cơ chế bảng tra cứu điểm điều chỉnh lịch sử dựa trên lan truyền ngược chuỗi nước thua qua phép biến đổi đối xứng hình học}. Cụ thể, bàn cờ vuông $3 \times 3$ bất biến dưới nhóm nhị diện $D_4$ gồm $8$ phép đẳng cấu (phép đồng nhất, $3$ phép quay $90^\circ, 180^\circ, 270^\circ$ và $4$ phép lật gương ngang, dọc, chéo chính, chéo phụ). Nếu trong một ván đấu thực tế AI bị thua (ví dụ khi chạy ở chế độ độ sâu thấp hoặc rơi vào biến cuộc bất lợi), hệ thống duyệt ngược danh sách các bước đi của AI từ cuối ván về đầu ván với chỉ số bước lùi $k = 0, 1, 2, \dots$:
+  \item \textbf{Bảng băm chuyển vị (\textit{Transposition Table} -- TT) ba nhãn cận:} Khóa tra cứu là $k = (B, p)$. Mỗi mục lưu $(v_{\text{cache}}, d_{\text{cache}}, \text{flag})$ với $\text{flag} \in \{\text{EXACT}, \text{LOWER}, \text{UPPER}\}$. Khi gặp lại khóa $k$ ở độ sâu yêu cầu $d \le d_{\text{cache}}$: nếu $\text{flag} = \text{EXACT}$ thì trả về ngay $v_{\text{cache}}$; nếu $\text{flag} = \text{LOWER}$ thì cập nhật $\alpha \leftarrow \max(\alpha, v_{\text{cache}})$; nếu $\text{flag} = \text{UPPER}$ thì cập nhật $\beta \leftarrow \min(\beta, v_{\text{cache}})$ và cắt nhánh ngay nếu $\alpha \ge \beta$.
+  \item \textbf{Bộ nhớ kinh nghiệm theo nhóm đối xứng $D_4$} (\texttt{ExperienceMemory}). Đây \textbf{không phải là thuật toán học tăng cường} (\textit{Reinforcement Learning}) huấn luyện mạng nơ-ron hay hàm giá trị Markov, mà là \textbf{cơ chế bảng tra cứu điểm điều chỉnh lịch sử dựa trên lan truyền ngược chuỗi nước thua qua phép biến đổi đối xứng hình học}. Cụ thể, bàn cờ vuông $3 \times 3$ bất biến dưới nhóm nhị diện $D_4$ gồm $8$ phép đẳng cấu (phép đồng nhất, $3$ phép quay $90^\circ, 180^\circ, 270^\circ$ và $4$ phép lật gương ngang, dọc, chéo chính, chéo phụ). Nếu trong một ván đấu thực tế AI bị thua (ví dụ khi chạy ở chế độ độ sâu thấp hoặc rơi vào biến cuộc bất lợi), hệ thống duyệt ngược danh sách các bước đi của AI từ cuối ván về đầu ván với chỉ số bước lùi $k = 0, 1, 2, \dots$:
   \begin{equation}
     P_k = -\max\big(35,\ \text{round}(220 \cdot 0{,}72^k)\big), \qquad R^{\text{trap}}_k = \max\big(25,\ \text{round}(135 \cdot 0{,}72^k)\big)
     \label{eq:exp_memory}
@@ -269,44 +269,53 @@ Xét kịch bản thực tế mật độ cao: Robot $R_1$ cần triển khai t�
   \item Rút ngược ngăn xếp $\mathcal{S}_{\text{LIFO}}$: $R_4$ (vào sau) được phục hồi trước $B1 \to A1$; khi $B1$ vừa trả trống, $R_2$ (vào trước) phục hồi sau $C1 \to B1$. Kết thúc lượt đi, $R_1$ đã yên vị tại $B2$, còn $R_4, R_2, R_5$ đứng đúng vị trí logic ban đầu mà không xảy ra bất kỳ xung đột nào.
 \end{enumerate}
 
-\section{Thiết kế hệ thống nhận thức và định vị robot}
+\section{Thiết kế hệ thống nhận thức và định vị robot}\label{sec:vision_system}
 
-\subsection{Bố trí camera độ cao $1400\text{ mm}$, nhận diện thẻ ArUco và nắn phẳng đẳng hướng}
-Hệ thống thị giác sử dụng camera treo phía trên sa bàn ở độ cao cố định $H_{\text{cam}} = 1400\text{ mm}$ ($140\text{ cm}$), hướng xuống vùng hoạt động. Bộ thẻ mốc chuẩn sử dụng từ điển \texttt{DICT\_5X5\_100} \cite{garrido2014aruco} gồm hai nhóm: (i) $4$ thẻ mốc cố định dán phẳng trên mặt bạt ($Z = 0$) tại $4$ góc bao quanh sa bàn mang mã \texttt{ID 90} (trên-trái), \texttt{ID 91} (trên-phải), \texttt{ID 92} (dưới-phải), \texttt{ID 93} (dưới-trái) tạo thành hình chữ nhật chuẩn $W_{\text{thực}} \times H_{\text{thực}} = 1362 \times 1022\text{ mm}$; và (ii) $6$ thẻ định danh mang mã \texttt{ID 1} đến \texttt{ID 6} gắn cố định trên mặt nóc phẳng của $6$ xe ở độ cao $h_{\text{tag}} = 60\text{ mm}$ so với mặt sàn, trục mũi tên cạnh trên thẻ trùng khít với hướng tiến của đầu xe.
+\subsection{Bố trí camera, nhận diện thẻ ArUco và nắn phẳng ảnh sa bàn}
+Camera được lắp ở độ cao danh định $1400$ mm so với mặt sa bàn. Dịch vụ thị giác mặc định sử dụng từ điển ArUco \texttt{DICT\_5X5\_100} \cite{garrido2014aruco}. Bốn thẻ 90, 91, 92 và 93 đặt trên sàn theo thứ tự từ góc trên trái, đi theo chiều kim đồng hồ. Tâm các thẻ tạo thành hình chữ nhật $1362\times1022$ mm. Các thẻ từ 1 đến 6 xác định từng xe. Mặt thẻ nằm ở độ cao danh định $60$ mm và cạnh trên của thẻ hướng về phía trước xe.
 
-Để khắc phục hiện tượng lóa sáng cục bộ trên mặt bạt in và méo phối cảnh ở các góc xa, luồng ảnh đầu vào được tiền xử lý cân bằng tương phản thích nghi CLAHE và đưa qua bộ phát hiện ArUco có dải cửa sổ ngưỡng thích nghi rộng ($3 \dots 35\text{ px}$), tinh chỉnh tọa độ đỉnh dưới mức điểm ảnh (\texttt{CORNER\_REFINE\_SUBPIX}) và lấy trung vị trên $8$ khung hình mẫu độc lập cho từng góc khi hiệu chuẩn.
+Nhóm sử dụng 17 trong số 20 ảnh chụp mẫu bàn cờ để hiệu chuẩn camera. Mỗi ảnh có độ phân giải $720\times480$ điểm ảnh. Mẫu gồm $9\times6$ góc trong và các ô vuông cạnh $25$ mm. Sai số tái chiếu căn quân phương (RMS) của bộ ảnh này là $0{,}2178$ điểm ảnh. Đại lượng này phản ánh độ khớp giữa vị trí góc quan sát được và vị trí dự đoán trên ảnh. Sai số định vị robot trên sa bàn được đánh giá riêng bằng milimét.
 
-Một điểm cải tiến kỹ thuật quan trọng trong thiết kế nắn phẳng ảnh trực quan (\texttt{/warped}) là \textbf{bảo toàn tỷ lệ đẳng hướng cho sa bàn chữ nhật}. Do sa bàn thực có tỷ lệ cạnh $1362 / 1022 \approx 1{,}3327$ (chứa cả hai dãy bãi đỗ hai bên), nếu ánh xạ Homography vào khung ảnh vuông $800 \times 800\text{ px}$ thì trục ngang bị nén làm các ô bàn cờ $450 \times 450\text{ mm}$ bị biến dạng dãn dọc. Hệ thống thiết kế khung ảnh nắn phẳng có lề $p = 40\text{ px}$, chiều cao $H_{\text{warp}} = 800\text{ px}$ (vùng trong $720\text{ px}$ ứng với $1022\text{ mm}$, mật độ $0{,}7045\text{ px/mm}$) và chiều rộng tự động tính đẳng hướng:
+Sau khi hiệu chỉnh méo ống kính, dịch vụ dò thẻ trên ảnh xám với các cửa sổ ngưỡng thích nghi 5, 13 và 21 điểm ảnh, rồi tinh chỉnh đỉnh ở mức dưới điểm ảnh. Khi theo dõi xe đang thực hiện lệnh, bộ dò chỉ xử lý một lượt trên ảnh xám. Ngoài giai đoạn này, chế độ nhiều lượt có thể dò bổ sung trên ảnh tăng tương phản cục bộ bằng phương pháp cân bằng lược đồ thích nghi có giới hạn tương phản (CLAHE). Để xác lập hệ tọa độ sa bàn, chương trình lấy trung vị tám mẫu tâm cho mỗi mốc. Các mẫu của bốn mốc có thể được thu ở những khung hình khác nhau.
+
+Để tạo ảnh nhìn từ trên xuống, chương trình dùng phép biến đổi phối cảnh để đưa bốn tâm mốc về bốn góc của một hình chữ nhật. Khoảng cách giữa hai hàng mốc trên ảnh được chọn bằng 720 điểm ảnh, tương ứng với 1022 mm. Chiều rộng được tính theo cùng tỷ lệ và làm tròn đến điểm ảnh gần nhất. Với lề $p=100$ điểm ảnh mỗi phía, kích thước khung ảnh là
 \begin{equation}
-  W_{\text{inner}} = \text{round}\!\left(720 \times \frac{1362}{1022}\right) = 960\text{ px} \implies W_{\text{warp}} = 960 + 2 \times 40 = 1040\text{ px}
-  \label{eq:isotropic_warp}
+\begin{aligned}
+ W_{\mathrm{trong}}&=\operatorname{round}\!\left(720\frac{1362}{1022}\right)=960\text{ điểm ảnh},\\
+ (W,H)&=(960+2p,720+2p)=(1160,920)\text{ điểm ảnh}.
+\end{aligned}
+\label{eq:isotropic_warp}
 \end{equation}
-Nhờ khung chuẩn $1040 \times 800\text{ px}$, mọi ô lưới $450 \times 450\text{ mm}$ đều hiển thị thành hình vuông chuẩn $317 \times 317\text{ px}$ trên giao diện giám sát.
 
-Ảnh nguồn của cả thẻ xe và thẻ góc có lõi mã rộng 400 pixel, với lề trắng 50 pixel mỗi bên. Kích thước cạnh vật lý phụ thuộc tỷ lệ in. Khi tái lập thí nghiệm cần đo riêng cạnh ngoài của vùng mã đen trên xe và trên sa bàn, tính bằng milimét và loại trừ lề trắng.
+
+
+
+Mỗi ô vuông cạnh $450$ mm trên sa bàn tương ứng với khoảng $317\times317$ điểm ảnh trên ảnh đã nắn phẳng.
+
+Khi in thẻ, cần phân biệt cạnh ngoài của vùng mã đen với kích thước cả tờ in có lề trắng. Trong phép định vị này, tỷ lệ thực của bàn được xác lập từ khoảng cách giữa các tâm mốc.
 
 \begin{table}[H]\centering
 \caption{Quy ước tọa độ và chiều dương của góc quay}\label{tab:he_quy_chieu}
 \small
 \begin{tabular}{@{}p{3cm}p{10.6cm}@{}}\toprule
 Hệ quy chiếu & Gốc, đơn vị và chiều dương \\ \midrule
-Ảnh OpenCV & Gốc tại góc trên trái; $u$ tăng sang phải, $v$ tăng xuống dưới, đơn vị pixel. Hướng trên ảnh phụ thuộc cách đặt camera.\\
-Mặt bàn & Gốc A1; $+X$ từ A1 đến C1, $+Y$ từ A1 đến A3, đơn vị mm. Sau phép chiếu, $\theta=\operatorname{atan2}(\Delta Y,\Delta X)$ bằng 0 khi xe hướng theo $+X$ và tăng theo chiều kim đồng hồ trên sơ đồ bàn.\\
-Gyro trên xe & Đo tốc độ quay quanh trục $Z$ của cảm biến. Firmware bù độ lệch tĩnh và đổi dấu theo cách lắp để quay phải có góc dương. Góc tích phân là tương đối; hướng ban đầu được đồng bộ từ thẻ xe.\\ \bottomrule
+Ảnh OpenCV & Gốc tại góc trên trái. $u$ tăng sang phải, $v$ tăng xuống dưới, đơn vị điểm ảnh. Hướng trên ảnh phụ thuộc cách đặt camera.\\
+Mặt bàn & Gốc A1. $+X$ từ A1 đến C1, $+Y$ từ A1 đến A3, đơn vị mm. Sau phép chiếu, $\theta=\operatorname{atan2}(\Delta Y,\Delta X)$ bằng 0 khi xe hướng theo $+X$ và tăng theo chiều kim đồng hồ trên sơ đồ bàn.\\
+Gyro trên xe & Cảm biến đo vận tốc góc quanh trục $Z$. Bộ điều phối dùng hướng xe từ camera để tính góc quay tương đối. Lệnh quay phải ứng với góc dương, quay trái ứng với góc âm.\\ \bottomrule
 \end{tabular}\end{table}
 
 \subsection{Mô hình định vị chiếu phẳng 3D bù thị sai độ cao thẻ xe}
-Trong hệ tọa độ Đề-các ba chiều của bàn cờ (gốc $A1 = (0, 0, 0)\text{ mm}$, trục $+X$ sang phải, $+Y$ xuống dưới, $+Z$ hướng thẳng đứng xuống mặt sàn), bốn mốc góc mặt sàn có tọa độ thực lần lượt là $G_{90}(-230, -50, 0)$, $G_{91}(1132, -50, 0)$, $G_{92}(1132, 972, 0)$ và $G_{93}(-230, 972, 0)$. Tâm quang học của camera đặt tại $\mathbf{C}_{\text{cam}} = (X_{\text{nadir}}, Y_{\text{nadir}}, -H_{\text{cam}})$ với $H_{\text{cam}} = 1400\text{ mm}$.
+Trong hệ tọa độ mặt bàn ở Bảng~\ref{tab:he_quy_chieu}, tâm các mốc 90, 91, 92 và 93 có tọa độ $(X,Y)$ lần lượt là $(-230,-60)$, $(1132,-60)$, $(1132,962)$ và $(-230,962)$ mm. Để giải tư thế camera bằng \texttt{solvePnP}, chương trình biểu diễn các mốc dưới dạng $(X,-Y,0)$ trong hệ trục thuận có chiều cao $z$ dương hướng lên. Tư thế được ước lượng từ bốn tâm mốc trên ảnh đã hiệu chỉnh méo và ma trận nội tại. Độ cao camera trong phép chiếu 3D được suy từ tư thế này, còn 1400 mm là độ cao lắp đặt danh định.
 
-Khi camera thu nhận tâm thẻ ArUco trên nóc robot tại điểm ảnh $\mathbf{u} = (u, v)^T$, phép biến đổi Homography mặt sàn $\mathbf{H}_{\text{floor}}$ (suy từ 4 mốc góc $G_{90..93}$) hoặc tia chiếu ngược qua ma trận nội tham số ống kính $(\mathbf{K}, \mathbf{d})$ (từ quy trình hiệu chuẩn 8 ảnh bàn cờ caro \texttt{calibrate\_camera.py} kết hợp giải tư thế \texttt{solvePnP}) sẽ cắt mặt phẳng sàn $Z = 0$ tại \textit{tọa độ biểu kiến} $\mathbf{p}_{\text{nhìn}} = (X_{\text{nhìn}}, Y_{\text{nhìn}})^T$. Do thẻ thực tế nằm trên mặt phẳng nóc xe $Z = -h_{\text{tag}} = -60\text{ mm}$, tia nhìn xuyên qua tâm thẻ xuống mặt sàn bị đẩy lệch ra xa chân đường vuông góc $\mathbf{p}_{\text{nadir}} = (X_{\text{nadir}}, Y_{\text{nadir}})^T$ một đoạn thị sai hướng tâm $\Delta \mathbf{r}$ (Hình~\ref{fig:parallax_3d_geom}).
+Với mỗi thẻ xe, chương trình chiếu ngược bốn đỉnh ảnh lên mặt phẳng nóc $z=60$ mm. Trung bình bốn giao điểm cho tâm thẻ. Sau khi đổi chiều trục tung về quy ước mặt bàn, hai thành phần ngang cho hình chiếu đứng của tâm thẻ trên sàn. Nếu tâm thẻ lệch dọc thân xe so với điểm định vị, chương trình có thể bù khoảng lệch lắp đặt đã cấu hình theo hướng xe.
 
 \begin{figure}[H]
 \centering
-\begin{tikzpicture}[scale=0.95, font=\footnotesize]
-  % Mặt sàn Z = 0
-  \draw[line width=1.2pt, black!80] (-1.0,0) -- (8.8,0) node[right] {Mặt sàn sa bàn ($Z = 0$)};
-  % Mặt phẳng nóc xe Z = -h_tag
-  \draw[dashed, line width=0.8pt, teal!75!black] (1.8,1.15) -- (8.2,1.15) node[right, font=\scriptsize] {Mặt phẳng thẻ xe ($Z = -h_{\text{tag}} = -60\text{ mm}$)};
+\resizebox{0.98\linewidth}{!}{\begin{tikzpicture}[scale=0.95, font=\footnotesize]
+  % Mặt sàn z = 0
+  \draw[line width=1.2pt, black!80] (-1.0,0) -- (8.8,0) node[right] {Mặt sàn sa bàn ($z = 0$)};
+  % Mặt phẳng nóc xe z = h_tag
+  \draw[dashed, line width=0.8pt, teal!75!black] (1.8,1.15) -- (8.2,1.15) node[right, font=\scriptsize] {Mặt phẳng thẻ xe ($z = h_{\text{tag}} = 60\text{ mm}$)};
 
   % Camera ở trên cao
   \coordinate (C) at (1.4, 4.3);
@@ -320,7 +329,7 @@ Khi camera thu nhận tâm thẻ ArUco trên nóc robot tại điểm ảnh $\ma
 
   % Đường vuông góc Nadir
   \draw[dashed, blue!75!black, line width=0.9pt] (C) -- (N);
-  \filldraw[blue!80!black] (C) circle (2.4pt) node[above right, font=\bfseries] {Tâm quang học camera $\mathbf{C}_{\text{cam}}(X_{\text{nadir}}, Y_{\text{nadir}}, -H_{\text{cam}})$};
+  \filldraw[blue!80!black] (C) circle (2.4pt) node[above right, font=\bfseries] {Tâm quang học camera $\mathbf{C}_{\text{cam}}(X_{\text{nadir}}, Y_{\text{nadir}}, H_{\text{cam}})$};
   \filldraw[blue!80!black] (N) circle (1.8pt) node[below] {$\mathbf{p}_{\text{nadir}}$};
 
   % Thân xe robot
@@ -342,16 +351,25 @@ Khi camera thu nhận tâm thẻ ArUco trên nóc robot tại điểm ảnh $\ma
   \draw[<->, >=Stealth, black!70] (0.35, 0.0) -- (0.35, 4.3) node[midway, left] {$H_{\text{cam}} = 1400\text{ mm}$};
   \draw[<->, >=Stealth, teal!80!black] (4.35, 0.0) -- (4.35, 1.15) node[midway, left, font=\scriptsize] {$h_{\text{tag}}$};
   \draw[<->, >=Stealth, red!75!black, line width=0.85pt] (5.4, -0.62) -- (6.86, -0.62) node[midway, below, font=\scriptsize\bfseries] {Sai số thị sai $\Delta r$};
-\end{tikzpicture}
+\end{tikzpicture}}
 \caption{Mô hình hình học tia chiếu 3D và sai số thị sai hướng tâm $\Delta r$ do độ cao thẻ ArUco trên nóc robot}
 \label{fig:parallax_3d_geom}
 \end{figure}
 
-Giao điểm chính xác của tia nhìn 3D với mặt phẳng nóc xe $Z = -h_{\text{tag}}$ (hoặc tương đương theo định lý Thales trên mặt phẳng chiếu thẳng đứng) cho công thức khôi phục tọa độ tâm bánh xe thật trên mặt sàn:
+Trong Hình~\ref{fig:parallax_3d_geom}, ký hiệu $\mathbf n$ là hình chiếu đứng của tâm camera, $\mathbf p$ là hình chiếu đứng của tâm thẻ và $\mathbf q$ là giao điểm của tia nhìn qua tâm thẻ với sàn. Đây lần lượt là ba điểm mang chỉ số nadir, thật và nhìn trên hình. Với độ cao camera $H$ và độ cao thẻ $h$, hai tam giác đồng dạng cho
 \begin{equation}
-  \mathbf{p}_{\text{thật}} = \mathbf{p}_{\text{nadir}} + \left(\mathbf{p}_{\text{nhìn}} - \mathbf{p}_{\text{nadir}}\right)\left(1 - \frac{h_{\text{tag}}}{H_{\text{cam}}}\right), \qquad \Delta r = \|\mathbf{p}_{\text{nhìn}} - \mathbf{p}_{\text{nadir}}\|_2 \cdot \frac{h_{\text{tag}}}{H_{\text{cam}} - h_{\text{tag}}}
-  \label{eq:3d_planar_projection}
+ \mathbf p=\mathbf n+(1-h/H)(\mathbf q-\mathbf n),\qquad
+ \Delta r=\|\mathbf q-\mathbf p\|_2
+ =\frac{h}{H}\|\mathbf q-\mathbf n\|_2
+ =\frac{h}{H-h}\|\mathbf p-\mathbf n\|_2.
+ \label{eq:3d_planar_projection}
 \end{equation}
-Với $H_{\text{cam}} = 1400\text{ mm}$ và $h_{\text{tag}} = 60\text{ mm}$, nếu một robot đứng cách chân máy ảnh $900\text{ mm}$ về phía biên bàn cờ, sai số thị sai chưa bù lên tới $\Delta r \approx 900 \times 60 / 1340 \approx 40{,}3\text{ mm}$ (cộng hưởng với sai lệch Homography ở mép ảnh có thể vượt $70\text{ mm}$), đủ làm xe trượt khỏi ngưỡng xác minh nút. Việc chiếu đúng lên mặt phẳng $Z = -60\text{ mm}$ theo Công thức~\eqref{eq:3d_planar_projection} triệt tiêu trực tiếp thành phần sai số hình học này.
+Với $H=1400$ mm và $h=60$ mm, nếu khoảng cách thật từ chân đường vuông góc của camera đến hình chiếu tâm thẻ là 900 mm, độ lệch do thị sai là $900\times60/1340\approx40{,}3$ mm. Đây là giá trị tính từ mô hình hình học.
 
-Góc hướng $\theta_{\text{cam}}$ của robot được trích xuất từ vector nối tâm thẻ $\mathbf{c}_{\text{tag}}$ tới trung điểm cạnh trên $\mathbf{m}_{\text{top}}$ sau khi chiếu phẳng 3D: $\theta_{\text{cam}} = \text{atan2}(Y_{\text{top}} - Y_{\text{c}}, X_{\text{top}} - X_{\text{c}}) \in (-\pi, \pi]$. Để chống rung nhiễu điểm ảnh và hiện tượng chập chờn mất thẻ trong $1\text{--}2$ khung hình khi xe đi qua vùng bóng đèn, hệ thống áp dụng bộ lọc trung bình trượt hàm mũ EMA hệ số $\alpha_{\text{EMA}} = 0{,}60$ (trên cả tọa độ phẳng và vector đơn vị $(\cos\theta, \sin\theta)$ để tránh bước nhảy tại $\pm\pi$) kết hợp bộ nhớ giữ dấu ngắn hạn \texttt{HOLD\_TTL\_S} $= 1{,}5\text{ s}$. Đặc biệt, hệ thống tích hợp \textbf{cơ chế khóa an toàn tự động} (\texttt{control\_calibrated}): nếu phát hiện độ phân giải khung ảnh thay đổi hoặc vị trí 4 thẻ góc $G_{90..93}$ dịch chuyển vượt ngưỡng so với hồ sơ hiệu chuẩn đã lưu, hệ thống tự động hạ cờ \texttt{control\_calibrated = false} để ngăn dùng tọa độ sai lệch cho điều khiển vòng kín cho đến khi hiệu chuẩn lại.
+Trong chế độ định vị phẳng, chương trình nhân vectơ từ $\mathbf n$ đến $\mathbf q$ với hệ số $1-h/H$ theo Công thức~\eqref{eq:3d_planar_projection}. Hồ sơ căn chỉnh mặt phẳng sa bàn lưu các thông số $H=1400$ mm, $h=60$ mm và $\mathbf n=(451,992)$ mm trong hệ tọa độ có gốc tại A1. Khi phép chiếu ba chiều hợp lệ, chương trình xác định trực tiếp tâm thẻ trên mặt phẳng nóc xe và bỏ qua bước co tọa độ này.
+
+Gọi $\mathbf c$ là tâm thẻ và $\mathbf m$ là trung điểm cạnh trên của thẻ sau khi chiếu lên mặt phẳng nóc xe. Góc hướng của xe trong hệ tọa độ mặt bàn là $\theta=\operatorname{atan2}(m_y-c_y,m_x-c_x)$. Để giảm dao động trên màn hình, chương trình áp dụng bộ lọc trung bình trượt hàm mũ (EMA) với hệ số $0{,}60$ cho tọa độ tâm và hai thành phần hướng $(\cos\theta,\sin\theta)$. Khi mất dấu thẻ, chương trình giữ mẫu gần nhất trong tối đa $0{,}35$ s, đánh dấu mẫu giữ tạm và giữ nguyên thời điểm nhận diện. Bộ điều phối loại các mẫu này khi kiểm tra hành lang di chuyển và xác nhận vị trí dừng.
+
+Sau mỗi cụm xung hiệu chỉnh vị trí, bộ điều phối chờ $400$ ms rồi kiểm tra hai lần nhận diện liên tiếp đúng mã xe. Khoảng cách giữa hai vị trí tâm đo được phải nhỏ hơn hoặc bằng $5$ mm để xác nhận phép đo ổn định. Tiếp đó, bộ điều phối so sánh khoảng cách từ tâm xe đến tâm nút với ngưỡng $55$ mm tại nút trung gian và $20$ mm tại đích cuối.
+
+Chương trình chỉ bật cờ xác nhận hiệu chuẩn điều khiển (\texttt{control\_calibrated}) khi nhận diện đủ bốn mốc thực và có phép chiếu ba chiều hợp lệ hoặc đã cho phép định vị phẳng với các thông số đo được. Với phép chiếu ba chiều, chương trình kiểm tra tư thế camera và yêu cầu sai số tái chiếu căn quân phương của bốn mốc không vượt quá $4$ điểm ảnh. Với chế độ định vị phẳng có hồ sơ căn chỉnh, nếu một mốc quan sát được lệch quá $4$ điểm ảnh so với vị trí tham chiếu, chương trình ngừng áp dụng hồ sơ đó. Khi sử dụng bộ nội tham số, chương trình dừng xử lý nếu độ phân giải ảnh thu được khác độ phân giải khi hiệu chuẩn.

@@ -7,9 +7,9 @@
 \contentsline {table}{\numberline {2.2}{\ignorespaces Bảng phân định vai trò, đầu vào và đầu ra giữa các thành phần thuật toán -- công nghệ trong hệ thống}}{17}{table.caption.20}%
 \contentsline {table}{\numberline {2.3}{\ignorespaces Quy ước tọa độ và chiều dương của góc quay}}{28}{table.caption.24}%
 \contentsline {table}{\numberline {2.4}{\ignorespaces Bảng tổng hợp phân bổ chân GPIO trên PCB xe và định danh địa chỉ MAC thực tế của toàn hệ thống}}{40}{table.caption.40}%
-\contentsline {table}{\numberline {2.5}{\ignorespaces Cấu hình phân bổ nhân, mức ưu tiên, ngăn xếp và vai trò của 5 tác vụ FreeRTOS trên Coordinator}}{44}{table.caption.44}%
-\contentsline {table}{\numberline {2.6}{\ignorespaces Các giao diện kết nối của ESP32 Coordinator}}{46}{table.caption.47}%
-\contentsline {table}{\numberline {2.7}{\ignorespaces Đường đi của dữ liệu qua các mô-đun phần mềm}}{47}{table.caption.49}%
+\contentsline {table}{\numberline {2.5}{\ignorespaces Cấu hình phân bổ nhân, mức ưu tiên, ngăn xếp và vai trò của 5 tác vụ FreeRTOS trên Coordinator}}{45}{table.caption.44}%
+\contentsline {table}{\numberline {2.6}{\ignorespaces Các giao diện kết nối của ESP32 Coordinator}}{47}{table.caption.47}%
+\contentsline {table}{\numberline {2.7}{\ignorespaces Đường đi của dữ liệu qua các mô-đun phần mềm}}{48}{table.caption.49}%
 \addvspace {10\p@ }
 \contentsline {table}{\numberline {3.1}{\ignorespaces Hệ thống các chỉ số định lượng và phương pháp đo kiểm cho từng phân hệ}}{53}{table.caption.53}%
 \contentsline {table}{\numberline {3.2}{\ignorespaces Mốc bắt đầu và kết thúc của từng phép đo}}{54}{table.caption.55}%

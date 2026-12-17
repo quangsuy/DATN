@@ -15,7 +15,7 @@ extern float g_path_mm;
 
 void drive_init(void);
 // left/right: -255..255 (am = lui). Ap dung dao chieu theo config.
-void drive_set(float left, float right);
+void drive_set(float left, float right, bool segmentRampApplied = false);
 void drive_stop(void);
 // Goi thuong xuyen (>=100Hz): doc encoder + gyro, cap nhat g_pose.
 void drive_update(void);

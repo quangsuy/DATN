@@ -32,6 +32,15 @@ class RobotHeadingTests(unittest.TestCase):
         diff = abs((actual - expected + 180) % 360 - 180)
         self.assertLess(diff, tol, "%s != %s" % (actual, expected))
 
+    def test_drop_to_center_retains_last_diagonal_heading(self):
+        from .board_model import PHYSICAL_BAYS_MM
+        from .board_planner import graph_route_to_trajectory
+        nodes = {6: (0, 900), 4: (450, 450)}
+        path = graph_route_to_trajectory(("bay_3", 6, 4), nodes, PHYSICAL_BAYS_MM,
+                                         (*PHYSICAL_BAYS_MM[3], 0))
+        self.assertEqual(len(path.waypoints), 3)
+        self.assertAlmostEqual(path.waypoints[-1][2], -math.pi / 4)
+
     def test_initial_heading_team1_zero_and_team2_pi(self):
         """Team 1 (robots 1..3) start at 0.0 rad (0 mrad); Team 2 (robots 4..6) start at pi rad (3142 mrad)."""
         backend = MorrisBackend()

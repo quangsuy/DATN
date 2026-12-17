@@ -37,7 +37,7 @@
 #include "comms.h"
 #include "PID.h"
 
-enum NavState { NAV_IDLE, NAV_TURN, NAV_LINE_SEEK, NAV_DRIVE, NAV_FINAL_TURN };
+enum NavState { NAV_IDLE, NAV_TURN, NAV_LINE_SEEK, NAV_DRIVE };
 
 static float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
@@ -66,8 +66,8 @@ static bool s_relativeHaveId = false;
 static uint16_t s_relativeId = 0;
 static uint8_t s_relativeStatus = ROBOT_STATUS_IDLE;
 static uint32_t s_relativeRefresh = 0, s_relativeStoppedAt = 0;
+static int s_relativeDirection = 1;
 static float s_relativeGoal = 0, s_relativeProgress = 0, s_relativeStartYaw = 0;
-static bool s_relativePastHalf = false;
 static bool s_relativeUsingGyro = false;
 static uint32_t s_relativeRateUs = 0, s_relativeStillAt = 0;
 static float s_relativeRate = 0, s_relativeRateIntegral = 0;
@@ -148,8 +148,8 @@ static float nav_leg_traveled_mm(void) {
 
 // =============================================================
 
-static void nav_drive_set(float left, float right) {
-    drive_set(left, right);
+static void nav_drive_set(float left, float right, bool segmentRampApplied = false) {
+    drive_set(left, right, segmentRampApplied);
     int32_t ticksA, ticksB;
     drive_encoder_get_ticks(&ticksA, &ticksB);
     const bool activeA = fabsf(MOTOR_A_IS_LEFT ? left : right) > 0.5f;
@@ -245,7 +245,7 @@ static void start_phase(NavState st) {
     s_turnBrakeUntil = 0;
     drive_probe_reset();
 
-    if (st == NAV_TURN || st == NAV_FINAL_TURN) {
+    if (st == NAV_TURN) {
         s_turnNodeKind = pid_classify_board_node(g_pose.x_mm, g_pose.y_mm);
     }
     if (st == NAV_DRIVE) {
@@ -286,6 +286,10 @@ static void handle_waypoint(const RobotCmdPacket *p) {
     }
 
     if (p->wp_index == 0) {
+        if (s_serverDriving || s_relativeStatus == ROBOT_STATUS_TURNING) {
+            reject_waypoint(p, 1, "robot moving");
+            return;
+        }
         pid_cancel_learning();
         pid_stop_line_run();
         s_moveId = p->move_id;
@@ -336,8 +340,7 @@ static void handle_waypoint(const RobotCmdPacket *p) {
     const float dist = sqrtf(dx * dx + dy * dy);
     const float curHeading = get_robot_heading_rad();
     if (dist <= DRIVE_TOL_MM) {
-        if (fabsf(wrap_angle_rad(s_goalHeading - curHeading)) > TURN_TOL_RAD) start_phase(NAV_FINAL_TURN);
-        else finish_waypoint();
+        finish_waypoint();
         return;
     }
     start_phase(NAV_TURN);
@@ -392,9 +395,9 @@ static void run_server_drive() {
                 steer = (left - right) * 0.5f;
             }
             if (!error) {
-                float ramp = clampf((millis() - s_segmentStart) / 300.f, 0, 1);
-                float approach = clampf(remaining / 170.f, 0, 1);
-                float base = MIN_DRIVE_PWM + (MAX_DRIVE_PWM - MIN_DRIVE_PWM) * fminf(ramp, approach);
+                const float ramp = clampf((millis() - s_segmentStart) / (float)SOFT_START_MS, 0, 1);
+                float approach = clampf(remaining / SEGMENT_DECEL_MM, 0, 1);
+                float base = MIN_DRIVE_PWM + (MAX_DRIVE_PWM - MIN_DRIVE_PWM) * approach;
                 if (g_robotId == 1) {
                     const uint32_t elapsed = millis() - speedSampleAt;
                     if (elapsed >= 150) {
@@ -404,14 +407,14 @@ static void run_server_drive() {
                         speedSampleAt = millis();
                         speedSampleDistance = traveled;
                     }
-                    base = fmaxf(0.f, base - speedReductionPwm);
+                    base = fmaxf(MIN_DRIVE_PWM, base - speedReductionPwm);
                     steer = clampf(steer, -base, base);
                 }
                 // Use the same clockwise wheel polarity as the verified relative turn.
                 const float wheelSteer = turn_pwm_sign() * steer;
-                constexpr float segmentPwmScale = 0.70f;
-                left = segmentPwmScale * (base + wheelSteer);
-                right = segmentPwmScale * (base - wheelSteer);
+                // Ramp both wheel targets once per segment, including steering correction.
+                left = MIN_DRIVE_PWM + ramp * (base + wheelSteer - MIN_DRIVE_PWM);
+                right = MIN_DRIVE_PWM + ramp * (base - wheelSteer - MIN_DRIVE_PWM);
                 // Restore breakaway torque only on a commanded wheel lacking feedback.
                 const uint32_t now = millis();
                 const bool slowA = s_expectTickA && now - s_lastProgressA >= 180;
@@ -420,7 +423,7 @@ static void run_server_drive() {
                     left = fmaxf(left, MIN_DRIVE_PWM);
                 if (right > 0.5f && (MOTOR_A_IS_LEFT ? slowB : slowA))
                     right = fmaxf(right, MIN_DRIVE_PWM);
-                nav_drive_set(left, right);
+                nav_drive_set(left, right, true);
                 return;
             }
         }
@@ -464,7 +467,6 @@ static void reset_relative_turn_measurement() {
     s_relativeProgress = 0;
     s_relativeStartYaw = 0;
     s_relativeStoppedAt = 0;
-    s_relativePastHalf = false;
     s_relativeUsingGyro = false;
     s_relativeRateUs = s_relativeStillAt = 0;
     s_relativeRate = s_relativeRateIntegral = 0;
@@ -482,17 +484,8 @@ static void run_relative_turn() {
         return;
     }
     const float yaw = s_relativeUsingGyro ? drive_gyro_heading_rad() : get_robot_heading_rad();
-    const float delta = wrap_angle_rad(yaw - s_relativeStartYaw);
-    const float fullTurn = 2.0f * (float)M_PI;
-    // Compare with the fixed start of this command. The half-turn flag separates
-    // a small initial reverse motion from a positive rotation above 180 degrees.
-    if (delta > 2.8f || (delta < -2.8f && s_relativeProgress > 2.0f)) {
-        s_relativePastHalf = true;
-    }
-    const bool crossedZeroAfterFullTurn =
-        s_relativePastHalf && s_relativeProgress > 5.9f && delta >= 0.0f && delta < 0.38f;
-    s_relativeProgress = s_relativePastHalf && (delta < 0.0f || crossedZeroAfterFullTurn)
-        ? fullTurn + delta : delta;
+    s_relativeProgress += s_relativeDirection * wrap_angle_rad(yaw - s_relativeStartYaw);
+    s_relativeStartYaw = yaw;
     const bool leaseExpired = now - s_relativeRefresh >= 350;
     if (!leaseExpired && !s_autoFlippedTurn && s_relativeProgress < -0.10f) {
         nav_drive_stop();
@@ -500,7 +493,6 @@ static void run_relative_turn() {
         s_autoFlippedTurn = true;
         s_relativeStartYaw = yaw;
         s_relativeProgress = 0.0f;
-        s_relativePastHalf = false;
         s_relativeRate = 0.0f;
         s_relativeRateIntegral = 0.0f;
         s_relativeRateUs = 0;
@@ -520,7 +512,7 @@ static void run_relative_turn() {
     const float dt = s_relativeRateUs ? clampf((nowUs - s_relativeRateUs) * 1e-6f, 0.001f, 0.05f) : 0.005f;
     s_relativeRateUs = nowUs;
     const float previousRate = s_relativeRate;
-    const float measuredRate = drive_yaw_rate_rad_s() * 180.0f / (float)M_PI;
+    const float measuredRate = s_relativeDirection * drive_yaw_rate_rad_s() * 180.0f / (float)M_PI;
     s_relativeRate += dt / (0.04f + dt) * (measuredRate - s_relativeRate);
     const float remaining = (s_relativeGoal - s_relativeProgress) * 180.0f / (float)M_PI;
     const float positiveRate = fmaxf(s_relativeRate, 0.0f);
@@ -570,7 +562,7 @@ static void run_relative_turn() {
         s_relativeRateIntegral = clampf(s_relativeRateIntegral + REL_TURN_RATE_KI * rateError * dt, -36.0f, 30.0f);
     }
     const float magnitude = clampf(base + s_relativeRateIntegral, 0.0f, REL_TURN_MAX_PWM);
-    const float pwm = turn_pwm_sign() * magnitude;
+    const float pwm = s_relativeDirection * turn_pwm_sign() * magnitude;
     const float trim = g_robotId == 1 && magnitude > 0 ? ROBOT_1_TURN_REVERSE_TRIM_PWM : 0;
     const float left = pwm < 0 ? fmaxf(-REL_TURN_MAX_PWM, pwm - trim) : pwm;
     const float right = -pwm < 0 ? fmaxf(-REL_TURN_MAX_PWM, -pwm - trim) : -pwm;
@@ -583,7 +575,7 @@ static void handle_frame(const RxFrame *f) {
         case ROBOT_CMD_TURN: {
             RobotCmdPacket p;
             memcpy(&p, f->raw, sizeof(p));
-            if (p.x_mm < 1 || p.x_mm > 6283 || p.wp_count != 1) break;
+            if (p.x_mm < 1 || p.x_mm > 3142 || (p.wp_count != 1 && p.wp_count != 2)) break;
             const uint16_t id = (uint16_t(p.move_id) << 8) | p.wp_index;
             if (s_relativeHaveId && id == s_relativeId) {
                 if (s_relativeStatus == ROBOT_STATUS_TURNING) s_relativeRefresh = millis();
@@ -602,6 +594,7 @@ static void handle_frame(const RxFrame *f) {
             s_relativeHaveId = true;
             s_relativeId = id;
             reset_relative_turn_measurement();
+            s_relativeDirection = p.wp_count == 1 ? 1 : -1;
             s_relativeGoal = p.x_mm * 0.001f;
             s_relativeUsingGyro = drive_gyro_ok();
             // Robot 1's wheel odometry underreports rotation. Do not fall
@@ -636,7 +629,12 @@ static void handle_frame(const RxFrame *f) {
                 pid_stop_line_run();
                 reset_relative_turn_measurement();
                 pid_reset_server_line();
+                nav_drive_stop();
                 server_drive_mark_start();
+                s_lastProgressA = s_lastProgressB = millis();
+                s_lastTicksA = s_srvStartTickA;
+                s_lastTicksB = s_srvStartTickB;
+                s_segmentError = 0;
                 s_segmentId = id;
                 s_targetDistance = p.x_mm;
                 s_serverLine = (p.y_mm == 1);
@@ -750,10 +748,10 @@ static void run_nav(void) {
     const float dist = sqrtf(dx * dx + dy * dy);
     const float bearing = atan2f(dy, dx);
     const float curHeading = get_robot_heading_rad();
-    const float targetHeading = s_nav == NAV_FINAL_TURN ? s_goalHeading : bearing;
+    const float targetHeading = bearing;
     const float err = wrap_angle_rad(targetHeading - curHeading);
 
-    if (s_nav == NAV_TURN || s_nav == NAV_FINAL_TURN) {
+    if (s_nav == NAV_TURN) {
         const uint32_t nowTurnMs = millis();
         // Dang phat xung phanh nguoc nhe (active braking 20ms) de triet tieu quan tinh
         if (s_turnBrakeUntil != 0) {
@@ -790,7 +788,7 @@ static void run_nav(void) {
             char bitsStr[6];
             pid_format_line_bits(bits5, bitsStr);
             Serial.printf("[DIAG] %s DONE: before=%.1fdeg after=%.1fdeg tgt=%.1fdeg err=%.1fdeg node=%s bits=%s verified=%d\n",
-                          s_nav == NAV_FINAL_TURN ? "NAV_FINAL_TURN" : "NAV_TURN",
+                          "NAV_TURN",
                           s_turnEntryHeading * 57.2958f, curHeading * 57.2958f,
                           targetHeading * 57.2958f, err * 57.2958f,
                           node_kind_str(s_turnNodeKind), bitsStr, lineVerified ? 1 : 0);
@@ -800,7 +798,7 @@ static void run_nav(void) {
             if (!lineVerified &&
                 (s_turnNodeKind == NODE_KIND_EDGE || s_turnNodeKind == NODE_KIND_CORNER) &&
                 bits5 == LINE_STATE_DEFAULT_WHITE) {
-                s_seekReturnPhase = (s_nav == NAV_FINAL_TURN) ? NAV_IDLE : NAV_DRIVE;
+                s_seekReturnPhase = NAV_DRIVE;
                 s_seekOriginHeading = curHeading;
                 s_seekTargetHeading = targetHeading;
                 // Quay nguoc chieu vua quay de keo mui xe tro lai vach den trong ban co
@@ -813,8 +811,7 @@ static void run_nav(void) {
                 return;
             }
 
-            if (s_nav == NAV_FINAL_TURN) finish_waypoint();
-            else start_phase(NAV_DRIVE);
+            start_phase(NAV_DRIVE);
             return;
         }
         s_settling = false;
@@ -941,12 +938,7 @@ static void run_nav(void) {
             fail(ERROR_CODE_WAYPOINT_MISSED);
             return;
         }
-        const bool isLastWp = (s_wpIndex + 1 >= s_wpCount);
-        if (isLastWp && fabsf(wrap_angle_rad(s_goalHeading - curHeading)) > TURN_TOL_RAD * 1.5f) {
-            start_phase(NAV_FINAL_TURN);
-        } else {
-            finish_waypoint();
-        }
+        finish_waypoint();
         return;
     }
     s_settling = false;
@@ -1026,7 +1018,7 @@ void loop() {
     run_relative_turn();
 
     const uint32_t nowLoop = millis();
-    // Telemetry dinh ky 150ms (best-effort, khong retry) trong suot qua trinh chay NAV_TURN / NAV_DRIVE / NAV_FINAL_TURN
+    // Telemetry dinh ky 150ms (best-effort, khong retry) trong suot qua trinh chay NAV_TURN / NAV_DRIVE
     if ((s_nav != NAV_IDLE || s_serverDriving || s_relativeStatus != ROBOT_STATUS_IDLE) && (nowLoop - s_lastMovingTelemetry >= MOVING_TELEMETRY_MS)) {
         s_lastMovingTelemetry = nowLoop;
         if (s_relativeStatus != ROBOT_STATUS_IDLE) {

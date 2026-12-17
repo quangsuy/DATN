@@ -4,20 +4,20 @@
 \section{Thiết kế phần cứng hệ thống}
 
 \subsection{Giới thiệu các linh kiện phần cứng cơ bản}
-\subsubsection*{a) Raspberry Pi 3 Model B}
+\subsubsection*{a) Raspberry Pi 5}
 
-\textbf{Giới thiệu.} Raspberry Pi 3 Model B là máy tính nhúng có thể chạy Linux.
+\textbf{Giới thiệu.} Raspberry Pi 5 là máy tính nhúng có thể chạy Linux.
 
 \textbf{Nguyên lý hoạt động.} Pi khởi động hệ điều hành từ thẻ microSD. Dịch vụ camera nhận ảnh từ thiết bị quan sát trên cao và chuyển vị trí các thẻ ArUco sang hệ tọa độ bàn cờ. Từ thế cờ hiện tại, phần mềm xác định nước đi hợp lệ, tính lộ trình và đóng gói lệnh cho bộ điều phối.
 
-\textbf{Thông số chính.} Bộ xử lý BCM2837 có bốn nhân ARM Cortex-A53, xung nhịp 1,2 GHz và RAM 1 GB. Bo có cổng Ethernet, Wi-Fi 2,4 GHz và bốn cổng USB 2.0. Trong hệ thống, một cổng USB kết nối với cầu USB--UART của Coordinator ở tốc độ 115200 bit/s.
+\textbf{Thông số chính.} Raspberry Pi 5 sử dụng SoC Broadcom BCM2712 với bốn nhân Arm Cortex-A76 64 bit chạy ở $2{,}4$ GHz và bộ nhớ LPDDR4X. Bo có cổng Gigabit Ethernet, Wi-Fi hai băng tần, hai cổng USB 3.0 và hai cổng USB 2.0 \cite{raspberrypi5}. Trong hệ thống, một cổng USB kết nối với cầu USB--UART của Coordinator ở tốc độ 115200 bit/s.
 
 \textbf{Vai trò trong hệ thống.} Pi quyết định xe nào cần đi, từ nút nào tới nút nào và xe nào phải nhường đường. Sau chuyển động, Pi đối chiếu ảnh mới với tọa độ đích trước khi xác nhận kết quả cho giao diện.
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.8\linewidth]{hinh_linh_kien/pi3b.png}
-\caption{Máy tính nhúng Raspberry Pi 3 Model B dùng làm nền tảng xử lý trung tâm}\label{fig:lk_pi3b}
+\includegraphics[width=0.8\linewidth]{hinh_linh_kien/pi5.png}
+\caption{Máy tính nhúng Raspberry Pi 5 dùng làm nền tảng xử lý trung tâm \cite{raspberrypi5}}\label{fig:lk_pi5}
 \end{figure}
 
 \subsubsection*{b) ESP32}
@@ -33,7 +33,7 @@
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.8\linewidth]{hinh_linh_kien/esp32.png}
-\caption{Hai mặt của bo phát triển ESP32 DevKit V1}\label{fig:lk_esp32}
+\caption{Module ESP32 DevKit V1}\label{fig:lk_esp32}
 \end{figure}
 
 \subsubsection*{c) Bộ điều khiển động cơ DRV8833}
@@ -159,7 +159,7 @@ png\includegraphics[width=0.8\linewidth]{hinh_linh_kien/rgb.png}
 \end{figure}
 
 \begin{itemize}
-  \item \textbf{Máy tính trung tâm (Raspberry Pi 3 Model B) và Vi điều khiển (ESP32-WROOM-32D):} Raspberry Pi 3 (4 nhân Cortex-A53 $1{,}2\text{ GHz}$, $1\text{ GB}$ RAM) đủ năng lực chạy song song dịch vụ OpenCV/ArUco, máy chủ WebSocket và động cơ Minimax $d = 8$ trên Linux. Ở tầng chấp hành, mô-đun dán bề mặt ESP32-WROOM-32D được chọn thống nhất cho cả Coordinator và 6 robot vì tích hợp sẵn thu phát $2{,}4\text{ GHz}$ hỗ trợ giao thức tầng liên kết \textbf{ESP-NOW} (loại bỏ chi phí phần cứng mô-đun RF rời như nRF24L01 hay Zigbee), đồng thời kiến trúc 2 nhân $240\text{ MHz}$ tách bạch hoàn toàn ngăn xếp vô tuyến (Nhân 0) khỏi vòng lặp điều khiển cứng $200\text{ Hz}$ (Nhân 1) \cite{espressif2024esp32}.
+  \item \textbf{Máy tính trung tâm (Raspberry Pi 5) và Vi điều khiển (ESP32-WROOM-32D):} Nhóm chọn Raspberry Pi 5 để chạy dịch vụ nhận diện ArUco bằng OpenCV, máy chủ WebSocket và thuật toán Minimax trên Linux. Ở tầng chấp hành, mô-đun dán bề mặt ESP32-WROOM-32D được chọn thống nhất cho cả Coordinator và 6 robot vì tích hợp sẵn thu phát $2{,}4\text{ GHz}$ hỗ trợ giao thức tầng liên kết \textbf{ESP-NOW} (loại bỏ chi phí phần cứng mô-đun RF rời như nRF24L01 hay Zigbee), đồng thời kiến trúc 2 nhân $240\text{ MHz}$ tách bạch hoàn toàn ngăn xếp vô tuyến (Nhân 0) khỏi vòng lặp điều khiển cứng $200\text{ Hz}$ (Nhân 1) \cite{espressif2024esp32}.
   \item \textbf{Truyền động vi sai (Cầu H DRV8833 và Động cơ giảm tốc N20 gắn Encoder từ):} Thay vì dùng IC cầu H BJT truyền thống (như L298N có sụt áp tới $\sim 2\text{ V}$ và kích thước cồng kềnh), IC cầu H MOSFET đôi \textbf{DRV8833} \cite{ti2015drv8833} có tổng nội trở dẫn thấp ($R_{\text{DS(on)}} \approx 360\text{ m}\Omega$), dòng đỉnh $2\text{ A}$/kênh và đóng gói siêu nhỏ, cấp xung PWM tần số $2\text{ kHz}$ êm ái cho cặp động cơ kim loại N20 ($1:100$) gắn đĩa từ Hall hai pha A/B. Với bán kính bánh xe $R_w = 30{,}0\text{ mm}$, chiều rộng cơ sở hai bánh $L_b = 100{,}0\text{ mm}$ và độ phân giải $N_{\text{enc}} = 1000\text{ xung/vòng}$ (đếm hai sườn trên kênh A), độ phân giải quãng đường đạt $\Delta s = 2\pi R_w / N_{\text{enc}} \approx 0{,}1885\text{ mm/xung}$, dư sức đáp ứng chỉ tiêu dừng đích dưới $15\text{ mm}$.
   \item \textbf{Tổ hợp cảm biến nội tại (MPU6050 và 5 mắt TCRT5000L trên khối ADC1):} Trên mặt bạt in, khi robot xoay tại chỗ $90^\circ\text{--}180^\circ$, hiện tượng trượt vi sai giữa hai bánh lốp cao su làm góc quay suy từ Encoder sai lệch đáng kể. Việc tích hợp con quay hồi chuyển MEMS \textbf{MPU6050} \cite{invensense2013mpu6050} (thang đo $\pm 500^\circ/\text{s}$, bộ lọc thông thấp số DLPF $44\text{ Hz}$, giao tiếp I2C $400\text{ kHz}$) giúp đo trực tiếp vận tốc góc thực của thân xe. Song song đó, dãy $5$ mắt hồng ngoại phản xạ \textbf{TCRT5000L} đặt dưới mũi xe được thiết kế nối toàn bộ vào các chân thuộc \textbf{khối ADC1 của ESP32} (\texttt{GPIO 36, 39, 34, 35, 32}) -- đây là quyết định thiết kế phần cứng then chốt vì khối ADC2 của ESP32 bị xung đột phần cứng khi bật bộ thu phát Wi-Fi/ESP-NOW \cite{espressif2024esp32}.
   \item \textbf{Phân phối nguồn hai tầng cách ly nhiễu (XL1509 + AMS1117-3.3V):} Khi hai động cơ N20 đảo chiều phanh gấp hoặc khởi động đồng thời, sụt áp tức thời trên đường nguồn động lực rất lớn. Kiến trúc nguồn hai tầng sử dụng mạch hạ áp xung hiệu suất cao \textbf{XL1509} hạ từ pin Li-ion 2S ($7{,}4\text{--}8{,}4\text{ V}$) xuống $5{,}0\text{ V}$ nuôi cầu H DRV8833 và dải 5 LED RGB WS2812B, sau đó đi qua tầng ổn áp tuyến tính \textbf{AMS1117-3.3V} kèm mạng tụ lọc gốm/tụ hóa để tạo nguồn $3{,}3\text{ V}$ ổn định cho ESP32 và MPU6050, giảm nguy cơ xảy ra hiện tượng treo vi điều khiển (\textit{brownout reset}) hoặc nhiễu con quay khi xe phanh.
@@ -193,13 +193,13 @@ Từ sơ đồ nguyên lý, bản mạch in PCB hai lớp (Hình~\ref{fig:pcb_la
 
 \begin{figure}[H]
 \centering
-\begin{minipage}{0.48\textwidth}
+\begin{minipage}[b]{0.48\textwidth}
   \centering
   \includegraphics[width=0.95\textwidth]{PCB.png}
-  \par\vspace{3pt}{\footnotesize a) Bản thiết kế mạch in PCB hai lớp trên Altium}
+  \par\vspace{5pt}{\footnotesize a) Mạch in hai lớp thiết kế trên Altium}
 \end{minipage}
 \hfill
-\begin{minipage}{0.48\textwidth}
+\begin{minipage}[b]{0.48\textwidth}
   \centering
   \includegraphics[width=0.95\textwidth]{khung_xe.png}
   \par\vspace{3pt}{\footnotesize b) Khung gá cơ khí và bố trí cụm truyền động}
@@ -234,7 +234,7 @@ IMU MPU6050 (SDA, SCL) & \texttt{GPIO 21, GPIO 22} & Robot \#4 (Đội 2) & \tex
 \end{tabular}
 \end{table}
 
-Nhờ lưu bảng ánh xạ \texttt{ROBOT\_MACS} trong bộ nhớ chương trình dùng chung (\texttt{common/robot\_macs.h}), cả 6 xe chạy cùng một bản mã nguồn firmware duy nhất: ngay khi cấp nguồn, mỗi xe tự đọc địa chỉ MAC phần cứng của chính nó để suy ra định danh \texttt{g\_robotId} $\in \{1..6\}$, hướng đặt xe khởi đầu ($0\text{ rad}$ cho Đội 1 bên trái, $\pi\text{ rad}$ cho Đội 2 bên phải) và màu LED mặc định. Hình~\ref{fig:robot_hardware} thể hiện sản phẩm thực tế của cụm 6 robot sau khi gia công, hàn lắp và hoàn thiện thẻ định vị nóc xe.
+Sáu robot dùng chung một chương trình điều khiển. Tệp \texttt{common/robot\_macs.h} chứa bảng ánh xạ địa chỉ MAC (\texttt{ROBOT\_MACS}). Khi khởi động, mỗi xe tự đọc địa chỉ MAC phần cứng của chính nó để suy ra định danh \texttt{g\_robotId} $\in \{1..6\}$, hướng đặt xe khởi đầu ($0\text{ rad}$ cho Đội 1 bên trái, $\pi\text{ rad}$ cho Đội 2 bên phải) và màu LED mặc định. Hình~\ref{fig:robot_hardware} thể hiện sản phẩm thực tế của cụm 6 robot sau khi gia công, hàn lắp và hoàn thiện thẻ định vị nóc xe.
 
 \begin{figure}[H]
 \centering
@@ -265,7 +265,7 @@ Nhờ lưu bảng ánh xạ \texttt{ROBOT\_MACS} trong bộ nhớ chương trìn
 \label{fig:robot_hardware}
 \end{figure}
 
-Bộ điều phối trung tâm \textbf{ESP32 Coordinator} sử dụng bo mạch ESP32 DevKit 38 chân tích hợp chip chuyển đổi giao tiếp USB-UART CH340 kết nối trực tiếp bằng cáp USB ngắn chống nhiễu vào Raspberry Pi 3 ở tốc độ $115200\text{ bps}$ (cấu hình 8N1), đặt cố định cạnh mép sa bàn để phủ sóng đồng đều tới cả 6 xe trong bán kính $1{,}5\text{ m}$.
+Bộ điều phối trung tâm \textbf{ESP32 Coordinator} sử dụng bo mạch ESP32 DevKit 38 chân tích hợp chip chuyển đổi giao tiếp USB-UART CH340 kết nối trực tiếp bằng cáp USB ngắn chống nhiễu vào Raspberry Pi 5 ở tốc độ $115200\text{ bps}$ (cấu hình 8N1), đặt cố định cạnh mép sa bàn để phủ sóng đồng đều tới cả 6 xe trong bán kính $1{,}5\text{ m}$.
 
 Khay pin phía trên làm tăng mômen chúi hoặc ngửa khi xe đổi tốc độ. Khi lắp xe cần kiểm tra điểm tựa phụ và đo khe hở dưới cụm TCRT5000L khi đặt đủ pin. Khe hở 3--4 mm là giá trị tham khảo để thử độ tương phản đen/trắng. Tăng tốc mềm giúp hạn chế biến thiên khe hở khi rời nút.
 
@@ -279,11 +279,13 @@ Trên mỗi robot, quá trình di chuyển từ nút hiện tại tới điểm 
 \begin{enumerate}
   \item \textbf{Hợp nhất cảm biến góc hướng và khóa trôi điểm không khi đứng yên:} Do chip MPU6050 trên PCB được bố trí xoay ngược $180^\circ$ về phía đuôi xe so với mũi tên thẻ ArUco và hệ tọa độ bàn cờ có trục $+Y$ hướng xuống dưới (quay thuận chiều kim đồng hồ làm góc $\theta$ tăng), góc hướng thực của đầu xe được chuẩn hóa chính xác về miền $(-\pi, \pi]$ theo công thức:
   \begin{equation}
-    \theta_k = \text{wrap}_{\pi}\big(\theta^{\text{raw}}_k + \pi + \theta_{\text{offset}}\big), \qquad \Delta\theta^{\text{raw}}_k =
+    \begin{aligned}
+    \theta_k &= \operatorname{wrap}_{\pi}\big(\theta^{\text{raw}}_k + \pi + \theta_{\text{offset}}\big),\\
+    \Delta\theta^{\text{raw}}_k &=
     \begin{cases}
       0 & \text{nếu xe đứng yên} \\
       0{,}85\,\Delta\theta_{\text{gyro},k} + 0{,}15\,\Delta\theta_{\text{enc},k} & \text{nếu xe chuyển động}
-    \end{cases}
+    \end{cases}\end{aligned}
     \label{eq:gyro_fusion_lock}
   \end{equation}
   Khi lệnh điều khiển hai bánh bằng $0$ và không phát sinh xung Encoder mới (\texttt{stationary = true}), tích phân con quay được khóa cứng $\Delta\theta^{\text{raw}}_k = 0$ để giữ góc hướng ổn định tuyệt đối $0{,}000\text{ rad/s}$, đồng thời nếu xe đứng yên liên tục trên $1{,}0\text{ s}$ và độ biến thiên vận tốc góc nhỏ, bộ ước lượng tự động cập nhật trượt giá trị độ lệch không tải $b_{\text{gyro}}$. Ngoài ra, tại điểm mốc đầu tiên (\texttt{wp\_index = 0}) của mỗi hành trình mới, hằng số bù $\theta_{\text{offset}}$ được đồng bộ trực tiếp theo góc đo tuyệt đối $\theta_{\text{cam}}$ gửi từ Camera ArUco xuống, xóa sạch mọi sai số tích lũy từ các lượt trước.
@@ -306,7 +308,7 @@ Trên mỗi \textbf{Robot tự hành}, phần mềm nhúng tách biệt hoàn to
 \label{fig:robot_rtos}
 \end{figure}
 
-Trên \textbf{ESP32 Coordinator}, phần mềm được thiết kế chuyên biệt trên hệ điều hành thời gian thực \textbf{FreeRTOS gồm 5 tác vụ độc lập ghim cố định vào hai nhân xử lý} (\texttt{xTaskCreatePinnedToCore}), giao tiếp qua 3 hàng đợi và 1 nhóm cờ sự kiện \texttt{xRobotAckEvent} như trình bày tại Hình~\ref{fig:coord_rtos} và Bảng~\ref{tab:coord_rtos_table}. Thiết kế này giải quyết triệt để bài toán bất đối xứng thời gian: trong khi \texttt{task\_cmd\_handler} trên Nhân 1 đang ngủ chờ robot thực thi một chặng di chuyển kéo dài vài giây trên nhóm cờ sự kiện, các tác vụ trên Nhân 0 và \texttt{task\_robot\_status} vẫn liên tục chuyển tiếp luồng bản tin tọa độ \texttt{MOVING} $150\text{ ms}$ của xe lên Raspberry Pi mà không mất một dòng dữ liệu nào.
+Trên bộ điều phối ESP32, hệ điều hành FreeRTOS phân bố năm tác vụ trên hai nhân xử lý. Chương trình dùng hàm \texttt{xTaskCreate\-Pinned\-ToCore} để chỉ định nhân thực thi từng tác vụ. Các tác vụ trao đổi dữ liệu qua ba hàng đợi và đồng bộ qua nhóm cờ sự kiện \texttt{xRobotAckEvent} (Hình~\ref{fig:coord_rtos} và Bảng~\ref{tab:coord_rtos_table}). Trong khi tác vụ xử lý lệnh chờ robot hoàn thành chặng đường, tác vụ nhận trạng thái vẫn chuyển tiếp bản tin vị trí về Raspberry Pi theo chu kỳ $150$ ms.
 
 \begin{figure}[H]
 \centering
@@ -320,7 +322,7 @@ Trên \textbf{ESP32 Coordinator}, phần mềm được thiết kế chuyên bi�
 \caption{Cấu hình phân bổ nhân, mức ưu tiên, ngăn xếp và vai trò của 5 tác vụ FreeRTOS trên Coordinator}
 \label{tab:coord_rtos_table}
 \footnotesize
-\begin{tabular}{|L{2.7cm}|C{1.15cm}|C{1.2cm}|C{1.35cm}|L{6.9cm}|}
+\begin{tabular}{|L{3.2cm}|C{1.15cm}|C{1.2cm}|C{1.35cm}|L{6.4cm}|}
 \hline
 \textbf{Tên tác vụ} & \textbf{Nhân} & \textbf{Ưu tiên} & \textbf{Stack (B)} & \textbf{Cơ chế đồng bộ và nhiệm vụ điều phối} \\
 \hline
@@ -353,7 +355,7 @@ Giao thức truyền thông được thiết kế chuyên biệt hóa theo đặ
 \label{fig:espnow_frames}
 \end{figure}
 
-\textbf{Giao diện giám sát và điều khiển Web} được phát triển bằng React, TypeScript và giao tiếp hai chiều bất đồng bộ qua WebSocket với máy chủ Python trên Raspberry Pi (Hình~\ref{fig:web_ui_combined}). Giao diện được bọc lớp bảo vệ chống lỗi dữ liệu (\texttt{ErrorBoundary}) và tích hợp đầy đủ bốn nhóm tính năng phục vụ cả vận hành thi đấu lẫn kiểm tra kỹ thuật: (1) Màn hình chẩn đoán tiền khởi động kiểm tra trạng thái hiệu chuẩn camera và điểm danh đội hình xe; (2) Chế độ \textit{Debug phần cứng} cho phép vào bàn kiểm thử ngay cả khi chỉ bật nguồn $1$ xe đơn lẻ và chỉ hiển thị đúng các xe đang hiện diện thực tế; (3) Màn hình trận đấu hiển thị song song bàn cờ số và luồng video nắn phẳng đẳng hướng $1040 \times 800\text{ px}$ kèm nút \textit{Đồng bộ thế cờ từ Camera} cập nhật tức thời vị trí thực của các xe trên sa bàn lên mô hình logic; và (4) Cửa sổ nhật ký giám sát trực tiếp từng gói JSON-Lines TX/RX trên cổng UART0.
+\textbf{Giao diện giám sát và điều khiển Web} được phát triển bằng React, TypeScript và giao tiếp hai chiều bất đồng bộ qua WebSocket với máy chủ Python trên Raspberry Pi (Hình~\ref{fig:web_ui_combined}). Giao diện được bọc lớp bảo vệ chống lỗi dữ liệu (\texttt{ErrorBoundary}) và tích hợp đầy đủ bốn nhóm tính năng phục vụ cả vận hành thi đấu lẫn kiểm tra kỹ thuật: (1) Màn hình chẩn đoán tiền khởi động kiểm tra trạng thái hiệu chuẩn camera và điểm danh đội hình xe; (2) Chế độ \textit{Debug phần cứng} cho phép vào bàn kiểm thử ngay cả khi chỉ bật nguồn $1$ xe đơn lẻ và chỉ hiển thị đúng các xe đang hiện diện thực tế; (3) Màn hình trận đấu hiển thị song song bàn cờ số và luồng video nắn phẳng đẳng hướng $1160 \times 920\text{ px}$ kèm nút \textit{Đồng bộ thế cờ từ Camera} cập nhật tức thời vị trí thực của các xe trên sa bàn lên mô hình logic; và (4) Cửa sổ nhật ký giám sát trực tiếp từng gói JSON-Lines TX/RX trên cổng UART0.
 
 \begin{figure}[H]
 \centering
@@ -386,10 +388,10 @@ ESP-NOW & Chuyển lệnh từ Pi tới xe theo địa chỉ MAC và nhận tr�
 GPIO33 & LED trạng thái đổi mức theo chu kỳ tác vụ heartbeat.\\ \bottomrule
 \end{tabular}\end{table}
 
-\subsection{Tích hợp phần mềm trung tâm trên Raspberry Pi 3}
-Trên Raspberry Pi 3, giao diện Web nhận sự kiện trạng thái qua WebSocket và nhận hình ảnh qua luồng HTTP/MJPEG. Các dịch vụ phối hợp qua đối tượng trạng thái dùng chung (\texttt{MorrisBackend}):
+\subsection{Tích hợp phần mềm trung tâm trên Raspberry Pi 5}
+Trên Raspberry Pi 5, giao diện Web nhận sự kiện trạng thái qua WebSocket và nhận hình ảnh qua luồng HTTP/MJPEG. Các dịch vụ phối hợp qua đối tượng trạng thái dùng chung (\texttt{MorrisBackend}):
 \begin{itemize}
-  \item \textbf{Dịch vụ thị giác HTTP/MJPEG (\texttt{camera\_service.py}):} Chạy luồng thu nhận khung ảnh riêng biệt để luôn giữ khung mới nhất không trễ bộ đệm, xuất đồng thời điểm cuối \texttt{/video} (ảnh gốc kèm nhãn hướng xe), \texttt{/warped} (ảnh nắn phẳng đẳng hướng $1040 \times 800\text{ px}$) và \texttt{/status} (tọa độ chiếu phẳng 3D kèm cờ an toàn \texttt{control\_calibrated}).
+  \item \textbf{Dịch vụ thị giác HTTP/MJPEG (\texttt{camera\_service.py}):} Chạy luồng thu nhận khung ảnh riêng biệt để giữ khung mới nhất mà Pi đã nhận, xuất đồng thời điểm cuối \texttt{/video} (ảnh gốc kèm nhãn hướng xe), \texttt{/warped} (ảnh nắn phẳng đẳng hướng $1160 \times 920\text{ px}$) và \texttt{/status} (tọa độ chiếu phẳng 3D kèm cờ an toàn \texttt{control\_calibrated}).
   \item \textbf{Động cơ trạng thái ván đấu và đồng bộ thực tế (\texttt{backend.py}):} Quản lý máy trạng thái luật chơi, kích hoạt \texttt{minimax.py} và \texttt{board\_planner.py}, đồng thời cung cấp hàm \texttt{sync\_board\_from\_camera()} cho phép quét tọa độ 3D tức thời của các xe hiện diện trên bàn cờ ($0..8$) và bãi đỗ (\texttt{bay\_1..6}) để khôi phục thế cờ thực tế chỉ bằng một nút bấm trên giao diện Web.
   \item \textbf{Trình điều phối nối tiếp và máy chủ WebSocket (\texttt{serial\_coordinator.py}, \texttt{websocket\_server.py}):} Duy trì luồng đọc bất đồng bộ JSON-Lines từ Coordinator, phát trực tuyến nhật ký gói tin và bảng trạng thái \texttt{present\_robot\_ids} lên trình duyệt với độ trễ dưới $20\text{ ms}$.
 \end{itemize}

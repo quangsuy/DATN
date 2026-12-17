@@ -49,7 +49,8 @@ WARP_WIDTH = round(ARENA_HEIGHT_PX * 1362.0 / 1022.0) + 2 * CORNER_PAD
 CALIB_SAMPLES = 8        # Số mẫu trung vị cho mỗi góc (gom độc lập từng góc chống chập chờn)
 ROBOT_IDS = range(1, 7)  # marker gan tren 6 xe
 ARROW_SCALE = 3.0        # keo dai mui ten = 3 lan tu tam toi canh tren
-HOLD_TTL_S = 1.5         # Giữ dấu vị trí xe 1.5 giây nếu 1-2 frame bị lóa/mờ tạm thời
+HOLD_TTL_S = 0.35
+CORNER_HOLD_S = 3.0
 EMA_ALPHA = 0.60         # Hệ số làm mượt tọa độ & góc quay
 RENDER_FPS = 12.0        # Luồng dựng JPEG/overlay giới hạn tối đa ~12 FPS, không bao giờ chặn luồng dò
 DIAG_WINDOW_S = 0.5      # Bộ đệm vòng chẩn đoán 500 ms gần nhất
@@ -799,6 +800,10 @@ class CameraService:
         if ids is not None and self._marker_family == "4X4_50":
             # Physical 40..43 refer to the existing logical anchors G90..G93.
             ids = np.where((ids >= 40) & (ids <= 43), ids + 50, ids)
+        if ids is not None:
+            keep = [i for i, mid in enumerate(ids.ravel()) if mid in ROBOT_IDS or mid in CORNER_IDS]
+            corners = [corners[i] for i in keep]
+            ids = ids[keep] if keep else None
         return corners, ids, rejected
 
     def _detect_markers_multi_pass(self, gray: np.ndarray, full_scan: bool = True) -> Tuple[list, Optional[np.ndarray], int]:
@@ -859,12 +864,12 @@ class CameraService:
         return quads, np.int32(found).reshape(-1, 1) if found else None, passes
 
     def _update_tracked_state(self, raw_poses: Dict[int, Dict[str, object]], raw_corners: Dict[int, Dict[str, float]], captured_at: float) -> None:
-        """Bộ lọc giữ dấu Anti-Flicker (TTL 1.5s) và làm mượt EMA cho 6 xe & 4 góc."""
+        """Bộ lọc giữ dấu Anti-Flicker (TTL 350 ms) và làm mượt EMA cho 6 xe & 4 góc."""
         now = time.monotonic()
         use_hold = self._thread is not None and self._thread.is_alive()
         held = {rid: {**pose, "stale": True} for rid, pose in self._control_poses.items()
-                if rid not in raw_poses and self._detection_seq - pose["detection_seq"] <= 3
-                and 0 <= captured_at - pose["last_seen"] <= 0.12}
+                if rid not in raw_poses
+                and 0 <= captured_at - pose["last_seen"] <= HOLD_TTL_S}
         self._control_poses = {**held, **{
             rid: {**pose, "detection_seq": self._detection_seq, "last_seen": captured_at, "stale": False}
             for rid, pose in raw_poses.items()
@@ -876,7 +881,7 @@ class CameraService:
         for cid, cinfo in raw_corners.items():
             self._tracked_corners[cid] = {**cinfo, "last_seen": now}
         if use_hold:
-            expired_c = [cid for cid, info in self._tracked_corners.items() if now - info.get("last_seen", 0.0) > HOLD_TTL_S * 2]
+            expired_c = [cid for cid, info in self._tracked_corners.items() if now - info.get("last_seen", 0.0) > CORNER_HOLD_S]
             for cid in expired_c:
                 del self._tracked_corners[cid]
             self.corners_info = {cid: dict(info) for cid, info in self._tracked_corners.items()}
@@ -923,9 +928,9 @@ class CameraService:
             active_robots: Dict[int, Dict[str, object]] = {}
             for rid, info in list(self._tracked_robots.items()):
                 age = now - float(info.get("last_seen", 0.0))
-                if rid in raw_poses or (age <= 0.1 and self._detection_seq - info["detection_seq"] <= 3):
+                if rid in raw_poses or (0 <= age <= HOLD_TTL_S):
                     entry = dict(info)
-                    entry["stale"] = rid not in raw_poses
+                    entry["stale"] = entry["is_held"] = rid not in raw_poses
                     entry["age_ms"] = int(age * 1000)
                     active_robots[rid] = entry
                 else:
@@ -1041,7 +1046,7 @@ class CameraService:
                             raw_poses: Dict[int, Dict[str, object]]) -> None:
         now = time.monotonic()
         poses: Dict[str, List[float]] = {}
-        for rid, pose in raw_poses.items():
+        for rid, pose in self._control_poses.items():
             mx, my, hr = pose.get("mm_x"), pose.get("mm_y"), pose.get("heading_rad")
             if mx is not None and my is not None and hr is not None:
                 poses[str(rid)] = [float(mx), float(my), round(math.degrees(float(hr)), 1)]
@@ -1560,7 +1565,7 @@ class CameraService:
         last_seen = pose.get("last_seen")
         if last_seen is not None:
             age = time.monotonic() - float(last_seen)
-            if age > (min(max_age_s, 0.12) if held else max_age_s):
+            if age > (min(max_age_s, HOLD_TTL_S) if held else max_age_s):
                 return None
         mm_x = pose.get("mm_x")
         mm_y = pose.get("mm_y")
@@ -1576,7 +1581,7 @@ class CameraService:
             "heading_rad": float(heading_rad) if heading_rad is not None else None,
             "heading_mrad": int(round(float(heading_rad) * 1000.0)) if heading_rad is not None else None,
             "zone": str(pose.get("zone", "--")),
-            "stale": held,
+            "stale": held, "is_held": held,
             "age_ms": round(age * 1000) if last_seen is not None else 0,
             "in_map_bounds": in_map_bounds(mm_x, mm_y),
             "detection_seq": pose["detection_seq"],

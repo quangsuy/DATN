@@ -86,11 +86,11 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onBack, onPlay
   // 6 Robots state — khởi tạo ở bãi đỗ (currentNode: null), cập nhật trực tiếp từ Camera ROI & ESP-NOW
   const [robots, setRobots] = useState<RobotInfo[]>([
     { id: 1, team: 1, name: 'Rover-01', status: 'idle', currentNode: null, targetNode: null, signalDbm: -42, macAddress: '70:4B:CA:6D:8F:AC', speedPwm: 180, firmwareVersion: 'v2.4' },
-    { id: 2, team: 1, name: 'Rover-02', status: 'idle', currentNode: null, targetNode: null, signalDbm: -45, macAddress: 'A8:42:E3:4A:29:AC', speedPwm: 180, firmwareVersion: 'v2.4' },
-    { id: 3, team: 1, name: 'Rover-03', status: 'idle', currentNode: null, targetNode: null, signalDbm: -39, macAddress: 'CC:DB:A7:2D:D6:4C', speedPwm: 180, firmwareVersion: 'v2.4' },
-    { id: 4, team: 2, name: 'Rover-04', status: 'idle', currentNode: null, targetNode: null, signalDbm: -41, macAddress: 'F0:08:D1:7C:13:D8', speedPwm: 180, firmwareVersion: 'v2.4' },
-    { id: 5, team: 2, name: 'Rover-05', status: 'idle', currentNode: null, targetNode: null, signalDbm: -44, macAddress: '04:83:08:59:43:6C', speedPwm: 180, firmwareVersion: 'v2.4' },
-    { id: 6, team: 2, name: 'Rover-06', status: 'idle', currentNode: null, targetNode: null, signalDbm: -40, macAddress: 'B0:3F:D3:5B:44:60', speedPwm: 180, firmwareVersion: 'v2.4' },
+    { id: 2, team: 1, name: 'Rover-02', status: 'idle', currentNode: null, targetNode: null, signalDbm: -45, macAddress: '94:E6:86:0A:3B:98', speedPwm: 180, firmwareVersion: 'v2.4' },
+    { id: 3, team: 1, name: 'Rover-03', status: 'idle', currentNode: null, targetNode: null, signalDbm: -39, macAddress: '94:E6:86:0A:7A:EC', speedPwm: 180, firmwareVersion: 'v2.4' },
+    { id: 4, team: 2, name: 'Rover-04', status: 'idle', currentNode: null, targetNode: null, signalDbm: -41, macAddress: '8C:AA:B5:31:41:04', speedPwm: 180, firmwareVersion: 'v2.4' },
+    { id: 5, team: 2, name: 'Rover-05', status: 'idle', currentNode: null, targetNode: null, signalDbm: -44, macAddress: '8C:AA:B5:30:D4:38', speedPwm: 180, firmwareVersion: 'v2.4' },
+    { id: 6, team: 2, name: 'Rover-06', status: 'idle', currentNode: null, targetNode: null, signalDbm: -40, macAddress: '8C:AA:B5:30:DC:94', speedPwm: 180, firmwareVersion: 'v2.4' },
   ]);
 
   const applyCameraSnapshot = (
@@ -204,7 +204,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onBack, onPlay
       }
     });
 
-    // Yêu cầu Pi 3 gửi snapshot Camera ROI mới nhất nếu WS đang mở
+    // Yêu cầu Pi 5 gửi snapshot Camera ROI mới nhất nếu WS đang mở
     if (wsService.isConnected) {
       wsService.send({ type: 'get_camera_roi' });
     }
@@ -276,7 +276,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onBack, onPlay
               TECHNICAL MONITORING DASHBOARD
             </h1>
             <p className="text-xs text-slate-400 font-mono">
-              Hệ thống giám sát phần cứng Raspberry Pi 3 (Bộ não) & ESP32 (Coordinator) & Cụm 6 Xe Tự Hành
+              Hệ thống giám sát phần cứng Raspberry Pi 5 (Bộ não) & ESP32 (Coordinator) & Cụm 6 Xe Tự Hành
             </p>
           </div>
         </div>
@@ -463,7 +463,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onBack, onPlay
               <div className="bg-slate-950 p-4 rounded-2xl border border-slate-800">
                 <span className="text-amber-400 font-bold block mb-1">3. UART0 CH340 & ESP-NOW</span>
                 <p className="text-slate-300 text-[11px] leading-relaxed">
-                  Raspberry Pi 3 truyền JSON-Lines sạch qua UART0 (115200 8N1) xuống ESP32 Coordinator để điều phối ESP-NOW 2 chiều tới 6 xe.
+                  Raspberry Pi 5 truyền JSON-Lines sạch qua UART0 (115200 8N1) xuống ESP32 Coordinator để điều phối ESP-NOW 2 chiều tới 6 xe.
                 </p>
               </div>
             </div>
@@ -501,7 +501,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onBack, onPlay
         {/* Tab 3: Real-time Coordinator UART0 Packets & WebSocket Terminal (Yêu cầu 7) */}
         {activeTab === 'logs' && (
           <div className="space-y-4 animate-in fade-in">
-            {/* Panel 1: Gói tin giao tiếp trực tiếp Pi 3 <-> ESP32 Coordinator (UART0 JSON-Lines) */}
+            {/* Panel 1: Gói tin giao tiếp trực tiếp Pi 5 <-> ESP32 Coordinator (UART0 JSON-Lines) */}
             <div className="bg-slate-900/90 border border-slate-800 rounded-3xl p-5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">

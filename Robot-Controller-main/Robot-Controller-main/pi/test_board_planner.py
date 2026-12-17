@@ -119,6 +119,8 @@ class BoardPlannerTests(unittest.TestCase):
 
         plan = backend._plan_cooperative_move(backend.robots[6], Move(2, None, 3, 6))
         self.assertGreaterEqual(len(plan.pre_yield_steps), 1)
+        self.assertEqual([(s.robot_id, s.from_node, s.to_node) for s in plan.post_restore_steps],
+                         [(s.robot_id, s.to_node, s.from_node) for s in reversed(plan.pre_yield_steps)])
         # Every yield step must be a single valid line edge
         for step in plan.pre_yield_steps:
             self.assertTrue(is_valid_line_edge(step.from_node, step.to_node))

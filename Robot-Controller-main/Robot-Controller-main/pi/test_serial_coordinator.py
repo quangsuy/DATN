@@ -91,14 +91,166 @@ class SerialCoordinatorTests(unittest.TestCase):
         self.assertEqual(observed[-1], 8)
         self.assertEqual(result["ack"]["x_mm"], 114)
 
+    def test_fault_code_5_explained_on_web(self):
+        events = []
+        transport = SerialCoordinatorTransport(FakeSerial(), on_event=events.append)
+        transport._handle_async_message(decode_message(encode_message(1, "fault", {
+            "robot_id": 5, "message": "robot_5_error_code_5"})))
+        self.assertIn("encoder", events[-1]["message"])
+        self.assertEqual(events[-1]["error_code"], 5)
+
+    def test_marker_returns_in_after_800ms_stop_gap(self):
+        clock = [1.0]
+        def camera(rid):
+            clock[0] += 0.025
+            if 1.05 < clock[0] < 1.85:
+                return None
+            return dict(robot_id=rid, detection_seq=round(clock[0]*40), x_mm=100 if clock[0] >= 1.85 else 0,
+                        y_mm=0, heading_rad=0, last_seen=clock[0])
+        transport = SerialCoordinatorTransport(FakeSerial(), camera_control=True, camera_pose_provider=camera)
+        with patch.object(transport, "_run_encoder_segment", return_value="arrived"), patch(
+                "pi.serial_coordinator.monotonic", side_effect=lambda: clock[0]), patch(
+                "pi.serial_coordinator.time.sleep"):
+            self.assertEqual(transport.execute(5, _two_waypoint_path())["status"], "completed")
+
+    def test_grid_line_flag_for_measured_segments(self):
+        for x, y, expected in [(450, 35, True), (0, 450, True), (450, 36, False), (450, 450, False)]:
+            wire = FakeSerial()
+            transport = SerialCoordinatorTransport(wire, camera_pose_provider=lambda rid: None)
+            def send(packet):
+                wire.write(packet)
+                transport.motion_cancel.set()
+            with patch.object(transport, "_write_packet", side_effect=send):
+                transport._run_encoder_segment(5, math.hypot(x, y), 0, 0, x, y)
+            self.assertIs(decode_message(wire.writes[0]).payload["line"], expected)
+
+    def test_a2_b2_c3_resumes_from_measured_center_without_settle(self):
+        clock = [1.0]
+        runs = []
+        def camera(rid):
+            clock[0] += 0.025
+            x, y = [(0, 450), (482, 450), (900, 900)][len(runs)]
+            yaw = math.atan2(450, 418) if runs else 0
+            return dict(robot_id=rid, detection_seq=round(clock[0]*40), x_mm=x, y_mm=y,
+                        heading_rad=yaw, last_seen=clock[0])
+        def drive(rid, distance, *segment):
+            runs.append((distance, segment))
+            return "arrived"
+        path = MotionPath((3, 4, 8), ((0,450,0,0,0), (450,450,0,1,0), (900,900,0,2,0)), 1086)
+        transport = SerialCoordinatorTransport(FakeSerial(), camera_control=True, camera_pose_provider=camera)
+        with patch.object(transport, "_run_encoder_segment", side_effect=drive), patch.object(
+                transport, "_settle_pulse") as pulse, patch(
+                "pi.serial_coordinator.monotonic", side_effect=lambda: clock[0]), patch(
+                "pi.serial_coordinator.time.sleep"):
+            result = transport.execute(5, path)
+        self.assertEqual(result["status"], "completed")
+        pulse.assert_not_called()
+        self.assertEqual(runs[1][1], (482, 450, 900, 900))
+        self.assertAlmostEqual(runs[1][0], math.hypot(418, 450))
+
+    def test_intermediate_bursts_then_rechecks(self):
+        for gaps, count, outcome in (
+                ([120, 90, 54], 2, "completed"), ([55], 0, "completed"), ([60.2, 52], 1, "completed"),
+                ([95, 70, 50], 2, "completed"), ([96, 73, 54], 2, "completed"), ([80]*4, 3, "settle_stuck"),
+                ([-60, -45], 1, "completed"), ([121], 0, "intermediate_waypoint_missed")):
+            with self.subTest(gaps=gaps):
+                clock = [1.0]
+                runs = []
+                wire = FakeSerial()
+                def camera(rid):
+                    clock[0] += 0.025
+                    x = 0
+                    if len(runs) == 1:
+                        x = 450 - gaps[len(wire.writes)//3]
+                    elif runs:
+                        x = 900
+                    return dict(robot_id=rid, detection_seq=round(clock[0]*40), x_mm=x, y_mm=0,
+                                heading_rad=0, last_seen=clock[0])
+                def drive(*args):
+                    runs.append(args)
+                    if len(runs) == 1 and gaps[0] == 96:
+                        return "camera_waypoint_timeout"
+                    return "arrived"
+                path = MotionPath((3,4,5), ((0,0,0,0,0),(450,0,0,1,1),(900,0,0,2,1)), 900)
+                transport = SerialCoordinatorTransport(wire, camera_control=True, camera_pose_provider=camera)
+                with patch.object(transport, "_run_encoder_segment", side_effect=drive), patch(
+                        "pi.serial_coordinator.monotonic", side_effect=lambda: clock[0]), patch(
+                        "pi.serial_coordinator.time.sleep"), patch.object(transport.motion_cancel, "wait", return_value=False):
+                    result = transport.execute(5, path)
+                self.assertEqual(result["status"], outcome)
+                pulses = [decode_message(raw).payload for raw in wire.writes if decode_message(raw).payload.get("left")]
+                if gaps[0] == 96:
+                    self.assertEqual(decode_message(wire.writes[0]).payload["left"], 0)
+                self.assertEqual(len(pulses), count * 2)
+                pwm = -70 if gaps[0] < 0 else 70
+                for pulse in pulses:
+                    self.assertEqual((pulse["left"], pulse["right"], pulse["lease_ms"]), (pwm, pwm, 115))
+
+    def test_slow_432mm_camera_segment_ignores_stationary_odometry(self):
+        clock = [0.0]
+        wire = FakeSerial()
+        def camera(rid):
+            return dict(robot_id=rid, x_mm=130*clock[0], y_mm=0, last_seen=clock[0])
+        transport = SerialCoordinatorTransport(wire, camera_pose_provider=camera)
+        def feedback():
+            transport.robot_states[5] = dict(tick_A=-628, tick_B=0, x_mm=1.4)
+            transport.segment_feedback = ("moving", 0, clock[0])
+        def advance(seconds):
+            clock[0] += seconds
+        with patch.object(transport, "_read_drive_telemetry", side_effect=feedback), patch(
+                "pi.serial_coordinator.monotonic", side_effect=lambda:clock[0]), patch(
+                "pi.serial_coordinator.time.sleep", side_effect=advance):
+            self.assertEqual(transport._run_encoder_segment(5,432,0,0,432,0), "arrived")
+        self.assertGreater(clock[0], 3.0)
+        self.assertLessEqual(abs(432-130*clock[0]), 22)
+        self.assertEqual(decode_message(wire.writes[-1]).payload["left"], 0)
+
+    def test_settle_70mm_gyro_turn_then_forward_burst(self):
+        clock, turns, landed = [1.0], [], []
+        def camera(rid):
+            clock[0] += 0.025
+            return dict(robot_id=rid, detection_seq=round(clock[0]*40), last_seen=clock[0],
+                        x_mm=(100 if burst.called else 30) if landed else 0, y_mm=0,
+                        heading_rad=math.pi/2 if landed and not turns else 0)
+        transport = SerialCoordinatorTransport(FakeSerial(), camera_control=True, camera_pose_provider=camera)
+        def send(raw):
+            cmd = decode_message(raw)
+            if cmd.message_type == "turn":
+                turns.append(cmd.payload)
+                transport.turn_reports[5] = dict(turn_id=cmd.payload["turn_id"], turn_state="done")
+        with patch.object(transport, "_run_encoder_segment", side_effect=lambda *a: landed.append(True) or "arrived"), patch.object(
+                transport, "_settle_pulse") as burst, patch.object(transport, "_write_packet", side_effect=send), patch(
+                "pi.serial_coordinator.monotonic", side_effect=lambda:clock[0]), patch("pi.serial_coordinator.time.sleep"):
+            self.assertEqual(transport.execute(5, _two_waypoint_path())["status"], "completed")
+        self.assertEqual(turns[0]["direction"], "left")
+        self.assertEqual(turns[0]["angle_mrad"], 1571)
+        burst.assert_called_once_with(5,70,70,0.115,2)
+
+    def test_burst_wire_timing_and_cancel(self):
+        for cancel in (False, True):
+            wire = FakeSerial()
+            transport = SerialCoordinatorTransport(wire)
+            waits = []
+            def wait(seconds):
+                waits.append(seconds)
+                return cancel and seconds == 0.04
+            with patch.object(transport.motion_cancel, "wait", side_effect=wait):
+                transport._settle_pulse(5, -70, -70, 0.115, 2)
+            packets = [decode_message(raw).payload for raw in wire.writes]
+            self.assertEqual(waits, [0.115, 0.04] + ([] if cancel else [0.115]))
+            self.assertEqual([(p["left"], p["right"], p["lease_ms"]) for p in packets],
+                             [(-70, -70, 115)] * (1 if cancel else 2) + [(0, 0, 350)])
+
     def test_single_robot_settle_actions(self):
         for start_x, target, yaw, expected, outcome in (
-                (125, 100, 0, None, "completed"),
-                (130, 100, 0, (-84, -84), "completed"),
-                (70, 100, 0, (84, 84), "completed"),
-                (100, 230, 0, (100, 100), "completed"),
-                (130, 100, math.pi/2, (-100, 100), "completed"),
-                (1160, 1040, 0, (-100, -100), "completed"),
+                (120, 100, 0, None, "completed"),
+                (130, 100, 0, (-70, -70), "completed"),
+                (75, 100, 0, (70, 70), "completed"),
+                (145, 100, 0, (-70, -70), "completed"),
+                (55, 100, 0, (70, 70), "completed"),
+                (100, 230, 0, (70, 70), "completed"),
+                (145, 100, math.radians(29), (-70, -70), "completed"),
+                (1160, 1040, 0, (-70, -70), "completed"),
                 (1160, 1040, math.pi/2, None, "settle_recovery_unaligned")):
             with self.subTest(x=start_x, yaw=yaw):
                 clock = [1.0]
@@ -115,7 +267,8 @@ class SerialCoordinatorTests(unittest.TestCase):
                     landed[0] = True
                     stops.append(clock[0])
                     return "arrived"
-                def pulse(rid, left, right, duration):
+                def pulse(rid, left, right, duration, count):
+                    self.assertEqual(count, 2 if left == right and abs(target-start_x) > 30 else 1)
                     self.assertEqual(rid, 1)
                     self.assertGreaterEqual(clock[0]-stops[-1], 0.18)
                     pulses.append((left, right))
@@ -181,6 +334,11 @@ class SerialCoordinatorTests(unittest.TestCase):
         self.assertEqual(commands[-1].payload["left"], 0)
         self.assertLessEqual(abs(result["ack"]["x_mm"] - 100), 35)
 
+    def test_shortest_turn_both_directions_and_half_turn(self):
+        from .serial_coordinator import shortest_turn
+        for degrees, expected in ((225, -135), (-225, 135), (-180, 180), (358, -2), (-358, 2)):
+            self.assertAlmostEqual(math.degrees(shortest_turn(math.radians(degrees))), expected)
+
     def test_relative_turn_keeps_direction_across_wrap_and_waits_for_camera(self):
         clock = [1.0]
         wire = EncoderSerial()
@@ -239,8 +397,8 @@ class SerialCoordinatorTests(unittest.TestCase):
 
         self.assertEqual(result["status"], "camera_turn_mismatch")
         written = [decode_message(data) for data in wire.writes]
-        self.assertEqual(written[0].payload["direction"], "right")
-        self.assertEqual(written[0].payload["angle_mrad"], round(math.radians(315) * 1000))
+        self.assertEqual(written[0].payload["direction"], "left")
+        self.assertEqual(written[0].payload["angle_mrad"], round(math.radians(45) * 1000))
         self.assertEqual([msg.message_type for msg in written], ["turn", "drive"])
         self.assertEqual((written[-1].payload["left"], written[-1].payload["right"]), (0, 0))
 
@@ -250,23 +408,24 @@ class SerialCoordinatorTests(unittest.TestCase):
         def camera(rid):
             nonlocal seq
             seq += 1
-            clock[0] += 0.025
+            clock[0] += 0.192
             if not runs:
                 x, y, heading = 0, 0, 0
             elif len(runs) == 2:
                 x, y, heading = 100, 0, 0
             else:
-                x, y = 50, (65, 40, 8)[len(pulses)]
+                x, y = 50, (65, 35, 8)[len(pulses)]
                 heading = math.pi/2 if len(pulses) < 2 else 0
             return dict(robot_id=rid, detection_seq=seq, x_mm=x, y_mm=y,
                         heading_rad=heading, last_seen=clock[0])
         def run(rid, distance, *segment):
             runs.append(distance)
             return "camera_corridor_deviation" if len(runs) == 1 else "arrived"
-        def pulse(rid,left,right,duration):
+        def pulse(rid,left,right,duration,count):
+            self.assertEqual(count, 1 if pulses else 2)
             if pulses:
-                self.assertGreater(clock[0]-pulses[-1],0.18)
-            self.assertEqual((rid,left,right,duration),(1,-82,-82,0.070))
+                self.assertGreater(clock[0]-pulses[-1],0.4)
+            self.assertEqual((rid,left,right,duration),(1,-70,-70,0.115))
             pulses.append(clock[0])
         transport = SerialCoordinatorTransport(FakeSerial(), camera_control=True, camera_pose_provider=camera)
         with patch.object(transport,"_run_encoder_segment",side_effect=run), patch.object(
@@ -304,10 +463,38 @@ class SerialCoordinatorTests(unittest.TestCase):
             with patch("pi.serial_coordinator.monotonic",side_effect=lambda:clock[0]), patch(
                     "pi.serial_coordinator.time.sleep", side_effect=lambda dt: clock.__setitem__(0, clock[0]+dt)):
                 self.assertEqual(transport._recover_corridor(1,0,0,100,0), expected)
-            self.assertEqual(len(wire.writes),1 if observed == 2 else 2)
+            self.assertGreaterEqual(len(wire.writes),1 if observed == 2 else 2)
             if observed == 1:
                 self.assertEqual(decode_message(wire.writes[1]).message_type, "turn")
             self.assertEqual(decode_message(wire.writes[0]).payload["left"],0)
+
+    def test_recovery_reacquires_after_rest_and_600ms_blur(self):
+        clock, stops = [1.0], []
+        def camera(rid):
+            if stops and clock[0] - stops[0] < 1.0:
+                return None
+            return dict(robot_id=rid, detection_seq=round(clock[0]*60), x_mm=50,
+                        y_mm=15 if stops else 60, heading_rad=math.pi/2, last_seen=clock[0])
+        def advance(seconds):
+            clock[0] += seconds
+        transport = SerialCoordinatorTransport(FakeSerial(), camera_pose_provider=camera)
+        with patch.object(transport, "_settle_pulse", side_effect=lambda *args: stops.append(clock[0])) as burst, patch(
+                "pi.serial_coordinator.monotonic", side_effect=lambda: clock[0]), patch(
+                "pi.serial_coordinator.time.sleep", side_effect=advance):
+            self.assertEqual(transport._recover_corridor(5, 0, 0, 100, 0), "recovered")
+        burst.assert_called_once_with(5, -70, -70, 0.115, 2)
+
+    def test_recovery_missing_for_750ms(self):
+        clock = [1.0]
+        transport = SerialCoordinatorTransport(FakeSerial(), camera_control=True,
+                                               camera_pose_provider=lambda rid: None)
+        def advance(seconds):
+            clock[0] += seconds
+        with patch("pi.serial_coordinator.monotonic", side_effect=lambda: clock[0]), patch(
+                "pi.serial_coordinator.time.sleep", side_effect=advance):
+            result = transport._recover_corridor(1, 0, 0, 100, 0)
+        self.assertEqual(result, "corridor_recovery_tracking_lost")
+        self.assertAlmostEqual(clock[0] - 1, 0.75, delta=0.03)
 
     def test_forward_stops_outside_55_mm_corridor(self):
         clock = [1.0]
@@ -362,7 +549,9 @@ class SerialCoordinatorTests(unittest.TestCase):
                      patch("pi.serial_coordinator.time.sleep", side_effect=advance):
                     result = transport.execute(1, _two_waypoint_path())
                 self.assertEqual(result["status"], failure)
-                self.assertEqual(len(wire.writes), 2)
+                turns = [decode_message(raw) for raw in wire.writes[:-1]]
+                self.assertTrue(turns)
+                self.assertTrue(all(msg.message_type == "turn" and msg.payload == turns[0].payload for msg in turns))
                 stop = decode_message(wire.writes[-1]).payload
                 self.assertEqual((stop["left"], stop["right"]), (0, 0))
 
@@ -706,7 +895,7 @@ class SerialCoordinatorTests(unittest.TestCase):
         commands = [decode_message(data) for data in wire.writes]
         grace_drives = [
             c.payload for c in commands
-            if c.message_type == "drive" and c.payload.get("lease_ms") == 1350 and c.payload.get("target_dist_mm") == 450 and c.payload.get("line") is False
+            if c.message_type == "drive" and c.payload.get("lease_ms") == 1350 and c.payload.get("target_dist_mm") == 450 and c.payload.get("line") is True
         ]
         self.assertGreaterEqual(len(grace_drives), 1)
         verified = [e for e in events if e.get("type") == "waypoint_verified"]

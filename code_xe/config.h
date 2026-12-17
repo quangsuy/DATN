@@ -56,9 +56,9 @@ static const uint8_t COORDINATOR_MAC[6] = {0x38, 0x18, 0x2B, 0xB1, 0xBC, 0xE4};
   2000 // 20 kHz khong chay duoc voi driver nay (test: quay tu ~5 kHz tro xuong)
 #define PWM_MAX 255
 #define MIN_DRIVE_PWM                                                          \
-  66 // PWM toi thieu thang ma sat mat bat khi chay thang/giam toc vao nut
+  65 // PWM toi thieu thang ma sat mat bat khi chay thang/giam toc vao nut
 #define MAX_DRIVE_PWM                                                          \
-  84 // Chay cham on dinh ~120-150 mm/s: chong nhoe IP Webcam va boc dau
+  70 // PWM cap for both wheels during distance commands
 #define MIN_TURN_PWM                                                           \
   90 // PWM toi thieu thang vung chet dong co N20 khi quay tai cho
 #define MAX_TURN_PWM                                                           \
@@ -73,6 +73,8 @@ static const uint8_t COORDINATOR_MAC[6] = {0x38, 0x18, 0x2B, 0xB1, 0xBC, 0xE4};
 #define REL_TURN_RATE_KI 0.90f
 #define REL_TURN_RATE_KD 0.008f
 #define REL_TURN_MAX_PWM 95.0f
+#define SOFT_START_MS 60U
+#define SEGMENT_DECEL_MM 35.0f
 #define DRIVE_SOFT_START_RAMP_MS 350 // Tang muot PWM tu MIN_DRIVE_PWM len muc dat trong 400 ms dau de chong boc dau mat line
 #define TURN_BRAKE_MS 20         // xung phanh nguoc nhe (ms) triet tieu quan tinh quay
 #define TURN_BRAKE_PWM 65        // luc phanh nguoc nhe khi cham nguong goc dich

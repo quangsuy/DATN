@@ -1,11 +1,12 @@
 import type { CameraRobotPose, GameMode, GamePhase, RobotStatusType } from '../types';
-// WebSocket Protocol Types and Packet Payloads for Raspberry Pi 3 & ESP32 Coordinator
+// WebSocket Protocol Types and Packet Payloads for Raspberry Pi 5 & ESP32 Coordinator
 // Three Men's Morris Autonomous Vehicle System
 
 export type WSClientAction =
   | { type: 'hello' }
   | { type: 'join_game'; mode: GameMode; player_team: 1 | 2; first_player: 1 | 2; debug?: boolean }
   | { type: 'select_move'; player: 1 | 2; robot_id: number; from_node: number | null; to_node: number }
+  | { type: 'debug_ai_move' }
   | { type: 'debug_move_robot'; robot_id: number; to_node: number }
   | { type: 'sync_board_from_camera' }
   | { type: 'reset_game' }

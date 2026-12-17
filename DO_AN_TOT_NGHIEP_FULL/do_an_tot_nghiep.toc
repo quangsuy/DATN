@@ -47,7 +47,7 @@
 \contentsline {subsection}{\numberline {2.4.2}Thuật toán quy hoạch đường đi có xét vật cản và điều phối nhường đường hợp tác BFS -- LIFO Stack}{24}{subsection.2.4.2}%
 \contentsline {subsection}{\numberline {2.4.3}Ví dụ minh họa điều phối nhường đường dây chuyền}{26}{subsection.2.4.3}%
 \contentsline {section}{\numberline {2.5}Thiết kế hệ thống nhận thức và định vị robot}{27}{section.2.5}%
-\contentsline {subsection}{\numberline {2.5.1}Bố trí camera độ cao $1400\text { mm}$, nhận diện thẻ ArUco và nắn phẳng đẳng hướng}{27}{subsection.2.5.1}%
+\contentsline {subsection}{\numberline {2.5.1}Bố trí camera, nhận diện thẻ ArUco và nắn phẳng ảnh sa bàn}{27}{subsection.2.5.1}%
 \contentsline {subsection}{\numberline {2.5.2}Mô hình định vị chiếu phẳng 3D bù thị sai độ cao thẻ xe}{28}{subsection.2.5.2}%
 \contentsline {section}{\numberline {2.6}Thiết kế phần cứng hệ thống}{29}{section.2.6}%
 \contentsline {subsection}{\numberline {2.6.1}Giới thiệu các linh kiện phần cứng cơ bản}{29}{subsection.2.6.1}%
@@ -57,12 +57,12 @@
 \contentsline {subsection}{\numberline {2.7.1}Thiết kế bộ điều khiển chuyển động PID 200 Hz, khóa trôi tĩnh và phanh hãm chủ động}{42}{subsection.2.7.1}%
 \contentsline {subsection}{\numberline {2.7.2}Kiến trúc phần mềm nhúng đa luồng trên Robot và ESP32 Coordinator}{43}{subsection.2.7.2}%
 \contentsline {subsection}{\numberline {2.7.3}Thiết kế giao thức truyền thông hai tầng và Giao diện giám sát Web}{45}{subsection.2.7.3}%
-\contentsline {subsection}{\numberline {2.7.4}Tích hợp phần mềm trung tâm trên Raspberry Pi 3}{46}{subsection.2.7.4}%
+\contentsline {subsection}{\numberline {2.7.4}Tích hợp phần mềm trung tâm trên Raspberry Pi 5}{47}{subsection.2.7.4}%
 \contentsline {paragraph}{Tổ chức mã nguồn và tái lập một lượt thử.}{47}{paragraph*.48}%
 \contentsline {section}{\numberline {2.8}Tích hợp hệ thống}{48}{section.2.8}%
 \contentsline {subsection}{\numberline {2.8.1}Quy trình tích hợp phần cứng -- phần mềm theo từng tầng}{48}{subsection.2.8.1}%
-\contentsline {subsection}{\numberline {2.8.2}Chu trình vận hành khép kín và cơ chế xác minh -- hiệu chỉnh liên phân hệ}{48}{subsection.2.8.2}%
-\contentsline {section}{\numberline {2.9}Kết luận chương 2}{49}{section.2.9}%
+\contentsline {subsection}{\numberline {2.8.2}Chu trình vận hành khép kín và cơ chế xác minh -- hiệu chỉnh liên phân hệ}{49}{subsection.2.8.2}%
+\contentsline {section}{\numberline {2.9}Kết luận chương 2}{50}{section.2.9}%
 \contentsline {chapter}{\numberline {3}THỰC NGHIỆM VÀ ĐÁNH GIÁ KẾT QUẢ}{51}{chapter.3}%
 \contentsline {section}{\numberline {3.1}Xây dựng mô hình và môi trường thực nghiệm}{51}{section.3.1}%
 \contentsline {subsection}{\numberline {3.1.1}Mô hình sa bàn thực tế, đội hình 6 robot và cấu hình hệ thống}{51}{subsection.3.1.1}%
@@ -71,7 +71,7 @@
 \contentsline {section}{\numberline {3.2}Thực nghiệm và đánh giá thuật toán ra quyết định Minimax}{54}{section.3.2}%
 \contentsline {subsection}{\numberline {3.2.1}Thực nghiệm phân tích tách biệt từng thành phần tối ưu ở độ sâu cố định}{54}{subsection.3.2.1}%
 \contentsline {subsection}{\numberline {3.2.2}Đánh giá ảnh hưởng của độ sâu tìm kiếm và kết quả đấu giải đối chứng}{55}{subsection.3.2.2}%
-\contentsline {subsection}{\numberline {3.2.3}Đánh giá hiệu quả cơ chế tra cứu kinh nghiệm đối xứng $D_4$}{56}{subsection.3.2.3}%
+\contentsline {subsection}{\numberline {3.2.3}Đánh giá hiệu quả cơ chế tra cứu kinh nghiệm đối xứng $D_4$}{57}{subsection.3.2.3}%
 \contentsline {section}{\numberline {3.3}Thực nghiệm và đánh giá thuật toán điều phối đa robot}{57}{section.3.3}%
 \contentsline {section}{\numberline {3.4}Thực nghiệm và đánh giá hệ thống định vị thị giác 3D}{58}{section.3.4}%
 \contentsline {subsection}{\numberline {3.4.1}Đo sai số định vị do góc nhìn camera và kiểm tra khóa điều khiển khi lệch camera}{58}{subsection.3.4.1}%

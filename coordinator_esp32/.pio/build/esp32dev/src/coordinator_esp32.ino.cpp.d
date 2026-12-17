@@ -140,4 +140,4 @@
  C:/Users/Quang/.platformio/packages/framework-arduinoespressif32/tools/sdk/esp32/include/esp_wifi/include/esp_private/esp_wifi_types_private.h \
  C:/Users/Quang/.platformio/packages/framework-arduinoespressif32/tools/sdk/esp32/include/esp_hw_support/include/esp_interface.h \
  C:/Users/Quang/.platformio/packages/framework-arduinoespressif32/tools/sdk/esp32/include/esp_event/include/esp_event_base.h \
- uart_pi.h espnow_robot.h cmd_handler.h
+ ../common/robot_macs.h uart_pi.h espnow_robot.h cmd_handler.h

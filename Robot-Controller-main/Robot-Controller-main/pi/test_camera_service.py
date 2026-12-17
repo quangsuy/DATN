@@ -456,6 +456,15 @@ class CameraServiceTests(unittest.TestCase):
             err_mm = float(np.hypot(est_xy[0] - true_x, est_xy[1] - true_y))
             self.assertLess(err_mm, 5.0)
 
+    def test_decode_filters_unknown_ids_with_corresponding_corners(self):
+        from unittest.mock import Mock
+        svc = CameraService(calib_path=os.path.join(self.tmp, "ids.json"))
+        svc._detector = Mock()
+        svc._detector.detectMarkers.return_value = (["noise", "robot", "anchor"], np.array([[88], [5], [90]]), [])
+        corners, ids, _ = svc._decode_markers(self.frame)
+        self.assertEqual(corners, ["robot", "anchor"])
+        self.assertEqual(ids.flatten().tolist(), [5, 90])
+
     def test_raw_ids_are_separate_from_held_markers_seen(self) -> None:
         import threading
 
@@ -477,6 +486,10 @@ class CameraServiceTests(unittest.TestCase):
             self.assertIn(3, status["held_ids"])
             self.assertIsNone(svc.get_fresh_robot_pose(3))
             svc._detection_seq += 3
+            svc._tracked_robots[3]["last_seen"] = time.monotonic() - 0.2
+            svc._update_tracked_state({}, {}, time.monotonic())
+            self.assertTrue(svc.robots[3]["is_held"])
+            svc._tracked_robots[3]["last_seen"] = time.monotonic() - 0.36
             svc._update_tracked_state({}, {}, time.monotonic())
             self.assertNotIn(3, svc.robots)
         finally:

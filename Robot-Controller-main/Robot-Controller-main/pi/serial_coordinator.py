@@ -3,6 +3,7 @@
 import json
 import logging
 import math
+import re
 import secrets
 import time
 from dataclasses import dataclass, field
@@ -50,6 +51,34 @@ def point_to_segment_distance_mm(
     proj_x = ax + t * vx
     proj_y = ay + t * vy
     return math.hypot(px - proj_x, py - proj_y)
+
+
+SETTLE_PWM = 70
+SETTLE_LEASE_MS = 115
+BURST_GAP_S = 0.040
+RECOVERY_CAMERA_S = 0.750
+CAMERA_LOSS_S = 0.9
+PULSE_REST_S = 0.400
+ROBOT_ERRORS = {
+    1: "Lệnh hoặc thứ tự waypoint không hợp lệ",
+    2: "Mất vạch hoặc quá thời gian di chuyển",
+    3: "Bánh xe bị kẹt hoặc mất xung encoder",
+    5: "Có thể kẹt động cơ, mất xung encoder, hết hạn lệnh hoặc mất gyro",
+    6: "Chưa đồng bộ vị trí xuất phát",
+    8: "Lỗi điều khiển quay",
+    9: "Vượt quãng đường mục tiêu",
+    10: "Dừng cách xa điểm đích",
+}
+
+
+def robot_fault_text(robot_id, code):
+    reason = ROBOT_ERRORS.get(code, "Lỗi phần cứng")
+    return f"Xe #{robot_id} (mã {code}) — {reason}"
+
+
+def shortest_turn(delta: float) -> float:
+    angle = math.remainder(delta, math.tau)
+    return math.pi if angle == -math.pi else angle
 
 
 @dataclass
@@ -185,6 +214,10 @@ class SerialCoordinatorTransport:
                     "missing_ids": missing_ids,
                 }
         elif message.message_type == "fault":
+            match = re.fullmatch(r"robot_(\d+)_error_code_(\d+)", str(payload.get("message", "")))
+            if match:
+                rid, code = map(int, match.groups())
+                payload.update(robot_id=rid, error_code=code, message=robot_fault_text(rid, code))
             self.last_fault = payload
 
         if callable(self.on_event):
@@ -443,15 +476,16 @@ class SerialCoordinatorTransport:
 
     def _run_encoder_segment(self, robot_id, distance, ax, ay, bx, by):
         token = self._next_sequence()
+        follow_line = abs(bx - ax) <= 35 or abs(by - ay) <= 35
         packet = encode_message(token, "drive", {"robot_id": robot_id,
-                                "target_dist_mm": max(1, round(distance)), "line": False, "lease_ms": 1350})
+                                "target_dist_mm": max(1, round(distance)), "line": follow_line, "lease_ms": 1350})
         start = last_feedback = monotonic()
         next_send = start
         self.last_fault = None
         self.segment_feedback = None
         self.active_segment = (robot_id, token)
         try:
-            while monotonic() - start < 35:
+            while monotonic() - start < max(3.5, distance / 100.0 + 2.0):
                 now = monotonic()
                 if self.motion_cancel.is_set():
                     return "emergency_stop"
@@ -463,13 +497,15 @@ class SerialCoordinatorTransport:
                     if error or status == "error":
                         return "robot_fault"
                     if status == "arrived":
+                        log.info("Drive ended robot=%s seq=%s reason=ESP32_arrived; verifying camera", robot_id, token)
                         return "arrived"
                 if now - last_feedback >= 1.2:
                     return "drive_telemetry_timeout"
                 provider = self.segment_pose_provider or self.camera_pose_provider
                 pose = provider(robot_id)
                 now = monotonic()
-                if pose and pose.get("robot_id", robot_id) == robot_id and 0 <= now - pose.get("last_seen", 0) <= 0.35:
+                if (pose and pose.get("robot_id", robot_id) == robot_id and not pose.get("is_held")
+                        and not pose.get("stale") and 0 <= now - pose.get("last_seen", 0) <= 0.35):
                     if point_to_segment_distance_mm(pose["x_mm"], pose["y_mm"], ax, ay, bx, by) > 55:
                         return "camera_corridor_deviation"
                     if (self.segment_feedback and self.segment_feedback[0] == "moving"
@@ -477,6 +513,8 @@ class SerialCoordinatorTransport:
                             and (math.hypot(bx - pose["x_mm"], by - pose["y_mm"]) <= 22
                                  or ((pose["x_mm"] - bx) * (bx - ax)
                                      + (pose["y_mm"] - by) * (by - ay) >= 0 and (bx, by) != (ax, ay)))):
+                        log.info("Drive stop robot=%s seq=%s camera=(%.1f,%.1f) target=(%.1f,%.1f)",
+                                 robot_id, token, pose["x_mm"], pose["y_mm"], bx, by)
                         self._drive(robot_id, 0, 0)
                         return "arrived"
                 if now >= next_send:
@@ -501,11 +539,22 @@ class SerialCoordinatorTransport:
         if message.message_type in ("robot_status", "system_info", "fault"):
             self._handle_async_message(message)
 
-    def _settle_pulse(self, robot_id, left, right, duration):
-        # The firmware enforces the same short lease even if the stop packet is lost.
+    def _settle_pulse(self, robot_id, left, right, duration, count=1):
+        # Each lease expires independently. Stop explicitly at the end or on cancellation.
         try:
-            self._drive(robot_id, left, right, line=False, lease_ms=max(50, round(duration * 1000)))
-            self.motion_cancel.wait(duration)
+            for i in range(count):
+                if i:
+                    if self.motion_cancel.wait(BURST_GAP_S):
+                        return
+                    self._read_drive_telemetry()
+                    state = self.robot_states.get(robot_id, {})
+                    if self.last_fault or state.get("error_code") or state.get("status") in ("offline", "error"):
+                        return
+                if self.motion_cancel.is_set():
+                    return
+                self._drive(robot_id, left, right, line=False, lease_ms=SETTLE_LEASE_MS)
+                if self.motion_cancel.wait(duration):
+                    return
         finally:
             self._drive(robot_id, 0, 0)
 
@@ -525,7 +574,8 @@ class SerialCoordinatorTransport:
         length_sq = dx * dx + dy * dy
         if not length_sq:
             return "camera_corridor_deviation"
-        while turn_id is not None or monotonic() - stopped < 0.8:
+        last_visible = stopped
+        while True:
             if monotonic() >= recovery_deadline:
                 return "corridor_recovery_timeout"
             if self.motion_cancel.is_set():
@@ -538,25 +588,33 @@ class SerialCoordinatorTransport:
                 report = self.turn_reports.get(robot_id, {})
                 if report.get("turn_id") == turn_id and report.get("turn_state") == "done":
                     stopped, previous, turn_id = monotonic(), None, None
+                    last_visible = stopped
                 elif monotonic() >= turn_deadline or (report.get("turn_id") == turn_id
                                                       and report.get("turn_state") == "failed"):
                     return "corridor_recovery_turn_failed"
+                elif monotonic() >= next_turn_refresh:
+                    self._write_packet(encode_message(self._next_sequence(), "turn", recovery_turn))
+                    next_turn_refresh = monotonic() + 0.1
                 time.sleep(0.015)
                 continue
-            pose = self.camera_pose_provider(robot_id)
+            provider = self.segment_pose_provider or self.camera_pose_provider
+            pose = provider(robot_id)
             now = monotonic()
-            if not pose or pose.get("robot_id") != robot_id or pose.get("stale"):
-                if previous and (now - previous[1] > 0.1 or (pose and pose.get("robot_id") != robot_id)):
+            if now - last_visible >= RECOVERY_CAMERA_S:
+                return "corridor_recovery_tracking_lost"
+            if not pose or pose.get("robot_id") != robot_id or pose.get("stale") or pose.get("is_held"):
+                if previous and (now - previous[1] > 0.35 or (pose and pose.get("robot_id") != robot_id)):
                     previous = None
             else:
                 stamp = pose.get("last_seen", 0)
                 seq = pose.get("detection_seq")
-                if stopped + 0.18 <= stamp <= now and now - stamp <= 0.35 and isinstance(seq, int):
+                if stopped + (PULSE_REST_S if pulses else 0.18) <= stamp <= now and now - stamp <= 0.35 and isinstance(seq, int):
+                    last_visible = max(last_visible, stamp)
                     x, y, heading = pose["x_mm"], pose["y_mm"], pose.get("heading_rad")
                     if heading is None or not all(math.isfinite(v) for v in (heading, x, y)):
                         return "camera_pose_invalid"
                     stable = (previous is not None and 0 < seq - previous[0] <= 4
-                              and 0 < stamp - previous[1] <= 0.14
+                              and 0 < stamp - previous[1] <= 0.35
                               and math.hypot(x-previous[2], y-previous[3]) <= 5)
                     previous = (seq, stamp, x, y)
                     if stable:
@@ -575,25 +633,28 @@ class SerialCoordinatorTransport:
                             if (not in_map_bounds(x, y) or (previous_turn_error is not None
                                     and previous_turn_error - abs(rear_error) < math.radians(2))):
                                 return "corridor_recovery_unaligned"
-                            clockwise = rear_error % math.tau
+                            angle = shortest_turn(rear_error)
                             turn_id = secrets.randbelow(65536)
-                            turn_deadline = now + 4.0 + 12.0 * clockwise / math.tau
+                            turn_deadline = now + 4.0 + 12.0 * abs(angle) / math.tau
                             self.turn_reports.pop(robot_id, None)
-                            self._write_packet(encode_message(self._next_sequence(), "turn", {
-                                "robot_id": robot_id, "turn_id": turn_id, "direction": "right",
-                                "angle_mrad": round(clockwise * 1000),
-                            }))
+                            recovery_turn = {
+                                "robot_id": robot_id, "turn_id": turn_id, "direction": "right" if angle >= 0 else "left",
+                                "angle_mrad": round(abs(angle) * 1000),
+                            }
+                            self._write_packet(encode_message(self._next_sequence(), "turn", recovery_turn))
+                            next_turn_refresh = now + 0.1
                             previous_turn_error = abs(rear_error)
                             continue
                         if self.motion_cancel.is_set():
                             return "emergency_stop"
-                        self._settle_pulse(robot_id, -82, -82, 0.070)
+                        self._settle_pulse(robot_id, -SETTLE_PWM, -SETTLE_PWM, SETTLE_LEASE_MS / 1000, 2 if gap > 35 else 1)
                         stopped, previous, previous_gap = monotonic(), None, gap
                         previous_turn_error = None
+                        last_visible = stopped + PULSE_REST_S
+                        time.sleep(PULSE_REST_S)
                         pulses += 1
                         log.info("Corridor recovery robot=%s pulse=%s deviation=%.1f mm", robot_id, pulses, gap)
             time.sleep(0.015)
-        return "corridor_recovery_tracking_lost"
 
     def _execute_camera_path(self, robot_id: int, path: MotionPath) -> dict:
         if self.camera_pose_provider is None or len(path.waypoints) < 2:
@@ -615,8 +676,12 @@ class SerialCoordinatorTransport:
             along_x, along_y = math.cos(segment_heading), math.sin(segment_heading)
             stalled_translations = 0
             settle_steps = 0
+            settling_turn = False
+            settle_turns = 0
             pulling_back = False
-            previous_turn_error = None
+            min_dist = math.inf
+            diverging_steps = 0
+            intermediate = index < len(path.waypoints) - 1
             previous_translation_distance = None
             approaching = False
             driving = False
@@ -642,31 +707,30 @@ class SerialCoordinatorTransport:
                     self._read_drive_telemetry()
                     pose = self.camera_pose_provider(robot_id)
                     now = monotonic()
-                    if pose and pose.get("robot_id", robot_id) != robot_id:
+                    if pose and (pose.get("robot_id", robot_id) != robot_id or pose.get("is_held") or pose.get("stale")):
                         pose = None
                     stamp = pose.get("last_seen", 0) if pose else 0
                     if not pose or not last_frame < stamp <= now or now - stamp > 0.35:
                         if not pose or stamp != last_frame:
                             previous_stop_sample = None
-                        limit = 1.2 if stopped_at is not None else 0.5
-                        if now - (stopped_at if stopped_at is not None else last_seen_at) >= limit:
+                        if turn is not None and turn_done_at is None and now < turn_deadline:
+                            self._write_packet(encode_message(self._next_sequence(), "turn", turn))
+                        if now - last_seen_at >= CAMERA_LOSS_S:
                             return {"status": "camera_tracking_lost", "wp_index": index}
                         time.sleep(0.015)
                         continue
                     last_frame = stamp
-                    last_seen_at = now
+                    last_seen_at = stamp
                     heading = pose.get("heading_rad")
                     x, y = pose["x_mm"], pose["y_mm"]
                     if heading is None or not all(math.isfinite(v) for v in (heading, x, y)):
                         return {"status": "camera_pose_invalid"}
-                    if stopped_at is None and point_to_segment_distance_mm(x, y, ax, ay, bx, by) > 90:
+                    if stopped_at is None and not settling_turn and point_to_segment_distance_mm(x, y, ax, ay, bx, by) > 90:
                         return {"status": "camera_corridor_deviation"}
                     distance = math.hypot(bx - x, by - y)
                     if stopped_at is not None:
                         # Verify from an image captured after the previous motor lease has expired.
-                        if now - stopped_at > 1.2:
-                            return {"status": "camera_tracking_lost"}
-                        if stamp < stopped_at + 0.18:
+                        if stamp < stopped_at + (PULSE_REST_S if settle_steps else 0.18):
                             time.sleep(0.008)
                             continue
                         seq = pose.get("detection_seq")
@@ -683,7 +747,23 @@ class SerialCoordinatorTransport:
                                 or self.motion_cancel.is_set()):
                             return {"status": "emergency_stop" if self.motion_cancel.is_set() else "robot_fault"}
                         inside = in_map_bounds(x, y)
-                        if distance > 28 or not inside:
+                        if intermediate:
+                            lateral = abs((x-bx)*along_y - (y-by)*along_x)
+                            if not inside or distance > 120 or lateral > 55:
+                                return {"status": "intermediate_waypoint_missed", "wp_index": index,
+                                        "error_mm": round(distance, 1)}
+                            origin = (x, y, heading, *target[3:])
+                        forward = shortest_turn(math.atan2(by-y, bx-x) - heading)
+                        back_up = abs(forward) >= math.radians(150)
+                        aligned = abs(forward) < math.radians(20) or back_up
+                        tolerance = 55 if intermediate else 20
+                        if distance > tolerance or not inside:
+                            if settle_steps >= 20:
+                                return {"status": "settle_limit", "error_mm": round(distance, 1)}
+                            min_dist = min(min_dist, distance)
+                            diverging_steps = diverging_steps + 1 if distance - min_dist > 12 else 0
+                            if diverging_steps >= 4:
+                                return {"status": "settle_turn_diverging", "wp_index": index}
                             if previous_translation_distance is not None and distance > previous_translation_distance + 5:
                                 return {"status": "settle_diverging", "wp_index": index}
                             if previous_translation_distance is not None:
@@ -691,49 +771,47 @@ class SerialCoordinatorTransport:
                                                         if previous_translation_distance - distance < 2 else 0)
                                 if stalled_translations >= 3:
                                     return {"status": "settle_stuck", "error_mm": round(distance, 1)}
-                            pulse_pwm = 100 if distance > 45 else 84
-                            forward = math.remainder(math.atan2(by-y, bx-x) - heading, math.tau)
-                            reverse = math.remainder(forward + math.pi, math.tau)
+                            pulse_pwm = SETTLE_PWM
                             beyond = (x-bx)*along_x + (y-by)*along_y
                             lateral = abs((x-bx)*along_y - (y-by)*along_x)
-                            if inside and distance > 75 and beyond <= 0:
-                                if lateral > 55 or (x-ax)*along_x + (y-ay)*along_y < 0:
-                                    return {"status": "settle_recovery_unaligned", "wp_index": index}
-                                pulling_back = False
-                            elif not inside or distance > 75:
-                                pulling_back = True
-                            if inside and distance <= 60:
-                                pulling_back = False
+                            if not intermediate:
+                                if inside and distance > 75 and beyond <= 0:
+                                    if lateral > 55 or (x-ax)*along_x + (y-ay)*along_y < 0:
+                                        return {"status": "settle_recovery_unaligned", "wp_index": index}
+                                    pulling_back = False
+                                elif not inside or distance > 75:
+                                    pulling_back = True
+                                if inside and distance <= 60:
+                                    pulling_back = False
                             previous_translation_distance = None
-                            if pulling_back:
-                                # Only retrace an overshoot along the assigned segment.
-                                if beyond <= 0 or lateral > 55 or abs(reverse) > math.radians(45):
+                            if pulling_back and (beyond <= 0 or lateral > 55 or not back_up):
+                                return {"status": "settle_recovery_unaligned", "wp_index": index}
+                            if not aligned:
+                                if settle_turns >= 3:
                                     return {"status": "settle_recovery_unaligned", "wp_index": index}
-                                left = right = -pulse_pwm
-                                duration = 0.070
-                            else:
-                                turn_error = forward if abs(forward) <= abs(reverse) else reverse
-                                if previous_turn_error is not None and abs(turn_error) > previous_turn_error + math.radians(3):
-                                    return {"status": "settle_turn_diverging", "wp_index": index}
-                                previous_turn_error = None
-                                if abs(turn_error) > math.radians(22):
-                                    left = 100 if turn_error > 0 else -100
-                                    # Direct PWM bypasses the relative-turn firmware sign.
-                                    if robot_id == 1:  # ROBOT_1_TURN_DIR_SIGN in code_xe/config.h
-                                        left = -left
-                                    previous_turn_error = abs(turn_error)
-                                    right = -left
-                                    duration = 0.035
-                                else:
-                                    left = right = pulse_pwm if abs(forward) <= abs(reverse) else -pulse_pwm
-                                    duration = 0.055
-                            if left == right:
-                                previous_translation_distance = distance
+                                settle_turns += 1
+                                settling_turn = True
+                                stopped_at = None
+                                turn_start_heading = heading
+                                turn_heading = heading + forward
+                                turn_aligned_frames = turn_trims = 0
+                                turn_done_at = None
+                                turn_deadline = now + 4.0 + 12.0 * abs(forward) / math.tau
+                                deadline = max(deadline, turn_deadline + 15.0)
+                                turn = {"robot_id": robot_id, "turn_id": secrets.randbelow(65536),
+                                        "direction": "right" if forward >= 0 else "left",
+                                        "angle_mrad": round(abs(forward) * 1000)}
+                                self.turn_reports.pop(robot_id, None)
+                                self._write_packet(encode_message(self._next_sequence(), "turn", turn))
+                                continue
+                            left = right = -pulse_pwm if back_up else pulse_pwm
+                            duration = SETTLE_LEASE_MS / 1000
+                            previous_translation_distance = distance
                             settle_steps += 1
                             log.info("Settle robot=%s wp=%s step=%s dist=%.1f in_bounds=%s pwm=(%s,%s)",
                                      robot_id, index, settle_steps, distance, inside, left, right)
-                            self._settle_pulse(robot_id, left, right, duration)
-                            stopped_at = monotonic()
+                            self._settle_pulse(robot_id, left, right, duration, 2 if distance > 30 else 1)
+                            stopped_at = last_seen_at = monotonic()
                             continue
                         if self.on_event:
                             rstate = self.robot_states.get(robot_id, {})
@@ -757,7 +835,7 @@ class SerialCoordinatorTransport:
                     last_remaining = remaining
                     if turn is None and (distance <= 28 or (approaching and remaining <= 0)):
                         self._drive(robot_id, 0, 0)
-                        stopped_at = monotonic()
+                        stopped_at = last_seen_at = monotonic()
                         continue
                     approaching = approaching or remaining < 115
                     lateral = (x - ax) * -along_y + (y - ay) * along_x
@@ -766,8 +844,8 @@ class SerialCoordinatorTransport:
                     correction = math.atan2(-lateral, max(100.0, remaining))
                     correction = max(-math.radians(12), min(math.radians(12), correction))
                     desired = segment_heading + correction
-                    clockwise = (desired - heading) % math.tau
-                    heading_gap = min(clockwise, math.tau - clockwise)
+                    angle = shortest_turn(desired - heading)
+                    heading_gap = abs(angle)
                     if turn is not None:
                         report = self.turn_reports.get(robot_id, {})
                         if report.get("turn_id") == turn["turn_id"]:
@@ -779,7 +857,7 @@ class SerialCoordinatorTransport:
                             return {"status": "relative_turn_timeout"}
                         if turn_done_at is not None and stamp > turn_done_at:
                             residual = math.degrees(math.remainder(heading - turn_heading, math.tau))
-                            camera_turn = math.degrees((heading - turn_start_heading) % math.tau)
+                            camera_turn = math.degrees(shortest_turn(heading - turn_start_heading))
                             requested = math.degrees(turn["angle_mrad"] / 1000.0)
                             details = {
                                 "turn_id": turn["turn_id"],
@@ -796,16 +874,20 @@ class SerialCoordinatorTransport:
                             if turn_aligned_frames >= 2:
                                 turn = None
                                 turn_done_at = None
+                                if settling_turn:
+                                    settling_turn = False
+                                    stopped_at = last_seen_at = now
+                                    previous_stop_sample = None
+                                    continue
                                 driving = True
                                 best_distance = distance
                                 progress_at = now
                             elif (turn_trims < 1
-                                  and -self.turn_trim_max_deg <= residual < -self.turn_tolerance_deg):
-                                # Firmware chỉ quay theo chiều kim đồng hồ: chỉ bù được khi xe quay THIẾU.
+                                  and self.turn_tolerance_deg < abs(residual) <= self.turn_trim_max_deg):
                                 turn_trims += 1
                                 turn = {"robot_id": robot_id, "turn_id": secrets.randbelow(65536),
-                                        "direction": "right",
-                                        "angle_mrad": max(1, round(math.radians(-residual) * 1000))}
+                                        "direction": "right" if residual < 0 else "left",
+                                        "angle_mrad": max(1, round(math.radians(abs(residual)) * 1000))}
                                 self.turn_reports.pop(robot_id, None)
                                 turn_start_heading = heading
                                 turn_done_at = None
@@ -824,12 +906,12 @@ class SerialCoordinatorTransport:
                     if not driving and heading_gap > math.radians(14):
                         driving = False
                         turn = {"robot_id": robot_id, "turn_id": secrets.randbelow(65536),
-                                "direction": "right", "angle_mrad": round(clockwise * 1000)}
+                                "direction": "right" if angle >= 0 else "left", "angle_mrad": round(abs(angle) * 1000)}
                         self.turn_reports.pop(robot_id, None)
                         turn_heading = desired
                         turn_aligned_frames = 0
                         turn_start_heading = heading
-                        turn_deadline = now + 4.0 + 12.0 * clockwise / math.tau
+                        turn_deadline = now + 4.0 + 12.0 * abs(angle) / math.tau
                         deadline = max(deadline, turn_deadline + 15.0)
                         self._write_packet(encode_message(self._next_sequence(), "turn", turn))
                     else:
@@ -841,9 +923,12 @@ class SerialCoordinatorTransport:
                                 driving = approaching = False
                                 last_frame = last_seen_at = monotonic()
                                 continue
-                        if outcome != "arrived":
+                        if intermediate and outcome == "camera_waypoint_timeout":
+                            self._drive(robot_id, 0, 0)
+                            log.warning("Segment timed out; checking stopped camera pose wp=%s", index)
+                        elif outcome != "arrived":
                             return {"status": outcome, "wp_index": index}
-                        stopped_at = monotonic()
+                        stopped_at = last_seen_at = monotonic()
                     time.sleep(0.015)
                 else:
                     return {"status": "camera_waypoint_timeout"}
@@ -861,6 +946,13 @@ class SerialCoordinatorTransport:
                 result = self._execute_camera_path(robot_id, path)
             finally:
                 self._camera_watch(None)
+            if result["status"] == "robot_fault":
+                fault = self.last_fault or {}
+                code = self.robot_states.get(robot_id, {}).get("error_code")
+                if fault.get("message"):
+                    result["message"] = fault["message"]
+                elif code:
+                    result["message"] = robot_fault_text(robot_id, code)
             if result["status"] != "completed":
                 logging.getLogger(__name__).warning(
                     "Camera motion stopped for robot %s: %s", robot_id, result

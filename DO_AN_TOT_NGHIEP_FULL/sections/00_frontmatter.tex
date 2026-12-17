@@ -2,14 +2,14 @@
 \begin{titlepage}
 	\IfFileExists{khung.png}{%
 		\begin{tikzpicture}[remember picture, overlay]
-			\node[inner sep=0pt] at (current page.center) {%
-				\includegraphics[width=18.5cm,height=27.5cm]{khung.png}%
+			\node[anchor=north west,inner sep=0pt,outer sep=0pt] at ([xshift=3cm,yshift=-2cm]current page.north west) {%
+				\includegraphics[width=\textwidth,height=\textheight]{khung.png}%
 			};
 	\end{tikzpicture}}{}
 	
 	\begin{center}
-		\vspace*{-0.8cm}
-		{\large \textbf{HỌC VIỆN CÔNG NGHỆ BƯU CHÍNH VIỄN THÔNG}}\\[0.6cm]
+		\vspace*{0.6cm}
+		{\normalsize \textbf{HỌC VIỆN CÔNG NGHỆ BƯU CHÍNH VIỄN THÔNG}}\\[0.6cm]
 		{\large \textbf{KHOA KỸ THUẬT ĐIỆN TỬ 1}}\\[0.3cm]
 		\rule{6cm}{0.8pt}\\[0.5cm]
 		
@@ -33,7 +33,7 @@
 		
 		\vfill
 		{\large \textbf{HÀ NỘI, 11/2026}}
-		\vspace*{-0.8cm}
+		\vspace*{0.6cm}
 	\end{center}
 \end{titlepage}
 % ==================== TRANG BÌA PHỤ ====================
@@ -273,7 +273,7 @@ Giảng viên hướng dẫn: TS. Phạm Hoàng Anh, Khoa Kỹ thuật Điện t
 \begin{table}[H]
 \centering
 \footnotesize
-\begin{tabular}{|C{0.7cm}|L{4.8cm}|C{1.5cm}|C{1.5cm}|C{1.5cm}|C{1.5cm}|C{1.5cm}|}
+\begin{tabular}{|C{0.7cm}|L{4.65cm}|C{1.5cm}|C{1.5cm}|C{1.5cm}|C{1.5cm}|C{1.5cm}|}
 \hline
 \textbf{TT} & \textbf{Sinh viên thực hiện} & \textbf{Thái độ tham gia} & \textbf{Mức hoàn thành} & \textbf{Kỹ năng giao tiếp} & \textbf{Kỹ năng hợp tác} & \textbf{Kỹ năng tổ chức} \\
 \hline
@@ -407,6 +407,7 @@ CLAHE & Cân bằng lược đồ xám thích nghi có giới hạn độ tươn
 DC & Dòng điện một chiều (\textit{Direct Current}) \\ \hline
 DLPF & Bộ lọc thông thấp số tích hợp trong cảm biến quán tính (\textit{Digital Low-Pass Filter}) \\ \hline
 EMA & Bộ lọc trung bình trượt hàm mũ (\textit{Exponential Moving Average}) \\ \hline
+RMS & Căn bậc hai của trung bình các bình phương (\textit{Root Mean Square}) \\ \hline
 ESP-NOW & Giao thức truyền thông không dây phi kết nối ở tầng liên kết dữ liệu của Espressif \\ \hline
 FPS & Tốc độ khung hình trên giây (\textit{Frames Per Second}) \\ \hline
 FreeRTOS & Hệ điều hành thời gian thực mã nguồn mở cho hệ thống nhúng (\textit{Free Real-Time Operating System}) \\ \hline

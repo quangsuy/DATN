@@ -60,12 +60,12 @@ export const GameScreen: React.FC<GameScreenProps> = ({
   const [robots, setRobots] = useState<RobotInfo[]>([
     // Team 1 (Player 1)
     { id: 1, team: 1, name: 'Rover-01', status: 'idle', currentNode: null, targetNode: null, signalDbm: -42, macAddress: '70:4B:CA:6D:8F:AC', speedPwm: 180, firmwareVersion: 'v2.4' },
-    { id: 2, team: 1, name: 'Rover-02', status: 'idle', currentNode: null, targetNode: null, signalDbm: -45, macAddress: 'A8:42:E3:4A:29:AC', speedPwm: 180, firmwareVersion: 'v2.4' },
-    { id: 3, team: 1, name: 'Rover-03', status: 'idle', currentNode: null, targetNode: null, signalDbm: -39, macAddress: 'CC:DB:A7:2D:D6:4C', speedPwm: 180, firmwareVersion: 'v2.4' },
+    { id: 2, team: 1, name: 'Rover-02', status: 'idle', currentNode: null, targetNode: null, signalDbm: -45, macAddress: '94:E6:86:0A:3B:98', speedPwm: 180, firmwareVersion: 'v2.4' },
+    { id: 3, team: 1, name: 'Rover-03', status: 'idle', currentNode: null, targetNode: null, signalDbm: -39, macAddress: '94:E6:86:0A:7A:EC', speedPwm: 180, firmwareVersion: 'v2.4' },
     // Team 2 (Player 2 or AI)
-    { id: 4, team: 2, name: 'Rover-04', status: 'idle', currentNode: null, targetNode: null, signalDbm: -41, macAddress: 'F0:08:D1:7C:13:D8', speedPwm: 180, firmwareVersion: 'v2.4' },
-    { id: 5, team: 2, name: 'Rover-05', status: 'idle', currentNode: null, targetNode: null, signalDbm: -44, macAddress: '04:83:08:59:43:6C', speedPwm: 180, firmwareVersion: 'v2.4' },
-    { id: 6, team: 2, name: 'Rover-06', status: 'idle', currentNode: null, targetNode: null, signalDbm: -40, macAddress: 'B0:3F:D3:5B:44:60', speedPwm: 180, firmwareVersion: 'v2.4' },
+    { id: 4, team: 2, name: 'Rover-04', status: 'idle', currentNode: null, targetNode: null, signalDbm: -41, macAddress: '8C:AA:B5:31:41:04', speedPwm: 180, firmwareVersion: 'v2.4' },
+    { id: 5, team: 2, name: 'Rover-05', status: 'idle', currentNode: null, targetNode: null, signalDbm: -44, macAddress: '8C:AA:B5:30:D4:38', speedPwm: 180, firmwareVersion: 'v2.4' },
+    { id: 6, team: 2, name: 'Rover-06', status: 'idle', currentNode: null, targetNode: null, signalDbm: -40, macAddress: '8C:AA:B5:30:DC:94', speedPwm: 180, firmwareVersion: 'v2.4' },
   ]);
 
   // UI Selection & Movement Animation states
@@ -674,6 +674,13 @@ export const GameScreen: React.FC<GameScreenProps> = ({
             <button type="button" className="px-3 py-2 rounded-xl bg-red-900 text-white text-xs"
               onClick={() => wsService.send({ type: 'emergency_stop' })}>
               DỪNG XE
+            </button>
+          )}
+          {debugMode && !wsService.isSimulated && (
+            <button type="button" disabled={debugPending || !!activeMoveStep || isAiThinking || winner !== null || isDraw}
+              className="px-3 py-2 rounded-xl bg-cyan-900 text-white text-xs"
+              onClick={() => { setDebugPending(true); wsService.send({ type: 'debug_ai_move' }); }}>
+              MINIMAX ĐI MỘT NƯỚC
             </button>
           )}
           {/* Đồng bộ thế cờ từ Camera ArUco */}

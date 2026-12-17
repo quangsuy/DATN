@@ -76,12 +76,12 @@ bool uart_pi_parse(const char *buf, uint16_t len, PiCommand *out_cmd) {
         const char *direction = payload["direction"] | "";
         const bool right = strcmp(direction, "right") == 0;
         if (id < 1 || id > MAX_ROBOTS || turnId < 0 || turnId > 65535 ||
-            angle < 1 || angle > 6283 || !right) return false;
+            angle < 1 || angle > 3142 || (!right && strcmp(direction, "left") != 0)) return false;
         out_cmd->type = CMD_TURN;
         out_cmd->waypoint = {};
         out_cmd->waypoint.seq = turnId;
         out_cmd->waypoint.robot_id = id;
-        out_cmd->waypoint.wp_count = 1;
+        out_cmd->waypoint.wp_count = right ? 1 : 2;
         out_cmd->waypoint.x_mm = angle;
         return true;
     }
