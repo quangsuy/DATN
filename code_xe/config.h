@@ -238,6 +238,3 @@ static const uint8_t COORDINATOR_MAC[6] = {0x38, 0x18, 0x2B, 0xB1, 0xBC, 0xE4};
 #define LINE_DEADBAND_MM 4.0f
 #define LINE_MAX_CORR_MM 3.0f
 #define LINE_NODE_GUARD_MM 45.0f
-// Khoa PID bam line trong 55 mm dau tien khi roi tam nut (cam bien con de len cum vach giao 45 do):
-// xe giu huong bang gyro, sau do moi bat PID bam line day du.
-#define LINE_NODE_EXIT_GUARD_MM 55.0f

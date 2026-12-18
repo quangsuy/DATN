@@ -349,7 +349,7 @@ static void handle_waypoint(const RobotCmdPacket *p) {
 // -------------------------------------------------------------
 // handle_frame: phan loai cac lenh ESP-NOW da qua loc MAC, ID va do dai.
 // -------------------------------------------------------------
-// Trang thai bat dau 1 pha drive tu Pi: dung de khoa PID line trong LINE_NODE_EXIT_GUARD_MM dau.
+// Encoder va heading tai diem bat dau doan.
 static int32_t s_srvStartTickA = 0, s_srvStartTickB = 0;
 static float   s_srvStartHeading = 0.0f;
 
@@ -387,12 +387,11 @@ static void run_server_drive() {
             Serial.printf("[drive] segment=%d fault=%s remaining=%.1f mm\n", s_segmentId, fault, remaining);
         }
         else if (remaining > 0) {
-            float steer;
-            if (!s_serverLine || traveled < LINE_NODE_EXIT_GUARD_MM) {
-                steer = clampf(KP_STEER * wrap_angle_rad(s_srvStartHeading - get_robot_heading_rad()), -STEER_LIMIT_PWM, STEER_LIMIT_PWM);
+            if (s_serverLine) {
+                s_lineState = pid_server_line_step(left, right);
+                if (!s_lineState) error = 2;
             } else {
-                if (!pid_server_line_step(left, right)) error = 2;
-                steer = (left - right) * 0.5f;
+                s_lineState = 0;
             }
             if (!error) {
                 const float ramp = clampf((millis() - s_segmentStart) / (float)SOFT_START_MS, 0, 1);
@@ -408,8 +407,16 @@ static void run_server_drive() {
                         speedSampleDistance = traveled;
                     }
                     base = fmaxf(MIN_DRIVE_PWM, base - speedReductionPwm);
-                    steer = clampf(steer, -base, base);
                 }
+                if (s_serverLine) {
+                    // Keep the test PID's wheel differential, limiting only forward speed.
+                    const float reduction = fmaxf(0.0f, 0.5f * (left + right) - base);
+                    nav_drive_set(left - reduction, right - reduction);
+                    return;
+                }
+                float steer = clampf(KP_STEER * wrap_angle_rad(s_srvStartHeading - get_robot_heading_rad()),
+                                     -STEER_LIMIT_PWM, STEER_LIMIT_PWM);
+                if (g_robotId == 1) steer = clampf(steer, -base, base);
                 // Use the same clockwise wheel polarity as the verified relative turn.
                 const float wheelSteer = turn_pwm_sign() * steer;
                 // Ramp both wheel targets once per segment, including steering correction.
@@ -442,21 +449,8 @@ static void run_server_drive() {
     float left = s_serverLeft, right = s_serverRight;
     s_lineState = 0;
     if (s_serverLine) {
-        if (server_drive_traveled_mm() < LINE_NODE_EXIT_GUARD_MM) {
-            // 55 mm dau roi nut: cam bien dang de len cum vach giao nhau 45 do -> giu huong bang gyro,
-            // chua cho PID bam line danh lai gat.
-            const float base = clampf(0.5f * (s_serverLeft + s_serverRight),
-                                      (float)MIN_DRIVE_PWM, (float)MAX_DRIVE_PWM);
-            const float err = wrap_angle_rad(s_srvStartHeading - get_robot_heading_rad());
-            const float steer = clampf(KP_STEER * err, -STEER_LIMIT_PWM, STEER_LIMIT_PWM);
-            left = base + steer;
-            right = base - steer;
-            s_lineState = 1;
-        } else {
-            // The host enables line tracking; the local firmware owns both PWM values.
-            const uint8_t state = pid_server_line_step(left, right);
-            s_lineState = state == 2 ? 2 : 1;
-        }
+        const uint8_t state = pid_server_line_step(left, right);
+        s_lineState = state == 2 ? 2 : 1;
     }
     nav_drive_set(left, right);
 }

@@ -114,14 +114,19 @@ class SerialCoordinatorTests(unittest.TestCase):
             self.assertEqual(transport.execute(5, _two_waypoint_path())["status"], "completed")
 
     def test_grid_line_flag_for_measured_segments(self):
-        for x, y, expected in [(450, 35, True), (0, 450, True), (450, 36, False), (450, 450, False)]:
+        for ax, ay, x, y, expected in [
+            (0, 0, 450, 35, True), (0, 0, 0, 450, True), (0, 0, 450, 36, False),
+            (0, 0, 450, 450, True), (900, 0, 450, 450, True),
+            (450, 450, 0, 900, True), (900, 900, 0, 0, True),
+            (450, 0, 900, 450, False),
+        ]:
             wire = FakeSerial()
             transport = SerialCoordinatorTransport(wire, camera_pose_provider=lambda rid: None)
             def send(packet):
                 wire.write(packet)
                 transport.motion_cancel.set()
             with patch.object(transport, "_write_packet", side_effect=send):
-                transport._run_encoder_segment(5, math.hypot(x, y), 0, 0, x, y)
+                transport._run_encoder_segment(5, math.hypot(x - ax, y - ay), ax, ay, x, y)
             self.assertIs(decode_message(wire.writes[0]).payload["line"], expected)
 
     def test_a2_b2_c3_resumes_from_measured_center_without_settle(self):

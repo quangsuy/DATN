@@ -11,7 +11,7 @@ from time import monotonic
 from threading import Event
 from typing import Any, Callable, Dict, List, Optional, Tuple, Union
 
-from .board_model import in_map_bounds
+from .board_model import BOARD_SPAN_MM, in_map_bounds
 from .board_planner import MotionPath
 from .coordinator_protocol import (
     Envelope,
@@ -476,7 +476,13 @@ class SerialCoordinatorTransport:
 
     def _run_encoder_segment(self, robot_id, distance, ax, ay, bx, by):
         token = self._next_sequence()
-        follow_line = abs(bx - ax) <= 35 or abs(by - ay) <= 35
+        # Both endpoints must lie near the same painted diagonal through B2.
+        diagonal_limit = 35 * math.sqrt(2)
+        diagonal = (
+            max(abs(ax - ay), abs(bx - by)) <= diagonal_limit
+            or max(abs(ax + ay - BOARD_SPAN_MM), abs(bx + by - BOARD_SPAN_MM)) <= diagonal_limit
+        )
+        follow_line = abs(bx - ax) <= 35 or abs(by - ay) <= 35 or diagonal
         packet = encode_message(token, "drive", {"robot_id": robot_id,
                                 "target_dist_mm": max(1, round(distance)), "line": follow_line, "lease_ms": 1350})
         start = last_feedback = monotonic()
@@ -903,7 +909,7 @@ class SerialCoordinatorTransport:
                             time.sleep(0.015)
                             continue
 
-                    if not driving and heading_gap > math.radians(14):
+                    if not driving and heading_gap > math.radians(self.turn_tolerance_deg):
                         driving = False
                         turn = {"robot_id": robot_id, "turn_id": secrets.randbelow(65536),
                                 "direction": "right" if angle >= 0 else "left", "angle_mrad": round(abs(angle) * 1000)}
