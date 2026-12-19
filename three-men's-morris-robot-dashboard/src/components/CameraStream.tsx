@@ -31,6 +31,7 @@ interface CameraStatus {
   calibration_progress: number;
   corner_samples?: Record<string, number>;
   markers_seen?: number[];
+  marker_family?: string;
   missing_markers: number[];
   robots?: Record<string, RobotQrTelemetry>;
 }
@@ -162,7 +163,7 @@ export const CameraStream: React.FC = () => {
         )}
         {status && status.missing_markers.length > 0 && !status.calibrated && !hasError && (
           <div className="absolute bottom-2 left-2 rounded-lg bg-slate-950/90 border border-amber-500/40 px-2.5 py-1 text-[10px] font-mono text-amber-300">
-            Đang chờ mã góc: {status.missing_markers.join(', ')} (Gợi ý: nâng nhẹ camera để góc 91 không chạm mép ảnh)
+            Đang chờ mã góc: {status.missing_markers.map(id => status.marker_family === '4X4_50' ? id - 50 : id).join(', ')}
           </div>
         )}
       </div>
@@ -187,7 +188,7 @@ export const CameraStream: React.FC = () => {
                         : 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
                     }`}
                   >
-                    G{cid}
+                    G{status.marker_family === '4X4_50' ? cid - 50 : cid}
                   </span>
                 );
               })}

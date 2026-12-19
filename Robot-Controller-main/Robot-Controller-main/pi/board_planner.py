@@ -2,6 +2,7 @@
 
 from collections import deque
 import heapq
+from itertools import count
 import math
 from dataclasses import dataclass
 from typing import Dict, Iterable, List, Optional, Sequence, Set, Tuple, Union
@@ -10,6 +11,8 @@ from .board_model import (
     ADJACENCY,
     BAY_ENTRY_NODES,
     BOARD_NEIGHBORS,
+    PHYSICAL_BOARD_NODES_MM,
+    PHYSICAL_BAYS_MM,
     GraphNode,
     PointMm,
     initial_heading_rad,
@@ -121,7 +124,8 @@ def plan_node_route(
     graph = neighbors or BOARD_NEIGHBORS
     blocked = set(occupied_nodes) - {start_node, target_node}
 
-    # BFS for unweighted shortest hop route; A* if board_nodes_mm is provided
+    if board_nodes_mm is None and neighbors is None:
+        board_nodes_mm = PHYSICAL_BOARD_NODES_MM
     queue: List[Tuple[float, int, int]] = [(0.0, 0, start_node)]
     came_from: Dict[int, int] = {}
     cost_so_far: Dict[int, float] = {start_node: 0.0}
@@ -166,30 +170,30 @@ def bfs_line_route(
     blocked_nodes: Iterable[GraphNode] = (),
     allow_bays_as_intermediate: bool = False,
 ) -> Optional[Tuple[GraphNode, ...]]:
-    """Strict BFS along physical black lines (ADJACENCY) avoiding all blocked_nodes."""
-    if start_node == target_node:
-        return (start_node,)
+    """Prefer shorter physical distance among equally few free line segments."""
     blocked = set(blocked_nodes) - {start_node}
-    if target_node in blocked:
-        return None
-
-    queue: deque[List[GraphNode]] = deque([[start_node]])
-    visited: Set[GraphNode] = {start_node}
-
+    order = count()
+    queue = [(0, 0.0, next(order), (start_node,))]
+    visited = set()
     while queue:
-        path = queue.popleft()
+        hops, distance, _, path = heapq.heappop(queue)
         curr = path[-1]
+        if curr in visited:
+            continue
+        if curr == target_node:
+            if hops:
+                validate_line_route(path)
+            return path
+        visited.add(curr)
+        origin = resolve_graph_node_mm(curr, PHYSICAL_BOARD_NODES_MM, PHYSICAL_BAYS_MM)
         for nxt in ADJACENCY.get(curr, ()):
             if nxt in visited or nxt in blocked:
                 continue
             if not allow_bays_as_intermediate and isinstance(nxt, str) and nxt != target_node:
                 continue
-            next_path = path + [nxt]
-            if nxt == target_node:
-                validate_line_route(next_path)
-                return tuple(next_path)
-            visited.add(nxt)
-            queue.append(next_path)
+            point = resolve_graph_node_mm(nxt, PHYSICAL_BOARD_NODES_MM, PHYSICAL_BAYS_MM)
+            heapq.heappush(queue, (hops + 1, distance + _distance(origin, point),
+                                   next(order), path + (nxt,)))
     return None
 
 
@@ -200,7 +204,7 @@ def find_min_obstacle_line_route(
 ) -> Tuple[GraphNode, ...]:
     """Find a physical line path from start_node to target_node minimizing blocked intermediate nodes."""
     validate_node(target_node)
-    # Dijkstra where empty node step cost = 1, occupied intermediate node step cost = 100
+    # On this 9-node board, prefer fewer blockers, then hops, then fewer diagonals.
     queue: List[Tuple[int, int, GraphNode]] = [(0, 0, start_node)]
     came_from: Dict[GraphNode, GraphNode] = {}
     best_cost: Dict[GraphNode, Tuple[int, int]] = {start_node: (0, 0)}
@@ -218,10 +222,11 @@ def find_min_obstacle_line_route(
 
         for nxt in ADJACENCY.get(curr, ()):
             # Do not route through other robots' staging bays as intermediate steps
-            if isinstance(nxt, str) and nxt != start_node:
+            if isinstance(nxt, str):
                 continue
             is_occupied = (nxt != target_node) and (nxt in occupied_nodes)
-            next_cost = cost + (100 if is_occupied else 1)
+            diagonal = isinstance(curr, int) and curr // 3 != nxt // 3 and curr % 3 != nxt % 3
+            next_cost = cost + (1000 if is_occupied else 0) + 10 + int(diagonal)
             next_hops = hops + 1
             if (next_cost, next_hops) < best_cost.get(nxt, (10**9, 10**9)):
                 best_cost[nxt] = (next_cost, next_hops)
@@ -495,7 +500,7 @@ def plan_cooperative_line_move(
     if target_node in occupied_map:
         raise ValueError(f"target_node {target_node} is currently occupied by robot {occupied_map[target_node]}")
 
-    # Step A: Unobstructed BFS on physical lines
+    # Step A: Unobstructed route on physical lines
     free_route = bfs_line_route(
         start_node,
         target_node,

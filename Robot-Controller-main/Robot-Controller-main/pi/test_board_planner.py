@@ -6,6 +6,8 @@ import unittest
 from .backend import DEFAULT_BAYS_MM, MorrisBackend
 from .board_model import ADJACENCY, BOARD_NEIGHBORS, initial_heading_rad, is_valid_line_edge
 from .board_planner import (
+    bfs_line_route,
+    find_min_obstacle_line_route,
     direct_move_trajectory,
     plan_cooperative_line_move,
     plan_node_route,
@@ -30,6 +32,14 @@ BOARD_NODES_MM = {
 
 
 class BoardPlannerTests(unittest.TestCase):
+    def test_clear_column_prefers_straight_route(self):
+        self.assertEqual(plan_node_route(2, 8), (2, 5, 8))
+        self.assertEqual(bfs_line_route(2, 8), (2, 5, 8))
+        self.assertEqual(bfs_line_route(8, 2), (8, 5, 2))
+        self.assertEqual(bfs_line_route("bay_4", 8), ("bay_4", 2, 5, 8))
+        self.assertEqual(find_min_obstacle_line_route("bay_4", 8, {2}), ("bay_4", 2, 5, 8))
+        self.assertEqual(bfs_line_route(2, 8, [5]), (2, 4, 8))
+
     def test_direct_move_trajectory_requires_a_legal_board_edge(self):
         path = direct_move_trajectory(0, 4, BOARD_NODES_MM)
 

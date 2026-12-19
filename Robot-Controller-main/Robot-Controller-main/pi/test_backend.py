@@ -7,6 +7,25 @@ from .morris_game import IllegalMove, Move
 
 
 class BackendTests(unittest.TestCase):
+    def test_camera_rechecked_each_move_before_motion(self):
+        from unittest.mock import Mock, patch
+        backend = MorrisBackend()
+        backend.mode = "pvp"
+        backend.transport = Mock(camera_control=True)
+        backend.camera = Mock()
+        backend.camera.status.return_value = {"online": True, "calibrated": True}
+        backend.camera.get_stationary_sync_poses.side_effect = [
+            {1: {"x_mm": -139, "y_mm": 1, "heading_rad": 0.3}},
+            {4: {"x_mm": 1040, "y_mm": 0, "heading_rad": 0}},
+        ]
+        with patch.object(backend, "_execute_cooperative_plan") as motion:
+            backend.request_move(1, None, 0, robot_id=1)
+            self.assertEqual(backend.robots[1].heading_rad, 0.3)
+            with self.assertRaisesRegex(IllegalMove, "xe #1"):
+                backend.request_move(2, None, 2, robot_id=4)
+            motion.assert_called_once()
+        self.assertEqual(backend.camera.get_stationary_sync_poses.call_count, 2)
+
     def test_debug_minimax_with_two_online_robots_yields_and_restores_gateway(self):
         from unittest.mock import Mock, patch
         backend = MorrisBackend()

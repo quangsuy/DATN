@@ -1021,7 +1021,7 @@ class MorrisBackend:
         if self.moving_robot_id is not None or not self.physical_position_valid:
             raise IllegalMove("Đợi xe dừng và đồng bộ bàn bằng camera.")
         online = set(self.transport.ping_roster(timeout_s=0.8).get("online_ids", []))
-        locations = self._camera_locations()
+        locations = self._camera_locations(stationary_sync=True)
         positions = {rid: node for rid, (node, _) in locations.items()}
         for rid, robot in self.robots.items():
             if robot.current_node is not None and rid not in positions:
@@ -1325,19 +1325,25 @@ class MorrisBackend:
     def execute_move(self, move: Move) -> Event:
         if self.moving_robot_id is not None:
             raise IllegalMove("another robot is already moving")
-        if self.camera is not None:
+        if self.camera is not None and not getattr(self.transport, "camera_control", False):
             self.sync_poses_from_camera(self.camera, sync_board_occupancy=False)
 
         robot = self.robot_for_move(move)
         next_state = apply_move(self.state, move)
         if getattr(self.transport, "camera_control", False):
-            visible = self._camera_locations()
+            visible = self._camera_locations(stationary_sync=True)
             expected = self._robot_graph_positions()
             for rid, node in expected.items():
                 observed = visible.get(rid)
                 if (observed is None and (isinstance(node, int) or rid == robot.robot_id)
                         or observed is not None and observed[0] != node):
                     raise IllegalMove(f"Vị trí xe #{rid} khác thế cờ hoặc camera mất dấu. Hãy đồng bộ bàn.")
+
+            for rid, (_, pose) in visible.items():
+                measured = self.robots[rid]
+                measured.x_mm, measured.y_mm = pose["x_mm"], pose["y_mm"]
+                if pose.get("heading_rad") is not None:
+                    measured.heading_rad = float(pose["heading_rad"])
 
         try:
             plan = self._plan_cooperative_move(robot, move)

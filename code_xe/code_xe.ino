@@ -371,6 +371,49 @@ static float server_drive_traveled_mm(void) {
     return 0.5f * ((float)(ta - s_srvStartTickA) + (float)(tb - s_srvStartTickB)) * mmPerTick;
 }
 
+// The five eyes cannot locate a narrow line inside a solid black junction.
+static bool crossingBlackNode = false;
+static uint8_t exitLineSamples = 0;
+static float nodeEntryHeading = 0;
+static uint32_t nodeEntryMs = 0;
+
+static void reset_server_line_tracking() {
+    crossingBlackNode = false;
+    exitLineSamples = 0;
+    pid_reset_server_line();
+}
+
+static uint8_t follow_server_line(float &left, float &right) {
+    const uint8_t black = (~pid_line_read_bits(nullptr)) & 0x1f;
+    if (!crossingBlackNode && black == 0x1f) {
+        crossingBlackNode = true;
+        nodeEntryHeading = get_robot_heading_rad();
+        nodeEntryMs = millis();
+        exitLineSamples = 0;
+    }
+    if (crossingBlackNode) {
+        // Accept one eye or two adjacent eyes, including the outer eyes.
+        const bool narrow = black && ((black & (black - 1)) == 0 ||
+                                       black == 3 || black == 6 || black == 12 || black == 24);
+        exitLineSamples = narrow ? exitLineSamples + 1 : 0;
+        if (exitLineSamples >= 3) {
+            reset_server_line_tracking();
+        } else {
+            if (millis() - nodeEntryMs >= 1000 || !drive_gyro_ok()) {
+                left = right = 0;
+                return 0;
+            }
+            const float correction = turn_pwm_sign() * clampf(
+                KP_STEER * wrap_angle_rad(nodeEntryHeading - get_robot_heading_rad()),
+                -STEER_LIMIT_PWM, STEER_LIMIT_PWM);
+            left = MAX_DRIVE_PWM + correction;
+            right = MAX_DRIVE_PWM - correction;
+            return 1;
+        }
+    }
+    return pid_server_line_step(left, right);
+}
+
 static void run_server_drive() {
     if (!s_serverDriving) return;
     if (s_targetDistance) {
@@ -388,7 +431,7 @@ static void run_server_drive() {
         }
         else if (remaining > 0) {
             if (s_serverLine) {
-                s_lineState = pid_server_line_step(left, right);
+                s_lineState = follow_server_line(left, right);
                 if (!s_lineState) error = 2;
             } else {
                 s_lineState = 0;
@@ -449,7 +492,7 @@ static void run_server_drive() {
     float left = s_serverLeft, right = s_serverRight;
     s_lineState = 0;
     if (s_serverLine) {
-        const uint8_t state = pid_server_line_step(left, right);
+        const uint8_t state = follow_server_line(left, right);
         s_lineState = state == 2 ? 2 : 1;
     }
     nav_drive_set(left, right);
@@ -622,7 +665,7 @@ static void handle_frame(const RxFrame *f) {
                 pid_cancel_learning();
                 pid_stop_line_run();
                 reset_relative_turn_measurement();
-                pid_reset_server_line();
+                reset_server_line_tracking();
                 nav_drive_stop();
                 server_drive_mark_start();
                 s_lastProgressA = s_lastProgressB = millis();
@@ -646,7 +689,7 @@ static void handle_frame(const RxFrame *f) {
                 abs(p.x_mm) > 100 || abs(p.y_mm) > 100) break;
             const bool lineRequested = p.wp_count && p.x_mm > 0 && p.y_mm > 0;
             if (!s_serverDriving || s_serverLine != lineRequested) {
-                pid_reset_server_line();
+                reset_server_line_tracking();
             }
             if (!s_serverDriving) server_drive_mark_start();
             pid_cancel_learning();

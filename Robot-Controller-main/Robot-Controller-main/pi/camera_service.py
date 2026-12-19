@@ -795,6 +795,11 @@ class CameraService:
             poses[marker_id] = pose
         return poses
 
+    def _printed_id(self, marker):
+        if self._marker_family == "4X4_50" and marker in CORNER_IDS:
+            return marker - 50
+        return marker
+
     def _decode_markers(self, image):
         corners, ids, rejected = self._detector.detectMarkers(image)
         if ids is not None and self._marker_family == "4X4_50":
@@ -809,14 +814,14 @@ class CameraService:
     def _detect_markers_multi_pass(self, gray: np.ndarray, full_scan: bool = True) -> Tuple[list, Optional[np.ndarray], int]:
         """Quét ArUco 2 lớp (ảnh xám gốc + ảnh tăng tương phản cục bộ CLAHE chống lóa đèn)."""
         corners, ids, _ = self._decode_markers(gray)
-        if not self.multi_pass or self.watch_robot_id is not None:
-            # Luồng điều khiển thời gian thực: đúng 1 lượt dò trên ảnh xám gốc.
-            return corners, ids, 1
         seen_set = set(int(i) for i in ids.flatten()) if ids is not None else set()
+        missing_anchor = self._calibrating and not set(CORNER_IDS).issubset(seen_set)
+        if not missing_anchor and (not self.multi_pass or self.watch_robot_id is not None):
+            return corners, ids, 1
         # Scan extras periodically and immediately when a tracked robot disappears.
         expected_robots = set(self.robots)
         passes = 1
-        if len(seen_set) < 10 and (full_scan or not expected_robots.issubset(seen_set)):
+        if len(seen_set) < 10 and (missing_anchor or full_scan or not expected_robots.issubset(seen_set)):
             passes += 1
             enhanced = self._clahe.apply(gray)
             c2, ids2, _ = self._decode_markers(enhanced)
@@ -1141,7 +1146,7 @@ class CameraService:
             cv2.circle(canvas, (cx, cy), 7, c_color, 2)
             cv2.line(canvas, (cx - 11, cy), (cx + 11, cy), c_color, 1)
             cv2.line(canvas, (cx, cy - 11), (cx, cy + 11), c_color, 1)
-            cv2.putText(canvas, f"G{cid}", (tx, ty), cv2.FONT_HERSHEY_SIMPLEX, 0.48, c_color, 2)
+            cv2.putText(canvas, f"G{self._printed_id(cid)}", (tx, ty), cv2.FONT_HERSHEY_SIMPLEX, 0.48, c_color, 2)
 
         # Khung viền vùng sa bàn 1362x1022mm giữa 4 mã góc 90..93
         cv2.rectangle(
@@ -1221,7 +1226,7 @@ class CameraService:
             t90_x = int(round(float(pose.get("tag90_x_mm", A1_FROM_TAG90_X_MM + mm_x))))
             t90_y = int(round(float(pose.get("tag90_y_mm", A1_FROM_TAG90_Y_MM - mm_y))))
             line1 = f"#{rid} [{zone}] {int(round(heading))}d"
-            line2 = f"({mm_x},{mm_y}) | G90:({t90_x},{t90_y})"
+            line2 = f"({mm_x},{mm_y}) | G{self._printed_id(90)}:({t90_x},{t90_y})"
             box_w, box_h = 186, 38
             # Đặt nhãn lệch vào trong bàn cờ để không bị cắt mất ở mép trái/phải
             lx = bx + 28 if bx < w // 2 else bx - 28 - box_w
@@ -1268,7 +1273,8 @@ class CameraService:
     def _render(self, frame: np.ndarray, corners: list, ids: Optional[np.ndarray]) -> Tuple[bytes, Optional[bytes]]:
         view = frame.copy()
         if ids is not None and len(ids):
-            cv2.aruco.drawDetectedMarkers(view, corners, ids)
+            printed_ids = np.int32([self._printed_id(i) for i in ids.ravel()]).reshape(-1, 1)
+            cv2.aruco.drawDetectedMarkers(view, corners, printed_ids)
             for quad, marker_id in zip(corners, ids.flatten()):
                 marker_id = int(marker_id)
                 pts = quad[0]
@@ -1284,9 +1290,9 @@ class CameraService:
                     cv2.putText(view, label, (int(center[0]) - 35, max(20, int(center[1]) - 22)), cv2.FONT_HERSHEY_SIMPLEX, 0.52, (255, 220, 0), 2)
                 elif marker_id in CORNER_IDS:
                     cv2.circle(view, (int(center[0]), int(center[1])), 5, (0, 255, 255), -1)
-                    cv2.putText(view, f"G{marker_id}", (int(center[0]) - 18, int(center[1]) - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 255), 2)
+                    cv2.putText(view, f"G{self._printed_id(marker_id)}", (int(center[0]) - 18, int(center[1]) - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 255), 2)
 
-        c_prog = " ".join(f"{cid}:{len(self._corner_samples.get(cid, []))}/{CALIB_SAMPLES}" for cid in CORNER_IDS)
+        c_prog = " ".join(f"{self._printed_id(cid)}:{len(self._corner_samples.get(cid, []))}/{CALIB_SAMPLES}" for cid in CORNER_IDS)
         if self.calibrating:
             text, color = f"DANG GOM 4 GOC [{c_prog}]", (0, 215, 255)
         elif self.calibrated:
@@ -1594,6 +1600,7 @@ class CameraService:
         roi = self.board_roi_snapshot()
         return {
             "online": self.online,
+            "marker_family": self._marker_family,
             "warp_size": [WARP_WIDTH, WARP_HEIGHT],
             "device": self.device,
             "fps": round(self.measured_fps, 1),
